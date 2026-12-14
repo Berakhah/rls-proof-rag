@@ -15,13 +15,35 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
 
 ROOT = Path(__file__).resolve().parent.parent
 DSN = os.environ.get("RAG_DSN", "host=/tmp port=54329 user=postgres dbname=postgres")
 
 
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def check_target(dsn: str) -> None:
+    """Raise unless every host this DSN can reach is local or listed in ALLOWED_TARGETS (CLAUDE.md §2.7).
+
+    libpq fills a missing host from PGHOST / PGHOSTADDR, so those count too.
+    shortcut: a local tunnel to a hosted database passes; upgrade when probes run against hosted targets (week 9).
+    """
+    params = conninfo_to_dict(dsn)
+    if params.get("service") or os.environ.get("PGSERVICE"):
+        raise RuntimeError("refusing a pg service target: name the host in RAG_DSN instead")
+    allowed = {h.strip() for h in os.environ.get("ALLOWED_TARGETS", "").split(",")}
+    for key, env in (("host", "PGHOST"), ("hostaddr", "PGHOSTADDR")):
+        for host in str(params.get(key) or os.environ.get(env, "")).split(","):
+            if host and not host.startswith("/") and host not in LOCAL_HOSTS and host not in allowed:
+                raise RuntimeError(
+                    f"refusing non-local database host {host!r}: add it to ALLOWED_TARGETS to allow it")
+
+
 def connect(dbname: str | None = None, autocommit: bool = True) -> psycopg.Connection:
     dsn = DSN if dbname is None else f"{DSN} dbname={dbname}"
+    check_target(dsn)
     return psycopg.connect(dsn, autocommit=autocommit)
 
 
