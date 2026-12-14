@@ -96,8 +96,8 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | 
     runs = json.loads(env_path.read_text(encoding="utf-8")).get("runs", {}) if env_path.exists() else {}
     runs[variant] = {"leak_probes": leak_probes, "recall": recall, "embedder": env["embedder"]}
     env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
-    (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2))
-    (out_dir / f"{variant}.md").write_text(render(report))
+    (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
     return report
 
 

@@ -50,7 +50,7 @@ def connect(dbname: str | None = None, autocommit: bool = True) -> psycopg.Conne
 
 
 def variant_settings(variant: str) -> dict[str, Any]:
-    settings: dict[str, Any] = json.loads((ROOT / "variants" / variant / "settings.json").read_text())
+    settings: dict[str, Any] = json.loads((ROOT / "variants" / variant / "settings.json").read_text(encoding="utf-8"))
     return settings
 
 
@@ -68,8 +68,8 @@ def create_database(variant: str, dbname: str) -> None:
         c.execute(f'drop database if exists "{dbname}" with (force)')
         c.execute(f'create database "{dbname}"')
     with connect(dbname) as c:
-        c.execute((ROOT / "db" / "00_supabase_shim.sql").read_text())
-        c.execute((ROOT / "variants" / variant / "schema.sql").read_text())
+        c.execute((ROOT / "db" / "00_supabase_shim.sql").read_text(encoding="utf-8"))
+        c.execute((ROOT / "variants" / variant / "schema.sql").read_text(encoding="utf-8"))
 
 
 @contextmanager
