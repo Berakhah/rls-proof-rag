@@ -18,7 +18,7 @@ amir asks: What is the contracted rate with Sealine Freight?       # Amir works 
 |---|---|
 | `app/` | The RAG app: chunking, embeddings, pgvector HNSW + full-text hybrid retrieval (reciprocal-rank fusion), answers with `[n]` citations, a FastAPI endpoint. |
 | `variants/fixed` | The schema the app should ship: forced RLS on every table, a per-document ACL (tenant, group, private), revocation, cascade deletes, invoker-only functions and views, no anon access. |
-| `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md). |
+| `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md) (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). |
 | `rlsproof/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
 
 The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 raises the same 10 findings and the same zero-leak result on the fixed variant; a few counts in the RPC columns differ by one chunk because the ranking differs.

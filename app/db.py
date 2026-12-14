@@ -5,7 +5,7 @@ start of every request. Its `claims_scope` comes from the variant's settings.jso
 
 * "local"   -> set_config(..., true): claims last for this transaction only (correct).
 * "session" -> set_config(..., false): claims stick to the pooled connection and leak into the
-               next request that does not set its own (planted flaw LR-09).
+               next request that does not set its own (planted flaw F05).
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def as_caller(conn: psycopg.Connection, claims: dict | None, role: str = "authen
     """Run one request as `role` with these JWT claims, the way PostgREST does.
 
     `claims=None` means the request carried no token (anon). With claims_scope="local", nothing
-    survives the transaction. With "session", claims stay on the connection (LR-09).
+    survives the transaction. With "session", claims stay on the connection (F05).
     """
     with conn.transaction():
         conn.execute("select set_config('role', %s, true)", (role,))
