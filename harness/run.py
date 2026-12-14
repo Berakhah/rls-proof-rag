@@ -155,7 +155,7 @@ def render(r: dict) -> str:
                 L.append(f"| {label} | {t['rows']} | {mode} | {_pct(m['recall_at_10'])} | "
                          f"{_pct(m['ci95'][0])} – {_pct(m['ci95'][1])} | {m['short_result_queries']} / {rc['queries_per_tenant']} |")
         if not any("iterative" in m for t in rc["tenants"].values() for m in t["modes"]):
-            L += ["", f"pgvector {rc['pgvector']} has no iterative index scans (added in 0.8.0). CI runs this on 0.8+ and adds that mode."]
+            L += ["", f"pgvector {rc['pgvector']} has no iterative index scans (added in 0.8.0). Run on pgvector 0.8+ to add that mode."]
     return "\n".join(L) + "\n"
 
 

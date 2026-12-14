@@ -21,7 +21,9 @@ amir asks: What is the contracted rate with Sealine Freight?       # Amir works 
 | `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md). |
 | `harness/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
 
-## Results (this repo, pgvector 0.6.0, Postgres 16)
+The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 raises the same 10 findings and the same zero-leak result on the fixed variant; a few counts in the RPC columns differ by one chunk because the ranking differs.
+
+## Results
 
 **LeakyRAG: 10 of 10 planted flaws caught**, each by an executed probe, plus 13 static findings pointing at the cause.
 
@@ -40,7 +42,9 @@ Numbers are leaked chunks. Full report: `reports/leaky.md`.
 
 **Fixed variant: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes.** That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). This is a bound on these probes against this schema, not proof that the app can't leak.
 
-**Recall under RLS: small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals):
+**Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
+
+*pgvector 0.6.0 (Ubuntu 24.04's packaged version), Postgres 16:*
 
 | tenant | rows | default (`ef_search=40`) | `ef_search=400` | queries with < 10 results (default) |
 |---|---|---|---|---|
@@ -48,7 +52,15 @@ Numbers are leaked chunks. Full report: `reports/leaky.md`.
 | small (3%) | 591 | 13.25% (10.27–16.92%) | 94.25% (91.52–96.14%) | 40 / 40 |
 | large (25%) | 4,977 | 84.75% (80.90–87.94%) | 100.00% (99.05–100.00%) | 20 / 40 |
 
-The same index with no filter gets 99.50%. So the loss comes from filtering, and the smallest customers get the worst answers. A team that sees this may "fix" it by bypassing RLS, which is why the recall gate sits next to the leak gate. pgvector 0.8 adds iterative index scans; CI runs on a 0.8 image and adds that mode to the table. The vectors are synthetic clustered data, not real embeddings.
+*pgvector 1.0.0 (`pgvector/pgvector:pg17`, the CI image):*
+
+| tenant | rows | default (`ef_search=40`) | `ef_search=400` | `iterative_scan=relaxed_order` |
+|---|---|---|---|---|
+| tiny (0.5%) | 95 | 83.75% (79.82–87.04%) | 89.75% (86.39–92.35%) | 94.75% (92.11–96.54%) |
+| small (3%) | 591 | 97.25% (95.14–98.46%) | 99.00% (97.46–99.61%) | 99.75% (98.60–99.96%) |
+| large (25%) | 4,977 | 99.25% (97.82–99.74%) | 100.00% (99.05–100.00%) | 99.50% (98.20–99.86%) |
+
+The same index with no filter gets 99.50% (0.6.0) and 99.25% (1.0.0). On 0.6.0, every query from the two smaller tenants came back with fewer than 10 results. On 1.0.0, none did, but the smallest tenant still loses about 16 points of recall at default settings, and iterative scans recover most of it. So the gate matters most on older pgvector, which is still what some distributions ship. Check yours with `select extversion from pg_extension where extname = 'vector'`. The vectors are synthetic clustered data, not real embeddings.
 
 ## How a leak is decided
 
