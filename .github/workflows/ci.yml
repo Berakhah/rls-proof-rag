@@ -24,19 +24,16 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Tests (leaky must fail every planted check, fixed must pass)
-        run: pytest -q
-      - name: Report on the leaky variant (expected to find 10 flaws)
-        run: |
-          set +e
-          python -m rlsproof.run --variant leaky --leak-probes 3000
-          test $? -eq 1
+        run: make test
+      - name: Bench on the leaky variant (must be caught)
+        run: make bench
       - name: Gate on the fixed variant, with recall benchmark
-        run: python -m rlsproof.run --variant fixed --leak-probes 3000 --recall
+        run: make recall
       - name: Job summary
         if: always()
-        run: cat reports/fixed.md reports/leaky.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat results/20*-*/fixed.md results/20*-*/leaky.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rls-proof-reports
-          path: reports/
+          path: results/

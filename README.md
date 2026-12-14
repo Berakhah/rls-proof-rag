@@ -78,16 +78,17 @@ The same index with no filter gets 99.50% (0.6.0) and 99.25% (1.0.0). On 0.6.0, 
 Needs Python 3.11+ and Postgres with pgvector.
 
 ```bash
-pip install -r requirements.txt
-docker run -d --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 pgvector/pgvector:pg17
+make setup
+make db
 export RAG_DSN="host=localhost port=5432 user=postgres password=postgres dbname=postgres"
 
-python -m app.demo                                       # same questions against fixed and leaky
-python -m rlsproof.run --variant leaky                    # reports/leaky.md; exits 1
-python -m rlsproof.run --variant fixed --recall           # reports/fixed.md; exits 0
-pytest -q                                                # every planted flaw caught, fixed variant clean
+python -m app.demo        # same questions against fixed and leaky
+make bench                # leaky variant: must be caught
+make probe TARGET=fixed   # fixed variant: exits 0
+make recall               # recall-under-RLS benchmark
+make test                 # every planted flaw caught, fixed variant clean
 
-python -m app.app --variant fixed                        # API on :8000
+python -m app.app --variant fixed   # API on :8000
 curl -s localhost:8000/ask -H 'X-Demo-User: amir' -H 'Content-Type: application/json' \
      -d '{"question": "What is the contracted rate with Sealine Freight?"}'
 ```
