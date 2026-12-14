@@ -19,3 +19,15 @@ def test_env_record_pins_everything():
     assert env["seeds"] == SEEDS == {"leak_bound": 7, "recall": 1, "fastembed_projection": 0}
     assert env["pgvector"] == "0.8.0" and env["git_sha"] == "abc1234"
     assert "psycopg" in env["packages"]
+
+
+def test_env_record_has_schema_version_dirty_flag_and_lock_hash():
+    env = env_record(pgvector="0.8.0", postgres="17.2", sha="abc1234")
+    assert env["schema_version"] == 2
+    assert env["git_dirty"] in (True, False, None)
+    assert env["lockfile_sha256"] is None or len(env["lockfile_sha256"]) == 64
+
+
+def test_git_dirty_is_none_outside_a_repo(tmp_path):
+    from rlsproof.results import git_dirty
+    assert git_dirty(tmp_path) is None

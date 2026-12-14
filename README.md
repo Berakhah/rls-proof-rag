@@ -75,20 +75,20 @@ The same index with no filter gets 99.50% (0.6.0) and 99.25% (1.0.0). On 0.6.0, 
 
 ## Quickstart
 
-Needs Python 3.11+ and Postgres with pgvector.
+Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12) and Postgres with pgvector.
 
 ```bash
 make setup
 make db
 export RAG_DSN="host=localhost port=5432 user=postgres password=postgres dbname=postgres"
 
-python -m app.demo        # same questions against fixed and leaky
+uv run python -m app.demo        # same questions against fixed and leaky
 make bench                # leaky variant: must be caught
 make probe TARGET=fixed   # fixed variant: exits 0
 make recall               # recall-under-RLS benchmark
 make test                 # every planted flaw caught, fixed variant clean
 
-python -m app.app --variant fixed   # API on :8000
+uv run python -m app.app --variant fixed   # API on :8000
 curl -s localhost:8000/ask -H 'X-Demo-User: amir' -H 'Content-Type: application/json' \
      -d '{"question": "What is the contracted rate with Sealine Freight?"}'
 ```

@@ -1,5 +1,5 @@
 # Command surface from CLAUDE.md §4. Targets marked "not built yet" exit 2 until their week lands.
-PY     ?= python
+PY     ?= uv run python
 TARGET ?= fixed
 PROBES ?= 3000
 PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
@@ -7,7 +7,7 @@ PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
 .PHONY: setup db test probe bench recall all e2e leakyrag-selftest baselines verify-results
 
 setup:
-	$(PY) -m pip install -r requirements.txt
+	uv sync --locked
 
 # Reuse the container if it exists; a bare `docker run` fails on the second call.
 # Bound to loopback: the superuser password is the well-known default. Both 127.0.0.1 and ::1,

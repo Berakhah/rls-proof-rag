@@ -4,3 +4,5 @@ __pycache__/
 
 # local runs; commit a results folder on purpose with `git add -f`
 results/20*-*/
+
+.venv/
