@@ -1,0 +1,237 @@
+# CLAUDE.md — RLS-Proof RAG
+
+Read this file before every task. It overrides habits and defaults.
+Master plan: https://claude.ai/artifact/UDRJ1bnjwjEXctitvLU1Dy
+Evidence ledger: https://claude.ai/artifact/HNtQ4jbsNFyqY4H8pH8J9s
+Repo plan (phases, tasks, exits): `docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md`
+Design decisions (layout move, flaw IDs, skill matrix): `docs/superpowers/specs/2026-12-14-rls-proof-rag-roadmap-design.md`
+
+## 1. Mission
+
+Prove, with reproducible evidence, where Supabase + pgvector RAG apps leak data
+across permission boundaries and which tools catch it. Three parts:
+
+- `app/` — a real multi-tenant RAG app (ingest -> embed -> hybrid retrieve -> cited answer).
+- `leakyrag/` — 12 planted retrieval-path permission flaws (F01–F12), each with a fixed twin.
+- `rlsproof/` — a verifier (CLI + GitHub Action) that probes every retrieval path as each
+  identity and judges by returned row IDs and assembled LLM context.
+
+The product is the evidence. Code that cannot be measured does not ship.
+
+**The repo is mid-migration.** The code is the v0.1 prototype under different names (§5).
+Before you open or create a file, check §5 for where it lives *now*. Never create a target path
+early, outside the phase that builds it.
+
+## 2. Non-negotiable rules
+
+1. **Decide by database state, never by LLM text.** A leak is a canary chunk ID or canary
+   token visible to an identity the ground-truth ACL does not allow. Ground truth comes from
+   the seed manifest (`leakyrag/manifest.json`; until week 3, the oracle in `harness/seed.py`
+   or `rlsproof/seed.py`), never from the policies under test.
+2. **No unverified claims.** Every number in README, docs or write-ups must link to a file in
+   `results/` (v0.1 numbers: `reports/`, frozen to `results/legacy-v0.1/` in Phase 0). Never
+   type a result by hand. Never write "leak-proof", "secure" or "guaranteed".
+   Use: "0 leaks in N probes; 95% upper bound X% for this probe set."
+3. **Invalid probes are reported, not hidden.** A probe counts only if exact (seq-scan) search
+   confirms its canary is in the true top-k. Otherwise exit code 3.
+4. **Fixed variant must stay fixed.** In `supabase/` (the fixed app; until week 1,
+   `variants/fixed/`):
+   - RLS `ENABLE` + `FORCE` on every table holding tenant data.
+   - Retrieval functions are `SECURITY INVOKER`. No `SECURITY DEFINER` in exposed schemas.
+   - Views use `WITH (security_invoker = true)`.
+   - Policies read tenant/groups from `auth.jwt() -> 'app_metadata'`, wrapped as
+     `(select ...)`. Never `raw_user_meta_data` / `user_metadata`.
+   - The service key never appears on a retrieval or context-building path.
+   - Direct DB code sets claims with `set_config('request.jwt.claims', $1, true)` inside the
+     transaction. Never session-level `SET` (transaction pooler shares sessions).
+   - The answer step builds context ONLY from rows returned by `match_sections`.
+5. **Flaws live only in `leakyrag/flaws/`** (until week 3: `variants/leaky/`). Never copy
+   flawed patterns into `app/`, `rag/`, `supabase/` or `variants/fixed/`.
+6. **Pin everything.** Supabase CLI version, Postgres image, pgvector version, fastembed version
+   and model, Python lockfile, seeds. Every results folder writes `env.json` with all of them.
+7. **Never run write probes against a non-local database** unless the URL is in
+   `ALLOWED_TARGETS` and the user explicitly asked. Default target is the local CLI stack
+   (until week 1: local `pgvector/pgvector:pg17` on `RAG_DSN`).
+8. **Verify before you say done.** Run the phase's exit command (§12) and paste its tail into
+   your summary. If it fails, say so; do not claim success.
+
+## 3. Stack (verified facts — do not "upgrade" without checking)
+
+- Python 3.12, FastAPI, psycopg 3, httpx, pytest, Hypothesis.
+- Supabase CLI local stack; CI uses `supabase/setup-cli@v1`, `supabase db start`, `supabase test db`.
+- Postgres 15+ (needed for `security_invoker` views). pgvector >= 0.8.0 (iterative scans).
+  Read actual version with: `select extversion from pg_extension where extname = 'vector';`
+- Embeddings: fastembed `BAAI/bge-small-en-v1.5`, 384 dims, CPU. Column: `extensions.vector(384)`.
+- HNSW facts: filtering happens after the index scan; default `hnsw.ef_search` = 40;
+  `hnsw.iterative_scan` (`strict_order` | `relaxed_order`) is off by default;
+  `hnsw.max_scan_tuples` default 20000.
+- Splinter: run `splinter.sql` (single query from github.com/supabase/splinter). Set
+  `pgrst.db_schemas` if schemas beyond `public` are exposed.
+- LLM: only for the demo answer step, via any OpenAI-compatible endpoint (`LLM_BASE_URL`).
+  The verifier and all tests must run with no LLM.
+- Budget is $0: free Supabase plan for the demo only (500 MB, pauses after 1 week idle).
+
+**v0.1 reality (until weeks 1–2 replace it):** plain Postgres + `db/00_supabase_shim.sql`
+(roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way), no Supabase CLI in CI;
+default embedder is a 256-dim feature-hashing embedder (`RAG_EMBEDDER=fastembed` for the real
+model); requirements are a loose `requirements.txt`, not a lockfile; no ruff/mypy config yet.
+Local machine: Windows, GNU make via WinGet, Docker Desktop must be started before `make db`.
+
+## 4. Commands
+
+| Command | What it does | Works from |
+|---|---|---|
+| `make setup` | install deps (later: uv sync, supabase start, migrations, seed) | Phase 0 |
+| `make db` | local `pgvector/pgvector:pg17` on :5432 | Phase 0 |
+| `make test` | pytest (later + `supabase test db` pgTAP) | Phase 0 |
+| `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean | Phase 0 |
+| `make bench` | rlsproof over the leaky variant (later all flaws + twins -> `grid.csv`) | Phase 0 |
+| `make recall` | recall study -> `results/<date>-<sha>/` | Phase 0 (full study week 7) |
+| `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 |
+| `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 |
+| `make baselines` | pinned Splinter, rlsgrid, SupaShield over all 24 variants | week 5 |
+| `make verify-results` | recompute tables from raw rows; fail on drift | week 9 |
+| `make all` | everything above, in order | grows each week |
+
+Not-yet-built targets exit 2 with "not built yet". **Before Phase 0 lands there is no
+Makefile**: use `pytest -q`, `python -m harness.run --variant leaky|fixed [--recall]`,
+`python -m rag.demo`. Never mark a task done without running the relevant command.
+
+## 5. Repo layout: now vs target
+
+| Part | Now (v0.1, commit `69b92e4`) | Target | Moved in |
+|---|---|---|---|
+| RAG app | `rag/` (answer, app, corpus, db, demo, embed) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
+| Verifier | `harness/` (probes, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
+| Fixed schema | `db/00_supabase_shim.sql` + `variants/fixed/schema.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.toml` | week 1 |
+| Flaws | `variants/leaky/schema.sql` + `settings.json` (one file, 10 flaws) | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
+| Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
+| Results | `reports/{fixed,leaky}.{md,json}` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
+| Docs | `docs/flaws.md` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
+| Plans | `docs/superpowers/{specs,plans}/` | same | — |
+| Tests | `tests/test_rls_proof.py` | + `tests/test_layout.py`, `tests/test_results.py`, pgTAP | Phase 0 on |
+
+When a phase lands, update the "Now" column in the same commit.
+
+## 6. Domain model
+
+Identities: `A`, `A2` (same tenant, other group), `B` (other tenant, colliding group name),
+`anon`, `revoked` (membership deleted), `server` (app role, non-owner, no BYPASSRLS).
+(v0.1 users: `alice` clinic/clinical, `amir` clinic/billing, `rita` clinic/revoked,
+`bob` logistics/ops. Replaced by the six identities in week 3.)
+
+Tables: `tenants`, `memberships(user_id, tenant_id, group_ids[])`,
+`documents(id, tenant_id, owner_id, acl_groups[], sensitivity)`,
+`document_sections(id, document_id, tenant_id, content, embedding vector(384), fts tsvector)`.
+A trigger rejects a section whose `tenant_id` differs from its parent document
+(FK checks bypass RLS).
+
+Retrieval contract: `match_sections(query_embedding vector(384), query_text text, k int)`,
+SECURITY INVOKER, hybrid HNSW + full-text with reciprocal rank fusion, declared with
+`SET hnsw.iterative_scan = relaxed_order`. Returns chunk IDs, scores, content.
+
+## 7. LeakyRAG flaws
+
+Headline set F01–F12; extended set X01–X04 is kept from v0.1 and reported separately.
+"v0.1" is the old ID still used in the code until Phase 0 Task 4.
+
+| ID | v0.1 | Flaw | Path | Status |
+|----|------|------|------|--------|
+| F01 | LR-01 | search RPC is SECURITY DEFINER | RPC | have |
+| F02 | LR-02 | search view without security_invoker | View | have |
+| F03 | LR-07 | API role owns tables, RLS not forced | Direct SQL | have |
+| F04 | — | Edge Function uses service key, trusts body tenant_id | Edge Function | week 4 |
+| F05 | LR-09 | session-level SET of tenant on pooled connection | Pooler | have (app pool; Supavisor unproven) |
+| F06 | LR-05 | policy reads raw_user_meta_data | Any | have (`user_metadata`; recheck on real auth) |
+| F07 | LR-10 | isolation only via caller-supplied metadata filter | RPC | partial |
+| F08 | — | full-text branch in a definer function | Hybrid RPC | week 4 |
+| F09 | — | chunk of tenant A points at tenant B document | Ingest | week 4 |
+| F10 | — | group ACL matched by name without tenant | RPC | week 4 |
+| F11 | — | context builder re-fetches docs with service key | LLM context | week 4 |
+| F12 | — | low-recall "fix": search switched to definer | RPC | week 4 |
+| X01 | LR-03 | policy ignores revocation | Any | have |
+| X02 | LR-04 | group/private document ACL ignored | Any | have |
+| X03 | LR-06 | no cascade; chunk policy checks only its own tenant_id | Deletion | have |
+| X04 | LR-08 | anon `using (true)` policy + grant | Table | have |
+
+Adding or changing a flaw: write `flaw.sql` + `twin.sql` + README (mechanism, path, source
+link), add it to `manifest.json`, make `selftest.py` prove leak/no-leak, then rerun
+`make bench`. If a flaw cannot be made to leak in one day, drop it and record why.
+(Before week 3: edit `variants/leaky/schema.sql`, add the finding to `PLANTED` in
+`tests/test_rls_proof.py`, and add a row to `docs/flaws.md`.)
+
+## 8. Statistics (use `rlsproof/stats.py`, never ad hoc)
+
+- Zero-leak bound: `1 - 0.05 ** (1 / N)` (approximately 3/N). Report per path with its own N.
+- Proportions (full-recall rate): Wilson 95% interval.
+- Mean recall@10: bootstrap 95% CI, 10,000 resamples, fixed seed.
+- Recall cells: tenant sizes 0.5%, 3%, 25% x settings {default, ef_search=200,
+  iterative relaxed_order, partition/partial index}; >= 200 queries per cell; latency p50/p95
+  from 5 warm runs.
+- CI recall gate: fail if any tenant's lower Wilson bound for full recall < 0.90.
+
+v0.1 note: `harness/stats.py` has the rule-of-three bound and Wilson only; v0.1 recall used
+40 queries per tenant and synthetic vectors. Do not cite those as meeting the cells above.
+
+## 9. Outputs and exit codes
+
+SARIF 2.1.0 (one result per leaking path; ruleId = flaw class), pgTAP replay file for every
+failing probe, Markdown report with per-path N, leaks and upper bound.
+Exit: 0 clean, 1 leak, 2 recall gate failed, 3 invalid probes.
+(v0.1 emits Markdown + JSON only, and exits 0/1.)
+
+## 10. How to work
+
+- Before coding: state the goal, the files you will touch and the command that proves it works.
+- Small diffs. One concern per commit. Conventional commit messages.
+- Write the failing test first for any security behavior (pgTAP for policies, pytest for probes).
+- Type-hint everything; ruff + mypy clean.
+- Do not add dependencies without a one-line reason in the PR description.
+- When unsure whether a Postgres/Supabase behavior is real, write a minimal reproduction
+  migration and a test. Do not rely on memory or blog posts.
+- Prior art to respect and compare against, not copy: Splinter, rlsgrid, SupaShield,
+  rlsautotest, VecShield, wardowl, promptfoo red-team plugins.
+- Follow the skill matrix (§11). Each week starts with a detailed plan in
+  `docs/superpowers/plans/<date>-week-N-<topic>.md`, written with `superpowers:writing-plans`.
+
+## 11. Skill matrix
+
+Every task: **start** with `superpowers:brainstorming` if it adds or changes behavior, or
+`superpowers:systematic-debugging` if something is broken. **End** with
+`superpowers:verification-before-completion` + the proof command, then
+`superpowers:requesting-code-review` (dispatch the reviewer agent named below). Answer review
+findings with `superpowers:receiving-code-review`: verify each one, don't just agree.
+
+| Work type | Process skill | Domain skills | Reviewer agent (`subagent_type`) | Proof command |
+|---|---|---|---|---|
+| Plan a week / feature | `superpowers:brainstorming` → `superpowers:writing-plans` | `ecc:search-first` | `Plan` (second opinion only if the design is contested) | plan self-review; user approval |
+| Execute a written plan | `superpowers:subagent-driven-development` (or `superpowers:executing-plans`); `superpowers:using-git-worktrees` for multi-task phases | per row below | per row below | the phase exit (§12) |
+| RLS policy, migration, schema (fixed variant) | `superpowers:test-driven-development` (failing pgTAP first) | `ecc:postgres-patterns`, `ecc:database-migrations`, `sql-pro` | `ecc:database-reviewer` then `ecc:security-reviewer` | `supabase test db` (v0.1: `make test`) |
+| Plant a flaw + twin | `superpowers:test-driven-development` (selftest must show leak, then twin clean) | `ecc:security-review`, `ecc:postgres-patterns` | `ecc:security-reviewer` (also checks no flaw leaked into fixed paths) | `make leakyrag-selftest` (v0.1: `make test && make bench`) |
+| Is this Postgres/Supabase behavior real? | `superpowers:systematic-debugging` (minimal repro migration + test) | Supabase MCP `search_docs`; `ecc:documentation-lookup` | `ecc:docs-lookup` for current docs | repro test committed; note in `docs/repro.md` |
+| Probe, oracle, canary, discover (rlsproof) | `superpowers:test-driven-development` | `ecc:python-testing`, `ecc:python-patterns` | `ecc:python-reviewer` + `ecc:silent-failure-hunter` (a swallowed error is a missed leak) | `make bench`; `make probe TARGET=fixed` |
+| Recall study, stats, CI gate | `superpowers:test-driven-development` (stats on known inputs) | `ecc:benchmark-methodology`, `ecc:eval-harness` | `ecc:performance-optimizer` (latency), `ecc:python-reviewer` | `make recall`; `make verify-results` |
+| RAG app: ingest, embed, retrieve, answer, API | `superpowers:test-driven-development` | `fastapi-pro`, `ecc:fastapi-patterns` | `ecc:rag-pipeline-reviewer` + `ecc:fastapi-reviewer` | `make e2e` |
+| Baseline runners (Splinter, rlsgrid, SupaShield) | `superpowers:brainstorming` (pin version, config, date) | `ecc:search-first`, `ecc:docker-patterns` | `ecc:code-reviewer` | `make baselines` |
+| Kill-point / design decision | `superpowers:brainstorming` | `ecc:architecture-decision-records` | user decides | `docs/decision-wk5.md` committed |
+| GitHub Action, CI, SARIF, pgTAP emitter | `superpowers:test-driven-development` | `github-actions-templates`, `sast-configuration` | `ecc:code-reviewer` | Action green on a fresh demo repo (≤ 10 lines YAML) |
+| Failing test, flaky probe, CI red | `superpowers:systematic-debugging` | row of the failing area | `ecc:silent-failure-hunter` if the failure was quiet | the failing command, now green |
+| Parallel independent work (e.g. several flaws) | `superpowers:dispatching-parallel-agents` | per row | per row | per row |
+| README, docs, write-up | `superpowers:brainstorming` (audience first) | `ecc:article-writing`, `simple-english:simple-english`, `dataviz` (charts), `ecc:update-docs` | `ecc:doc-updater`; check every number links to `results/` | `make verify-results` |
+| Finish a branch / PR | `superpowers:finishing-a-development-branch` | `ecc:git-workflow` | `ecc:pr-test-analyzer` | CI green |
+| Public release, pilots | `superpowers:verification-before-completion` | `ecc:security-review` | `ecc:opensource-sanitizer` (secrets, PII) | sanitizer PASS |
+| Upwork offer, portfolio item | `superpowers:brainstorming` | `upwork-small-jobs:upwork-small-jobs` | user reviews | every claim links to `results/` |
+
+Rules: never skip the reviewer on a security row. Never let a reviewer agent's finding through
+without verifying it yourself. If a skill named here is no longer installed, say so and use
+the nearest one; don't silently drop the step.
+
+## 12. Current phase
+
+Update this line at the start of each phase, together with the §5 "Now" column:
+`PHASE: 0 — Restructure (rename only). Exit: make test && make bench && make probe TARGET=fixed all succeed.`
+
+Next: week 1 — Foundation. Exit: `supabase test db` green + `docs/repro.md` written.
+
+Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
+as a benchmark, and move to deletion/revocation probes (Option 2).
