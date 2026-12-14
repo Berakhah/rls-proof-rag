@@ -31,3 +31,10 @@ def test_env_record_has_schema_version_dirty_flag_and_lock_hash():
 def test_git_dirty_is_none_outside_a_repo(tmp_path):
     from rlsproof.results import git_dirty
     assert git_dirty(tmp_path) is None
+
+
+def test_env_record_takes_the_postgres_image_from_the_environment(monkeypatch):
+    monkeypatch.setenv("RLSPROOF_PG_IMAGE", "pgvector/pgvector@sha256:abc")
+    assert env_record("0.8.0", "17.2", "abc1234")["postgres_image"] == "pgvector/pgvector@sha256:abc"
+    monkeypatch.delenv("RLSPROOF_PG_IMAGE")
+    assert env_record("0.8.0", "17.2", "abc1234")["postgres_image"] is None

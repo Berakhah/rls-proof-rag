@@ -61,6 +61,7 @@ def env_record(pgvector: str, postgres: str, sha: str) -> dict[str, Any]:
         "lockfile_sha256": lockfile_sha256(),
         "python": platform.python_version(),
         "postgres": postgres,
+        "postgres_image": os.environ.get("RLSPROOF_PG_IMAGE"),
         "pgvector": pgvector,
         "packages": packages,
         "embedder": os.environ.get("RAG_EMBEDDER", "hashing"),

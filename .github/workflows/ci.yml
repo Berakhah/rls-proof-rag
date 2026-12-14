@@ -2,24 +2,41 @@ name: rls-proof
 
 on:
   push:
+    branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 2 * * *"   # nightly full run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v10
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # gitleaks reads the whole history
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
       - run: make lint
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
   rls-proof:
     needs: lint
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:pg17      # pgvector 0.8+: adds the iterative-scan recall mode
+        image: pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -27,20 +44,25 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       RAG_DSN: "host=localhost port=5432 user=postgres password=postgres dbname=postgres"
+      RLSPROOF_PG_IMAGE: pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v10
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
       - name: Tests (leaky must fail every planted check, fixed must pass)
         run: make test
-      - name: Bench on the leaky variant (must be caught)
-        run: make bench
-      - name: Gate on the fixed variant, with recall benchmark
-        run: make recall
+      - name: Short bench and gate (pull requests)
+        if: github.event_name == 'pull_request'
+        run: make bench PROBES=300 && make probe TARGET=fixed PROBES=300
+      - name: Full bench, and gate with recall (main, nightly, manual)
+        if: github.event_name != 'pull_request'
+        run: make bench && make recall
       - name: Job summary
         if: always()
         run: cat results/20*-*/fixed.md results/20*-*/leaky.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: rls-proof-reports

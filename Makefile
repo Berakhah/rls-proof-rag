@@ -2,6 +2,7 @@
 PY     ?= uv run python
 TARGET ?= fixed
 PROBES ?= 3000
+PG_IMAGE ?= pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
 
 .PHONY: setup lint db test probe bench recall all e2e leakyrag-selftest baselines verify-results
@@ -13,7 +14,7 @@ setup:
 # Bound to loopback: the superuser password is the well-known default. Both 127.0.0.1 and ::1,
 # because `host=localhost` tries ::1 first on Windows and stalls on every connect if it is not bound.
 db:
-	docker start rlsp-pg || docker run -d --name rlsp-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 -p "[::1]:5432:5432" pgvector/pgvector:pg17
+	docker start rlsp-pg || docker run -d --name rlsp-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 -p "[::1]:5432:5432" $(PG_IMAGE)
 
 lint:
 	$(PY) -m ruff check .
