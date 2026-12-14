@@ -363,9 +363,10 @@ setup:
 	$(PY) -m pip install -r requirements.txt
 
 # Reuse the container if it exists; a bare `docker run` fails on the second call.
-# Bound to loopback: the superuser password is the well-known default.
+# Bound to loopback: the superuser password is the well-known default. Both 127.0.0.1 and ::1,
+# because `host=localhost` tries ::1 first on Windows and stalls on every connect if it is not bound.
 db:
-	docker start rlsp-pg || docker run -d --name rlsp-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 pgvector/pgvector:pg17
+	docker start rlsp-pg || docker run -d --name rlsp-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 -p "[::1]:5432:5432" pgvector/pgvector:pg17
 
 test:
 	$(PY) -m pytest -q
