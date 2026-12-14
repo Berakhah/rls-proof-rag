@@ -1,0 +1,42 @@
+name: rls-proof
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rls-proof:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17      # pgvector 0.8+: adds the iterative-scan recall mode
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RAG_DSN: "host=localhost port=5432 user=postgres password=postgres dbname=postgres"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Tests (leaky must fail every planted check, fixed must pass)
+        run: pytest -q
+      - name: Report on the leaky variant (expected to find 10 flaws)
+        run: |
+          set +e
+          python -m harness.run --variant leaky --leak-probes 3000
+          test $? -eq 1
+      - name: Gate on the fixed variant, with recall benchmark
+        run: python -m harness.run --variant fixed --leak-probes 3000 --recall
+      - name: Job summary
+        if: always()
+        run: cat reports/fixed.md reports/leaky.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rls-proof-reports
+          path: reports/
