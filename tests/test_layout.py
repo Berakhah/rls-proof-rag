@@ -9,4 +9,6 @@ def test_new_packages_exist():
 
 def test_old_packages_are_gone():
     for name in ("rag", "harness"):
-        assert importlib.util.find_spec(name) is None, f"{name}/ still importable"
+        # A leftover folder with only __pycache__ is a namespace package (origin None), not the old code.
+        spec = importlib.util.find_spec(name)
+        assert spec is None or spec.origin is None, f"{name}/ still importable"
