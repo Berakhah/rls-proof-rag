@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from harness.run import run
-from harness.seed import Truth, Section
+from rlsproof.run import run
+from rlsproof.seed import Truth, Section
 
 # Planted flaw -> the finding the harness must raise (see docs/flaws.md).
 PLANTED = {
@@ -63,7 +63,7 @@ def test_oracle_rules():
 
 
 def test_app_does_not_answer_across_tenants():
-    from rag import app as A
+    from app import app as A
     A.setup("fixed")
     c = TestClient(A.app)
     r = c.post("/ask", json={"question": "What is the contracted rate with Sealine Freight?"},

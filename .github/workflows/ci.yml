@@ -28,10 +28,10 @@ jobs:
       - name: Report on the leaky variant (expected to find 10 flaws)
         run: |
           set +e
-          python -m harness.run --variant leaky --leak-probes 3000
+          python -m rlsproof.run --variant leaky --leak-probes 3000
           test $? -eq 1
       - name: Gate on the fixed variant, with recall benchmark
-        run: python -m harness.run --variant fixed --leak-probes 3000 --recall
+        run: python -m rlsproof.run --variant fixed --leak-probes 3000 --recall
       - name: Job summary
         if: always()
         run: cat reports/fixed.md reports/leaky.md >> "$GITHUB_STEP_SUMMARY"

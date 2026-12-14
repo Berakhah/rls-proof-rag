@@ -1,6 +1,6 @@
 """Small HTTP API for the demo.
 
-    python -m rag.app --variant fixed          # builds rlsp_app_fixed, seeds it, serves :8000
+    python -m app.app --variant fixed          # builds rlsp_app_fixed, seeds it, serves :8000
     curl -s localhost:8000/ask -H 'X-Demo-User: amir' -d '{"question":"when do we escalate to the physician?"}'
 
 DEMO ONLY: the caller is picked with an X-Demo-User header so you can switch users quickly.
@@ -13,10 +13,10 @@ import argparse
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-from harness.seed import claims_for, seed
-from rag.answer import ask
-from rag.corpus import USERS
-from rag.db import connect, create_database
+from rlsproof.seed import claims_for, seed
+from app.answer import ask
+from app.corpus import USERS
+from app.db import connect, create_database
 
 app = FastAPI(title="RLS-Proof RAG demo")
 _state: dict = {}

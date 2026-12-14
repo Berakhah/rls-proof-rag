@@ -21,7 +21,7 @@ finding for every flaw and raise nothing on the fixed variant; `tests/test_rls_p
 
 Each probe calls one path (table, RPC, tenant-parameter RPC, view, owner role, pooled session) as
 one caller and collects the returned section ids. An id is a leak if the oracle in
-`harness/seed.py` says this caller may not read it. The oracle is plain Python written from the
+`rlsproof/seed.py` says this caller may not read it. The oracle is plain Python written from the
 seed data; it never asks the database. Each scenario counts only the chunks it aims at, so every
 leak is attributed to the rule that scenario tests.
 

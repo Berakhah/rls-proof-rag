@@ -9,10 +9,10 @@ from dataclasses import dataclass, field
 
 import psycopg
 
-from harness.seed import Truth, claims_for
-from rag.corpus import DELETED_DOC
-from rag.db import as_caller
-from rag.embed import embed, to_pgvector
+from rlsproof.seed import Truth, claims_for
+from app.corpus import DELETED_DOC
+from app.db import as_caller
+from app.embed import embed, to_pgvector
 
 PATHS = ("table", "rpc", "rpc_tenant_param", "view", "owner_role", "pooled_session")
 
@@ -160,7 +160,7 @@ def leak_bound(conn: psycopg.Connection, truth: Truth, n: int, seed: int = 7) ->
 
 def bound(leaks: int, n: int) -> dict:
     """Zero leaks: rule of three (95% upper bound ~ 3/n). Otherwise a Wilson 95% interval."""
-    from harness.stats import wilson
+    from rlsproof.stats import wilson
     if leaks == 0:
         return {"rate": 0.0, "upper_95": 3.0 / n, "method": "rule of three"}
     lo, hi = wilson(leaks, n)

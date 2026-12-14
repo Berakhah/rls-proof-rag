@@ -1,7 +1,7 @@
 """Run the full check against one variant and write reports/<variant>.md and .json.
 
-    python -m harness.run --variant leaky
-    python -m harness.run --variant fixed --leak-probes 3000 --recall
+    python -m rlsproof.run --variant leaky
+    python -m rlsproof.run --variant fixed --leak-probes 3000 --recall
 
 Exit code 1 if any finding is reported, so it can gate CI.
 """
@@ -13,10 +13,10 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from harness import probes, static_checks
-from harness.seed import delete_document, seed
-from rag.corpus import DELETED_DOC
-from rag.db import connect, create_database, variant_settings
+from rlsproof import probes, static_checks
+from rlsproof.seed import delete_document, seed
+from app.corpus import DELETED_DOC
+from app.db import connect, create_database, variant_settings
 
 # Leak through the table path itself: the policy is wrong. Keyed by scenario.
 TABLE_FINDINGS = {
@@ -81,7 +81,7 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path) -> dict:
         "leak_bound": bound,
     }
     if recall:
-        from harness.recall import run as recall_run
+        from rlsproof.recall import run as recall_run
         report["recall"] = recall_run()
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2))
