@@ -26,10 +26,10 @@ early, outside the phase that builds it.
 
 1. **Decide by database state, never by LLM text.** A leak is a canary chunk ID or canary
    token visible to an identity the ground-truth ACL does not allow. Ground truth comes from
-   the seed manifest (`leakyrag/manifest.json`; until week 3, the oracle in `harness/seed.py`
-   or `rlsproof/seed.py`), never from the policies under test.
+   the seed manifest (`leakyrag/manifest.json`; until week 3, the oracle in
+   `rlsproof/seed.py`), never from the policies under test.
 2. **No unverified claims.** Every number in README, docs or write-ups must link to a file in
-   `results/` (v0.1 numbers: `reports/`, frozen to `results/legacy-v0.1/` in Phase 0). Never
+   `results/` (v0.1 numbers: frozen in `results/legacy-v0.1/`). Never
    type a result by hand. Never write "leak-proof", "secure" or "guaranteed".
    Use: "0 leaks in N probes; 95% upper bound X% for this probe set."
 3. **Invalid probes are reported, not hidden.** A probe counts only if exact (seq-scan) search
@@ -46,7 +46,7 @@ early, outside the phase that builds it.
      transaction. Never session-level `SET` (transaction pooler shares sessions).
    - The answer step builds context ONLY from rows returned by `match_sections`.
 5. **Flaws live only in `leakyrag/flaws/`** (until week 3: `variants/leaky/`). Never copy
-   flawed patterns into `app/`, `rag/`, `supabase/` or `variants/fixed/`.
+   flawed patterns into `app/`, `supabase/` or `variants/fixed/`.
 6. **Pin everything.** Supabase CLI version, Postgres image, pgvector version, fastembed version
    and model, Python lockfile, seeds. Every results folder writes `env.json` with all of them.
 7. **Never run write probes against a non-local database** unless the URL is in
@@ -93,23 +93,21 @@ Local machine: Windows, GNU make via WinGet, Docker Desktop must be started befo
 | `make verify-results` | recompute tables from raw rows; fail on drift | week 9 |
 | `make all` | everything above, in order | grows each week |
 
-Not-yet-built targets exit 2 with "not built yet". **Before Phase 0 lands there is no
-Makefile**: use `pytest -q`, `python -m harness.run --variant leaky|fixed [--recall]`,
-`python -m rag.demo`. Never mark a task done without running the relevant command.
+Not-yet-built targets exit 2 with "not built yet". Never mark a task done without running the relevant command.
 
 ## 5. Repo layout: now vs target
 
-| Part | Now (v0.1, commit `69b92e4`) | Target | Moved in |
+| Part | Now (after Phase 0, commit `d399988`) | Target | Moved in |
 |---|---|---|---|
-| RAG app | `rag/` (answer, app, corpus, db, demo, embed) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
-| Verifier | `harness/` (probes, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
+| RAG app | `app/` (answer, app, corpus, db, demo, embed) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
+| Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
 | Fixed schema | `db/00_supabase_shim.sql` + `variants/fixed/schema.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.toml` | week 1 |
 | Flaws | `variants/leaky/schema.sql` + `settings.json` (one file, 10 flaws) | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
-| Results | `reports/{fixed,leaky}.{md,json}` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
+| Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}`; v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
 | Docs | `docs/flaws.md` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
-| Tests | `tests/test_rls_proof.py` | + `tests/test_layout.py`, `tests/test_results.py`, pgTAP | Phase 0 on |
+| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py` | + pgTAP | Phase 0 on |
 
 When a phase lands, update the "Now" column in the same commit.
 
@@ -133,7 +131,7 @@ SECURITY INVOKER, hybrid HNSW + full-text with reciprocal rank fusion, declared 
 ## 7. LeakyRAG flaws
 
 Headline set F01–F12; extended set X01–X04 is kept from v0.1 and reported separately.
-"v0.1" is the old ID still used in the code until Phase 0 Task 4.
+"v0.1" is the old ID, kept for history.
 
 | ID | v0.1 | Flaw | Path | Status |
 |----|------|------|------|--------|
@@ -170,7 +168,7 @@ link), add it to `manifest.json`, make `selftest.py` prove leak/no-leak, then re
   from 5 warm runs.
 - CI recall gate: fail if any tenant's lower Wilson bound for full recall < 0.90.
 
-v0.1 note: `harness/stats.py` has the rule-of-three bound and Wilson only; v0.1 recall used
+v0.1 note: `rlsproof/stats.py` has the rule-of-three bound and Wilson only; v0.1 recall used
 40 queries per tenant and synthetic vectors. Do not cite those as meeting the cells above.
 
 ## 9. Outputs and exit codes
@@ -229,7 +227,7 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 0 — Restructure (rename only). Exit: make test && make bench && make probe TARGET=fixed all succeed.`
+`PHASE: 0.5 — Hardening. Exit: make lint && make test && make bench && make probe TARGET=fixed all succeed, from Git Bash and PowerShell, and CI is green.`
 
 Next: week 1 — Foundation. Exit: `supabase test db` green + `docs/repro.md` written.
 
