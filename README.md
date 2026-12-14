@@ -38,7 +38,7 @@ The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 rai
 | anonymous | **18** | **15** | **15** | denied | n/a | n/a |
 | no_claims_after_other_user | n/a | n/a | n/a | n/a | n/a | **12** |
 
-Numbers are leaked chunks. Full report: `reports/leaky.md`.
+Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
 **Fixed variant: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes.** That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). This is a bound on these probes against this schema, not proof that the app can't leak.
 
@@ -117,7 +117,7 @@ Demo users: `alice` (clinic, clinical group), `amir` (clinic, billing group), `r
 
 ## How this was built
 
-I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. Numbers in this README come from `reports/`, produced by the commands above.
+I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. Numbers in this README come from `results/legacy-v0.1/`, produced by the v0.1 commands (`python -m harness.run`).
 
 ## License
 

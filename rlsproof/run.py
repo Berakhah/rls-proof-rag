@@ -1,4 +1,5 @@
-"""Run the full check against one variant and write reports/<variant>.md and .json.
+"""Run the full check against one variant and write <variant>.md, <variant>.json and env.json
+to results/<date>-<sha>/ (or --out).
 
     python -m rlsproof.run --variant leaky
     python -m rlsproof.run --variant fixed --leak-probes 3000 --recall
@@ -8,12 +9,14 @@ Exit code 1 if any finding is reported, so it can gate CI.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import sys
 from dataclasses import asdict
 from pathlib import Path
 
 from rlsproof import probes, static_checks
+from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
 from app.corpus import DELETED_DOC
 from app.db import connect, create_database, variant_settings
@@ -84,6 +87,8 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path) -> dict:
         from rlsproof.recall import run as recall_run
         report["recall"] = recall_run()
     out_dir.mkdir(parents=True, exist_ok=True)
+    postgres = conn.execute("show server_version").fetchone()[0]
+    (out_dir / "env.json").write_text(json.dumps(env_record(report["pgvector"], postgres, git_sha()), indent=2))
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2))
     (out_dir / f"{variant}.md").write_text(render(report))
     return report
@@ -164,9 +169,11 @@ def main() -> None:
     ap.add_argument("--variant", required=True, choices=["fixed", "leaky"])
     ap.add_argument("--leak-probes", type=int, default=3000)
     ap.add_argument("--recall", action="store_true")
-    ap.add_argument("--out", default="reports")
+    ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/")
     a = ap.parse_args()
-    r = run(a.variant, a.leak_probes, a.recall, Path(a.out))
+    out = Path(a.out) if a.out else results_dir(ROOT, dt.date.today(), git_sha())
+    r = run(a.variant, a.leak_probes, a.recall, out)
+    print(f"wrote {out}")
     print(f"{a.variant}: {len(r['findings'])} finding(s), {len(r['static_findings'])} static finding(s)"
           + (f", leak bound {r['leak_bound']['leaks']}/{r['leak_bound']['probes']}" if r["leak_bound"] else ""))
     sys.exit(1 if r["findings"] else 0)

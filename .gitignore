@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# local runs; commit a results folder on purpose with `git add -f`
+results/20*-*/
