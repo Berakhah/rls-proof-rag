@@ -543,7 +543,9 @@ git add CLAUDE.md && git commit -m "docs: CLAUDE.md now-column and phase line af
 
 ---
 
-## Open decisions (the user decides; none blocks Phase 0 or Phase 0.5 code)
+## Decisions (the user decides; none blocks Phase 0 or Phase 0.5 code)
+
+Decided 2026-12-14, each as recommended below: C1 = `memberships` lookup, C7 = deleted row, C4 = Apache-2.0.
 
 | ID | Question | Recommendation | Needed by |
 |---|---|---|---|
@@ -558,7 +560,7 @@ Phase 0.5 fixes what the audit found in tooling, CI and wording. It adds no flaw
 | # | Change | Audit source | Proof |
 |---|---|---|---|
 | 1 | Target guard, first because the risk is data loss: `create_database` runs `drop database … with (force)` on whatever `RAG_DSN` names. In `app/db.py::connect`, allow a host that is empty, a socket path, `localhost`, `127.0.0.1` or `::1`; any other host must be listed in the `ALLOWED_TARGETS` environment variable, or `connect` raises before it opens a connection. Test first. Known limit: a local tunnel to a hosted database passes | CLAUDE.md §2.7; traceability I | new test: a hosted-looking DSN (keyword form, `postgresql://` URI, host list, `hostaddr`, `PGHOST` with no host in the DSN) raises before any connect; `make test` green |
-| 2 | Python 3.12 pinned with uv: `pyproject.toml`, `uv.lock`, `.python-version`; `make setup` runs `uv sync`; `env.json` gains the lockfile hash, a `schema_version`, and `git_dirty` (true when `git status --porcelain` is not empty) | B12, C5; traceability D | `uv sync --locked` exits 0; `make test` green on 3.12; test: `env_record` has the three new keys |
+| 2 | Python 3.12 pinned with uv: `pyproject.toml`, `uv.lock`, `.python-version`; `make setup` runs `uv sync`; `env.json` gains the lockfile hash, a `schema_version`, and `git_dirty` (true when `git status --porcelain` is not empty); each run also records its variant, probe count, recall flag and embedder, in a file per variant or a list, because today every run in a folder overwrites one `env.json` (Phase 0 review); `git_sha()` is read once per run | B12, C5; traceability D | `uv sync --locked` exits 0; `make test` green on 3.12; test: `env_record` has the three new keys |
 | 3 | ruff config; `mypy --strict` on `rlsproof/`; `make lint`; pre-commit running ruff; a lint/type CI job with `actionlint` that runs before the DB job | traceability G | `make lint` exits 0 |
 | 4 | CI: actions pinned by commit SHA; `permissions: contents: read`; `persist-credentials: false` on checkout; `concurrency` group; Postgres image pinned by digest (`sha256:5b07d56d…` from baseline §1; first check it is a pullable repo digest, not a local image ID) and written to `env.json`; pinned gitleaks step with `fetch-depth: 0`; Dependabot for actions and pip. The 3,000-probe and recall jobs run on `main` and nightly; pull requests run tests and a short bench | baseline suspect 7, B13; traceability G | CI green; `grep -nE "uses: .*@v[0-9]" .github/workflows/` returns nothing; `grep -rn -e pull_request_target -e "secrets\." .github/workflows` returns nothing |
 | 5 | `encoding="utf-8"` on every `write_text` / `read_text` in `rlsproof/` and `app/`, test first (a report with an en dash must decode as UTF-8) | B2 | new test fails before, passes after, on Windows |
