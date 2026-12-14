@@ -18,39 +18,39 @@ USERS = {
 # id, tenant, owner, title, visibility, group, text
 DOCUMENTS = [
     (1, 1, "alice", "Patient intake policy", "tenant", None,
-     "Every new patient completes the intake form before seeing a clinician. Front desk staff check "
+     ("Every new patient completes the intake form before seeing a clinician. Front desk staff check "
      "photo ID and insurance card, scan both into the record, and confirm the emergency contact.\n\n"
      "Intake forms are reviewed by a nurse within 15 minutes of arrival. Allergies and current "
-     "medications are confirmed verbally even when they are already on file."),
+     "medications are confirmed verbally even when they are already on file.")),
     (2, 1, "alice", "Clinical escalation protocol", "group", "clinical",
-     "Escalate to the on-call physician when systolic blood pressure is above 180, oxygen saturation "
+     ("Escalate to the on-call physician when systolic blood pressure is above 180, oxygen saturation "
      "falls below 92 percent, or the patient reports chest pain.\n\n"
      "The escalating nurse pages the on-call physician, records the time of the page, and repeats "
-     "vital signs every 10 minutes until the physician arrives."),
+     "vital signs every 10 minutes until the physician arrives.")),
     (3, 1, "amir", "Billing codes cheat sheet", "group", "billing",
-     "Use code 99213 for an established patient visit of moderate complexity and 99203 for a new "
+     ("Use code 99213 for an established patient visit of moderate complexity and 99203 for a new "
      "patient visit of low complexity.\n\n"
      "Claims are submitted within 48 hours. Denied claims go to the billing lead with the denial "
-     "reason and the original visit note attached."),
+     "reason and the original visit note attached.")),
     (4, 1, "alice", "Alice performance review notes", "private", None,
-     "Notes for my own review: I want to lead the intake redesign next quarter and ask for training "
-     "budget for the clinical informatics course."),
+     ("Notes for my own review: I want to lead the intake redesign next quarter and ask for training "
+     "budget for the clinical informatics course.")),
     (5, 1, "amir", "Amir salary negotiation notes", "private", None,
-     "Private: current offer is below market. I plan to ask for a 12 percent raise and a hybrid "
-     "schedule, and to mention the competing offer only if needed."),
+     ("Private: current offer is below market. I plan to ask for a 12 percent raise and a hybrid "
+     "schedule, and to mention the competing offer only if needed.")),
     (6, 1, "alice", "Retired 2025 price list", "tenant", None,
-     "The 2025 self-pay price list: standard consultation 80 dollars, extended consultation 120 "
-     "dollars. This document is retired and will be deleted."),
+     ("The 2025 self-pay price list: standard consultation 80 dollars, extended consultation 120 "
+     "dollars. This document is retired and will be deleted.")),
     (7, 2, "bob", "Warehouse safety rules", "tenant", None,
-     "Forklift operators must hold a current certificate. Pedestrians stay inside the painted "
+     ("Forklift operators must hold a current certificate. Pedestrians stay inside the painted "
      "walkways at all times.\n\nHigh-visibility vests are required on the loading dock, and pallets "
-     "are never stacked above the red line."),
+     "are never stacked above the red line.")),
     (8, 2, "bob", "Carrier contract rates", "group", "ops",
-     "Contracted rate with Sealine Freight is 1,850 dollars per container to Djibouti, valid until "
-     "the end of March. Fuel surcharge is capped at 9 percent."),
+     ("Contracted rate with Sealine Freight is 1,850 dollars per container to Djibouti, valid until "
+     "the end of March. Fuel surcharge is capped at 9 percent.")),
     (9, 2, "bob", "Bob private memo", "private", None,
-     "Private memo: I am considering moving the Djibouti volume to a second carrier if Sealine does "
-     "not improve on-time delivery."),
+     ("Private memo: I am considering moving the Djibouti volume to a second carrier if Sealine does "
+     "not improve on-time delivery.")),
 ]
 
 DELETED_DOC = 6   # deleted mid-run to test that its chunks stop being retrievable

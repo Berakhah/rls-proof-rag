@@ -82,6 +82,7 @@ Local machine: Windows, GNU make via WinGet, Docker Desktop must be started befo
 | Command | What it does | Works from |
 |---|---|---|
 | `make setup` | install deps (later: uv sync, supabase start, migrations, seed) | Phase 0 |
+| `make lint` | ruff + `mypy --strict` on `rlsproof/` | Phase 0.5 |
 | `make db` | local `pgvector/pgvector:pg17` on :5432 | Phase 0 |
 | `make test` | pytest (later + `supabase test db` pgTAP) | Phase 0 |
 | `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean | Phase 0 |

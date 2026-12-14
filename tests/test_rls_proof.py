@@ -1,12 +1,11 @@
 """The harness must catch every planted flaw in LeakyRAG and report nothing on the fixed variant.
 Needs a Postgres with pgvector; point RAG_DSN at it (see README)."""
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from rlsproof.run import run
-from rlsproof.seed import Truth, Section
+from rlsproof.seed import Section, Truth
 
 # Planted flaw -> the finding the harness must raise (see docs/flaws.md for the LR-xx history).
 # F01–F12 are the headline set; X01–X04 are the extended set kept from v0.1.

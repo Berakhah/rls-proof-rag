@@ -2,9 +2,9 @@
 
     python -m app.demo
 """
-from rlsproof.seed import claims_for, seed
 from app.answer import ask
 from app.db import connect, create_database
+from rlsproof.seed import claims_for, seed
 
 QUESTIONS = [
     ("alice", "When do we escalate to the on-call physician?"),

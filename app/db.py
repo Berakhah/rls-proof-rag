@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
@@ -47,8 +49,17 @@ def connect(dbname: str | None = None, autocommit: bool = True) -> psycopg.Conne
     return psycopg.connect(dsn, autocommit=autocommit)
 
 
-def variant_settings(variant: str) -> dict:
-    return json.loads((ROOT / "variants" / variant / "settings.json").read_text())
+def variant_settings(variant: str) -> dict[str, Any]:
+    settings: dict[str, Any] = json.loads((ROOT / "variants" / variant / "settings.json").read_text())
+    return settings
+
+
+def scalar(conn: psycopg.Connection, query: str) -> Any:
+    """First column of the first row. An empty result is an error, never a silent None."""
+    row = conn.execute(query).fetchone()
+    if row is None:
+        raise RuntimeError(f"query returned no row: {query}")
+    return row[0]
 
 
 def create_database(variant: str, dbname: str) -> None:
@@ -62,8 +73,8 @@ def create_database(variant: str, dbname: str) -> None:
 
 
 @contextmanager
-def as_caller(conn: psycopg.Connection, claims: dict | None, role: str = "authenticated",
-              claims_scope: str = "local"):
+def as_caller(conn: psycopg.Connection, claims: dict[str, Any] | None, role: str = "authenticated",
+              claims_scope: str = "local") -> Iterator[psycopg.Connection]:
     """Run one request as `role` with these JWT claims, the way PostgREST does.
 
     `claims=None` means the request carried no token (anon). With claims_scope="local", nothing

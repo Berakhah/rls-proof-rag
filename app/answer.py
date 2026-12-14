@@ -20,8 +20,12 @@ from app.db import as_caller
 from app.embed import embed, to_pgvector
 
 _WORD = re.compile(r"[a-z0-9]+")
-_STOP = set("""a an and are as at be by can do does for from has have how i in is it its of on or our
-the their to we what when where which who why will with you your this that these those""".split())
+_STOP = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "has",
+    "have", "how", "i", "in", "is", "it", "its", "of", "on", "or", "our", "the", "their", "to",
+    "we", "what", "when", "where", "which", "who", "why", "will", "with", "you", "your", "this",
+    "that", "these", "those",
+}
 
 
 def _terms(text: str) -> set[str]:

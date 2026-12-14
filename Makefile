@@ -4,7 +4,7 @@ TARGET ?= fixed
 PROBES ?= 3000
 PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
 
-.PHONY: setup db test probe bench recall all e2e leakyrag-selftest baselines verify-results
+.PHONY: setup lint db test probe bench recall all e2e leakyrag-selftest baselines verify-results
 
 setup:
 	uv sync --locked
@@ -14,6 +14,10 @@ setup:
 # because `host=localhost` tries ::1 first on Windows and stalls on every connect if it is not bound.
 db:
 	docker start rlsp-pg || docker run -d --name rlsp-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 -p "[::1]:5432:5432" pgvector/pgvector:pg17
+
+lint:
+	$(PY) -m ruff check .
+	$(PY) -m mypy
 
 test:
 	$(PY) -m pytest -q
@@ -33,7 +37,7 @@ bench:
 recall:
 	$(PY) -m rlsproof.run --variant fixed --leak-probes $(PROBES) --recall
 
-all: test bench probe recall
+all: lint test bench probe recall
 
 e2e leakyrag-selftest baselines verify-results:
 	@$(PY) -c "import sys; print('make $@: not built yet; see $(PLAN)'); sys.exit(2)"

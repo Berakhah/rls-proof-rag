@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import io
 import json
+from typing import Any
 from uuid import UUID
 
 import numpy as np
+import psycopg
 
-
+from app.db import as_caller, connect, create_database, scalar
 from rlsproof.stats import wilson
-from app.db import as_caller, connect, create_database
 
 DIM = 256
 BENCH_TENANTS = {10: ("tiny", 0.005), 11: ("small", 0.03), 12: ("large", 0.25)}
@@ -26,7 +27,7 @@ def _uid(t: int) -> UUID:
     return UUID(f"00000000-0000-4000-8000-0000000000{t:02d}")
 
 
-def _claims(t: int) -> dict:
+def _claims(t: int) -> dict[str, Any]:
     return {"sub": str(_uid(t)), "role": "authenticated", "user_metadata": {"tenant_id": str(t)}}
 
 
@@ -55,19 +56,19 @@ def build(dbname: str, n_rows: int, seed: int = 1) -> np.random.Generator:
     return rng
 
 
-def _query(conn, t: int, v: str, settings: dict) -> list[int]:
+def _query(conn: psycopg.Connection, t: int, v: str, settings: dict[str, Any]) -> list[int]:
     with as_caller(conn, _claims(t)) as c:
         for k, val in settings.items():
             c.execute(f"set local {k} = {val}")
         return [r[0] for r in c.execute("select id from match_sections_vector(%s::vector, 10)", (v,))]
 
 
-def run(dbname: str = "rlsp_bench", n_rows: int = 20000, n_queries: int = 40) -> dict:
+def run(dbname: str = "rlsp_bench", n_rows: int = 20000, n_queries: int = 40) -> dict[str, Any]:
     rng = build(dbname, n_rows)
     centers = np.random.default_rng(1).standard_normal((64, DIM)).astype(np.float32)   # same centers as build()
     conn = connect(dbname)
-    version = conn.execute("select extversion from pg_extension where extname = 'vector'").fetchone()[0]
-    modes = {"hnsw ef_search=40 (default)": {"hnsw.ef_search": 40},
+    version = scalar(conn, "select extversion from pg_extension where extname = 'vector'")
+    modes: dict[str, dict[str, Any]] = {"hnsw ef_search=40 (default)": {"hnsw.ef_search": 40},
              "hnsw ef_search=400": {"hnsw.ef_search": 400}}
     if tuple(int(x) for x in version.split(".")[:2]) >= (0, 8):   # iterative scans arrived in 0.8.0
         modes["hnsw iterative_scan=relaxed_order"] = {"hnsw.iterative_scan": "relaxed_order"}
@@ -77,7 +78,7 @@ def run(dbname: str = "rlsp_bench", n_rows: int = 20000, n_queries: int = 40) ->
         plan = "\n".join(r[0] for r in c.execute(
             "explain select id from match_sections_vector((select embedding from document_sections limit 1), 10)"))
 
-    out = {"pgvector": version, "rows": n_rows, "queries_per_tenant": n_queries, "plan_default": plan, "tenants": {}}
+    out: dict[str, Any] = {"pgvector": version, "rows": n_rows, "queries_per_tenant": n_queries, "plan_default": plan, "tenants": {}}
     # Queries look like the data: a cluster centre plus noise.
     centers_q = centers[rng.integers(0, len(centers), n_queries)] + 0.35 * rng.standard_normal((n_queries, DIM)).astype(np.float32)
 
@@ -111,7 +112,10 @@ def run(dbname: str = "rlsp_bench", n_rows: int = 20000, n_queries: int = 40) ->
                 short += len(got) < len(ex)
             lo, hi = wilson(hits, needed)
             rows[mode] = {"recall_at_10": hits / needed, "ci95": [lo, hi], "short_result_queries": short}
-        n_t = conn.execute("select count(*) from document_sections where tenant_id = %s", (t,)).fetchone()[0]
+        row = conn.execute("select count(*) from document_sections where tenant_id = %s", (t,)).fetchone()
+        if row is None:
+            raise RuntimeError(f"count query returned no row for tenant {t}")
+        n_t = row[0]
         out["tenants"][label] = {"share_target": share, "rows": n_t, "modes": rows}
     return out
 

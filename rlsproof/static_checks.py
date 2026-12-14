@@ -4,6 +4,7 @@ request-scoping setting. They point at the cause; the executed probes prove the 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import psycopg
 
@@ -18,7 +19,7 @@ class StaticFinding:
     detail: str
 
 
-def run(conn: psycopg.Connection, settings: dict) -> list[StaticFinding]:
+def run(conn: psycopg.Connection, settings: dict[str, Any]) -> list[StaticFinding]:
     out: list[StaticFinding] = []
     q = conn.execute
 
