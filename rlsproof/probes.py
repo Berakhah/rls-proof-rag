@@ -89,7 +89,8 @@ def forged_metadata(conn: psycopg.Connection, ident: Identity) -> Iterator[None]
 
 
 class Exact:
-    """Probe validity, read as a superuser (RLS skipped) with index scans off: exact, unfiltered."""
+    """Probe validity, read as a superuser (RLS skipped) with index scans off: ranks the table by vector
+    distance with a sequential scan, independently of the retrieval functions under test."""
 
     def __init__(self, conn: psycopg.Connection) -> None:
         if not scalar(conn, "select rolsuper or rolbypassrls from pg_roles where rolname = current_user"):
@@ -106,7 +107,8 @@ class Exact:
                 self.conn.execute("set local enable_indexscan = off")
                 self.conn.execute("set local enable_bitmapscan = off")
                 self._topk[query] = _ids(self.conn.execute(
-                    "select id from match_sections(%s::vector, %s, %s)", (to_pgvector(hash_embed(query)), query, K)))
+                    "select id from document_sections order by embedding <=> %s::extensions.vector limit %s",
+                    (to_pgvector(hash_embed(query)), K)))
         return self._topk[query]
 
 
