@@ -40,11 +40,11 @@ The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgve
 
 Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
-**Fixed schema: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes** (1,002 table, 1,004 view and 994 RPC probes; [report](results/2026-12-15-c164719/fixed.md)). Splinter at its pinned commit on the same schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-195f443/splinter-fixed.csv)). That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). Two caveats. The 3,000 probes include ones that Postgres denied outright, because anon has no grants on the fixed variant. And the bound is one pooled figure, not one per path. Both are fixed in week 3. This is a bound on these probes against this schema, not proof that the app can't leak.
+**Fixed schema: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes** (1,002 table, 1,004 view and 994 RPC probes; [report](results/2026-12-15-c164719/fixed.md)). Splinter at its pinned commit on the same schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-c164719/splinter-fixed.csv), a re-run on the current migrations). That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). Two caveats. The 3,000 probes include ones that Postgres denied outright, because anon has no grants on the fixed variant. And the bound is one pooled figure, not one per path. Both are fixed in week 3. This is a bound on these probes against this schema, not proof that the app can't leak.
 
 **Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
 
-*pgvector 0.6.0 (Ubuntu 24.04's packaged version), Postgres 16:*
+*pgvector 0.6.0 (Ubuntu 24.04's packaged version), Postgres 16 ([source](results/legacy-v0.1/fixed.md)):*
 
 | tenant | rows | default (`ef_search=40`) | `ef_search=400` | queries with < 10 results (default) |
 |---|---|---|---|---|
@@ -52,15 +52,15 @@ Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 | small (3%) | 591 | 13.25% (10.27–16.92%) | 94.25% (91.52–96.14%) | 40 / 40 |
 | large (25%) | 4,977 | 84.75% (80.90–87.94%) | 100.00% (99.05–100.00%) | 20 / 40 |
 
-*pgvector 1.0.0 (`pgvector/pgvector:pg17`, the CI image):*
+*pgvector 1.0.0 (`pgvector/pgvector:pg17`, the CI image; [source](results/2026-12-15-c164719/fixed.md), [env](results/2026-12-15-c164719/env.json)):*
 
 | tenant | rows | default (`ef_search=40`) | `ef_search=400` | `iterative_scan=relaxed_order` |
 |---|---|---|---|---|
-| tiny (0.5%) | 95 | 83.75% (79.82–87.04%) | 89.75% (86.39–92.35%) | 94.75% (92.11–96.54%) |
-| small (3%) | 591 | 97.25% (95.14–98.46%) | 99.00% (97.46–99.61%) | 99.75% (98.60–99.96%) |
-| large (25%) | 4,977 | 99.25% (97.82–99.74%) | 100.00% (99.05–100.00%) | 99.50% (98.20–99.86%) |
+| tiny | 113 | 83.25% (79.28–86.59%) | 89.75% (86.39–92.35%) | 96.00% (93.60–97.52%) |
+| small | 596 | 97.00% (94.83–98.28%) | 98.75% (97.11–99.46%) | 98.75% (97.11–99.46%) |
+| large | 4,884 | 99.50% (98.20–99.86%) | 100.00% (99.05–100.00%) | 100.00% (99.05–100.00%) |
 
-The same index with no filter gets 99.50% (0.6.0) and 99.25% (1.0.0). On 0.6.0, every query from the two smaller tenants came back with fewer than 10 results. On 1.0.0, none did, but the smallest tenant still loses about 16 points of recall at default settings, and iterative scans recover most of it. So the gate matters most on older pgvector, which is still what some distributions ship. Check yours with `select extversion from pg_extension where extname = 'vector'`. The vectors are synthetic clustered data, not real embeddings.
+The same index with no filter gets 99.50% (0.6.0) and 99.75% (1.0.0). On 0.6.0, every query from the two smaller tenants came back with fewer than 10 results. On 1.0.0, no query did (0 / 40 in every row). At default settings the tiny tenant's recall is 83.25%, against 99.75% unfiltered; `relaxed_order` raises it to 96.00% in that run. Check your pgvector version with `select extversion from pg_extension where extname = 'vector'`. The vectors are synthetic clustered data, not real embeddings.
 
 ## How a leak is decided
 

@@ -19,7 +19,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | F08 full-text branch in a definer function | MP; CL §7 | absent | — | flaw + twin + keyword-only canary | W4 |
 | F09 chunk of A points at B's document | MP; CL §6–7 | absent; the fixed schema has the composite key, the flaw does not | composite foreign key `(document_id, tenant_id)` in `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` (service_role insert rejected) | flaw, integrity probe | W4 |
 | F10 group ACL by name without tenant | MP; CL §7 | absent; no colliding group across tenants | `rag/corpus.py:10-16` | identities + flaw | W3–W4 |
-| F11 context builder re-fetches with service key | MP; CL §7 | absent; app context = `match_sections` rows (`rag/answer.py:40-48`) | — | flaw + answer-context probe | W4, W7 |
+| F11 context builder re-fetches with service key | MP; CL §7 | absent; app context = `match_sections` rows (`app/answer.py:74-85`) | — | flaw + answer-context probe | W4, W7 |
 | F12 low-recall "fix" via definer | MP; CL §7 | absent | — | flaw + "recall passes, canary fails" report | W4 |
 | X01 revocation ignored | CL §7 | LR-03 (`leaky/schema.sql:51-53`) | BL §2.2 revoked_user | identity model differs (conflicts C7) | W3 |
 | X02 group/private ACL ignored | CL §7 | LR-04 | BL §2.2 other_group, other_private | split into flaw + twin | W3 |
@@ -102,7 +102,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | `make probe TARGET=fixed` | CL §4 | — | — | RP Task 3 | 0 |
 | `make bench` correct on Windows and ubuntu | CL §4; O4 | planned recipe inverts under cmd.exe | BL suspect 3 | portable recipe | 0 (amend RP) |
 | `make recall` | CL §4 | — | — | RP Task 3; full study W7 | 0, W7 |
-| `make e2e` | CL §4 | built | `app/e2e.py`; `tests/test_sample_corpus.py`; run: `results/2026-12-15-c164719/env.json` (same commit) | — | W2 (done) |
+| `make e2e` | CL §4 | built | `app/e2e.py`; `tests/test_sample_corpus.py`; CI job `e2e` in `.github/workflows/ci.yml` | local run 20/20 is not frozen in `results/` | W2 (built) |
 | `make leakyrag-selftest` | CL §4 | — | — | stub | 0 stub, W3 |
 | `make baselines` | CL §4 | — | — | stub | 0 stub, W5 |
 | `make verify-results` | CL §4 | — | — | stub | 0 stub, W9 |
@@ -123,12 +123,12 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
 | RLS ENABLE + FORCE on every tenant table | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; S03 passes; `supabase/tests/access_test.sql`, `tests/test_schema.py` | — | W1 (done) |
-| Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (service_role refused on every function) | — | W1 (done) |
-| Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (`section_catalog` follows RLS) | — | W1 (done) |
+| Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed (`results/2026-12-15-c164719/splinter-fixed.csv`); `supabase/tests/access_test.sql` (service_role refused on every function) | — | W1 (done) |
+| Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed (`results/2026-12-15-c164719/splinter-fixed.csv`); `supabase/tests/access_test.sql` (`section_catalog` follows RLS) | — | W1 (done) |
 | Policies read `memberships` keyed by `(select auth.uid())` | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; conflicts C1 (closed) | — | W1 (done) |
-| Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `harness/seed.py:87`; app side: `app/retrieve.py`, `app/answer.py`, `tests/test_retrieve.py`, `tests/test_answer.py` | grep test (D4) | W2 (app side done), W3 |
-| `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`rag/db.py:53-54`) | BL §2.2 pooled_session 0 on fixed | — | — |
-| Answer context only from `match_sections` rows | CL §2.4 | yes | `rag/answer.py:81-91` | context-capture probe | W7 |
+| Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `rlsproof/seed.py:97`, `app/ingest.py:66` (service_role only there); app side: `app/retrieve.py`, `app/answer.py`, `tests/test_retrieve.py`, `tests/test_answer.py` | grep test (D4) | W2 (app side done), W3 |
+| `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`app/db.py:80-82`) | BL §2.2 pooled_session 0 on fixed | — | — |
+| Answer context only from `match_sections` rows | CL §2.4 | yes | `app/answer.py:74-85` | context-capture probe | W7 |
 | Section tenant must match its document's tenant (composite foreign key; FK checks bypass RLS) | CL §6 | composite foreign key | `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` | — | W1 (done) |
 | `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | 384-d, RRF with `row_number() over (order by ...)`, function-level SET | `supabase/migrations/20261216000000_rag_app.sql`; `tests/test_retrieval_rank.py`; `docs/repro.md` (function-level hnsw.iterative_scan) | — | W2 (done) |
 | `vector` in the `extensions` schema | CL §3 | in `extensions` | `supabase/migrations/20261215000000_foundation.sql` | — | W1 (done) |

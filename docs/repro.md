@@ -189,7 +189,7 @@ Result: on this stack (gotrue v2.199.0) the old token keeps `1` and the refreshe
 
 ## pgvector 1.0.0 (C2)
 
-The pgvector 1.0.0 changelog (2026-12-08) reads "Enabled iterative index scans by default for HNSW" ([CHANGELOG.md](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)). Recall measured at "default" settings is therefore not comparable across 1.0.0. This stack's `extversion` is 0.8.2 (see Versions).
+The pgvector 1.0.0 changelog (2026-12-08) reads "Enabled iterative index scans by default for HNSW" ([CHANGELOG.md](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)). Recall measured at "default" settings is therefore not comparable across 1.0.0. This stack's `extversion` is 0.8.2 (see Versions); the verifier runs on plain Postgres with pgvector 1.0.0.
 
 ## Function-level hnsw.iterative_scan (week 2)
 
