@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app import api
 from app import retrieve as R
 from app.corpus import USERS
+from app.db import connect, scalar
 
 DB = "rlsp_api_test"
 
@@ -70,3 +71,9 @@ def test_overlapping_requests_keep_their_own_identity(client, ids, monkeypatch):
     t.join(30)
     bob_docs = {ids["logistics/dock-schedule.md"], ids["logistics/customs-broker.md"]}
     assert {s["document_id"] for s in out["alice"]["sources"]}.isdisjoint(bob_docs)
+
+
+def test_app_database_has_no_verifier_overlay(ids):
+    # db/01_verifier_owner.sql moves table ownership to rag_owner; the app database must not have it.
+    with connect(DB) as conn:
+        assert scalar(conn, "select tableowner from pg_tables where tablename = 'documents'") != "rag_owner"

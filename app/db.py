@@ -49,22 +49,23 @@ def scalar(conn: psycopg.Connection, query: str) -> Any:
     return row[0]
 
 
-def schema_files(variant: str) -> list[Path]:
-    """The SQL files that build a variant, in order. `fixed` is the real migrations plus an owner overlay."""
+def schema_files(variant: str, verifier_owner: bool = True) -> list[Path]:
+    """The SQL files that build a variant, in order. `fixed` is the real migrations, plus the verifier's owner overlay unless `verifier_owner` is False."""
     shim = ROOT / "db" / "00_supabase_shim.sql"
     if variant == "fixed":
         migrations = sorted((ROOT / "supabase" / "migrations").glob("*.sql"))
-        return [shim, *migrations, ROOT / "db" / "01_verifier_owner.sql"]
+        overlay = [ROOT / "db" / "01_verifier_owner.sql"] if verifier_owner else []
+        return [shim, *migrations, *overlay]
     return [shim, ROOT / "variants" / variant / "schema.sql"]
 
 
-def create_database(variant: str, dbname: str) -> None:
+def create_database(variant: str, dbname: str, *, verifier_owner: bool = True) -> None:
     """Drop and recreate `dbname`, then replay the variant's schema files."""
     with connect() as c:
         c.execute(f'drop database if exists "{dbname}" with (force)')
         c.execute(f'create database "{dbname}"')
     with connect(dbname) as c:
-        for path in schema_files(variant):
+        for path in schema_files(variant, verifier_owner):
             c.execute(path.read_text(encoding="utf-8"))
 
 
