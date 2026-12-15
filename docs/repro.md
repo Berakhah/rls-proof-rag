@@ -190,3 +190,18 @@ Result: on this stack (gotrue v2.199.0) the old token keeps `1` and the refreshe
 ## pgvector 1.0.0 (C2)
 
 The pgvector 1.0.0 changelog (2026-12-08) reads "Enabled iterative index scans by default for HNSW" ([CHANGELOG.md](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)). Recall measured at "default" settings is therefore not comparable across 1.0.0. This stack's `extversion` is 0.8.2 (see Versions).
+
+## Function-level hnsw.iterative_scan (week 2)
+
+`docs/repro/04_iterative_scan_set.sql`, output in `docs/repro/04_iterative_scan_set.out`.
+On the Supabase image (pgvector 0.8.2) `postgres` is not a superuser, so `create function ... set
+hnsw.iterative_scan` fails until the session has used a vector value, which loads pgvector and
+registers the parameter. `LOAD 'vector'` is refused. The week 2 migration therefore selects a vector
+literal before it creates `match_sections`. On pgvector 1.0.0 (plain Postgres) the same function is
+accepted, and the setting applies only inside the function.
+
+## One connection shared by concurrent requests (week 2)
+
+`tests/test_api.py::test_overlapping_requests_keep_their_own_identity`. v0.1's `app/app.py` kept one
+psycopg connection for every request, and FastAPI runs sync routes in a thread pool.
+Bob's request ran inside Alice's open transaction as a savepoint; its `set_config(..., true)` outlived the savepoint, so Alice's query ran with Bob's claims and returned his tenant's chunks. Week 2 opens one connection per request.

@@ -1,0 +1,19 @@
+CREATE SCHEMA
+CREATE EXTENSION
+You are now connected to database "zz_repro" as user "postgres".
+ERROR:  permission denied to set parameter "hnsw.iterative_scan"
+You are now connected to database "zz_repro" as user "postgres".
+ vector  
+---------
+ [1,2,3]
+(1 row)
+
+CREATE FUNCTION
+GRANT
+You are now connected to database "zz_repro" as user "postgres".
+SET
+    inside     | outside 
+---------------+---------
+ relaxed_order | 
+(1 row)
+
