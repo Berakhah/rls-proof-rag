@@ -166,6 +166,188 @@
       },
       "twin": "twin.sql",
       "source": "https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker"
+    },
+    {
+      "id": "F02",
+      "dir": "F02_view_no_invoker",
+      "title": "Search view without security_invoker",
+      "path": "view",
+      "layer": "db",
+      "findings": [
+        "F-VIEW-BYPASS"
+      ],
+      "forms": {
+        "F02": {
+          "file": "flaw.sql",
+          "static": [
+            "S02"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/database-linter?lint=0010_security_definer_view"
+    },
+    {
+      "id": "F03",
+      "dir": "F03_owner_not_forced",
+      "title": "API role owns the tables, RLS not forced",
+      "path": "owner_role",
+      "layer": "db",
+      "findings": [
+        "F-OWNER-BYPASS"
+      ],
+      "forms": {
+        "F03": {
+          "file": "flaw.sql",
+          "static": [
+            "S03"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
+    },
+    {
+      "id": "F05",
+      "dir": "F05_session_claims",
+      "title": "Claims set per session on a pooled connection",
+      "path": "pooled_session",
+      "layer": "app",
+      "findings": [
+        "F-CLAIMS-BLEED"
+      ],
+      "forms": {
+        "F05": {
+          "file": "settings.json",
+          "static": [
+            "S08"
+          ]
+        }
+      },
+      "twin": "twin.settings.json",
+      "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+    },
+    {
+      "id": "F06",
+      "dir": "F06_user_metadata",
+      "title": "Policy trusts user_metadata",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-METADATA-TRUST"
+      ],
+      "forms": {
+        "F06": {
+          "file": "flaw.sql",
+          "static": [
+            "S05"
+          ]
+        },
+        "F06-helper": {
+          "file": "flaw_helper.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/database-linter?lint=0015_rls_references_user_metadata"
+    },
+    {
+      "id": "F07",
+      "dir": "F07_tenant_param",
+      "title": "Tenant isolation only by a caller-supplied id",
+      "path": "rpc_tenant_param",
+      "layer": "db",
+      "findings": [
+        "F-TENANT-PARAM"
+      ],
+      "forms": {
+        "F07": {
+          "file": "flaw.sql",
+          "static": [
+            "S01"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+    },
+    {
+      "id": "X01",
+      "dir": "X01_revocation_ignored",
+      "title": "Policy ignores revocation",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-REVOCATION"
+      ],
+      "forms": {
+        "X01": {
+          "file": "flaw.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+    },
+    {
+      "id": "X02",
+      "dir": "X02_doc_acl_ignored",
+      "title": "Group and private document ACL ignored",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-DOC-ACL"
+      ],
+      "forms": {
+        "X02": {
+          "file": "flaw.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+    },
+    {
+      "id": "X03",
+      "dir": "X03_no_cascade",
+      "title": "No cascade; chunk policy checks only its own tenant",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-DELETION",
+        "F-DOC-ACL"
+      ],
+      "forms": {
+        "X03": {
+          "file": "flaw.sql",
+          "static": [
+            "S07"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+    },
+    {
+      "id": "X04",
+      "dir": "X04_anon_open",
+      "title": "anon `using (true)` policy and grant",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-ANON"
+      ],
+      "forms": {
+        "X04": {
+          "file": "flaw.sql",
+          "static": [
+            "S04",
+            "S06"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
     }
   ]
 }

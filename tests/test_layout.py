@@ -3,11 +3,13 @@ import importlib.util
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "app"
+ROOT = APP.parent
 
 
 def test_new_packages_exist():
     for name in ("app", "app.db", "app.answer", "app.api", "app.ingest", "app.retrieve",
-                 "rlsproof", "rlsproof.run", "rlsproof.probes"):
+                 "rlsproof", "rlsproof.run", "rlsproof.probes",
+                 "leakyrag", "leakyrag.manifest", "leakyrag.selftest", "leakyrag.demo"):
         assert importlib.util.find_spec(name) is not None, name
 
 
@@ -23,3 +25,12 @@ def test_app_holds_no_flaw_switch():
     for path in APP.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "claims_scope" not in text and "variant_settings" not in text, path
+
+
+def test_app_never_imports_the_verifier():
+    for path in APP.rglob("*.py"):
+        assert "rlsproof" not in path.read_text(encoding="utf-8"), path
+
+
+def test_variants_folder_is_gone():
+    assert not (ROOT / "variants").exists()
