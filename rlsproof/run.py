@@ -65,6 +65,16 @@ def attribute(results: list[probes.ProbeResult]) -> list[dict[str, Any]]:
     return list(found.values())
 
 
+def write_env(out_dir: Path, env: dict[str, Any], variant: str, leak_probes: int, recall: bool) -> None:
+    # Several variants share one folder: keep earlier runs, replace this variant's entry.
+    # Each entry carries its own git_dirty and lock hash; the top-level fields are the latest run's.
+    env_path = out_dir / "env.json"
+    runs = json.loads(env_path.read_text(encoding="utf-8")).get("runs", {}) if env_path.exists() else {}
+    runs[variant] = {"leak_probes": leak_probes, "recall": recall, "embedder": env["embedder"],
+                     "git_dirty": env["git_dirty"], "lockfile_sha256": env["lockfile_sha256"]}
+    env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
+
+
 def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
     db = f"rlsp_{variant}"
     settings = variant_settings(variant)
@@ -91,11 +101,7 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | 
     out_dir.mkdir(parents=True, exist_ok=True)
     postgres = scalar(conn, "show server_version")
     env = env_record(report["pgvector"], postgres, sha or git_sha())
-    # Several variants share one folder: keep what earlier runs recorded, replace this variant's entry.
-    env_path = out_dir / "env.json"
-    runs = json.loads(env_path.read_text(encoding="utf-8")).get("runs", {}) if env_path.exists() else {}
-    runs[variant] = {"leak_probes": leak_probes, "recall": recall, "embedder": env["embedder"]}
-    env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
+    write_env(out_dir, env, variant, leak_probes, recall)
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
     return report

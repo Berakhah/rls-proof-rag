@@ -38,3 +38,15 @@ def test_env_record_takes_the_postgres_image_from_the_environment(monkeypatch):
     assert env_record("0.8.0", "17.2", "abc1234")["postgres_image"] == "pgvector/pgvector@sha256:abc"
     monkeypatch.delenv("RLSPROOF_PG_IMAGE")
     assert env_record("0.8.0", "17.2", "abc1234")["postgres_image"] is None
+
+
+def test_write_env_keeps_provenance_per_variant(tmp_path):
+    import json
+
+    from rlsproof.run import write_env
+    base = {"embedder": "hash", "schema_version": 2}
+    write_env(tmp_path, {**base, "git_dirty": True, "lockfile_sha256": "a"}, "leaky", 10, False)
+    write_env(tmp_path, {**base, "git_dirty": False, "lockfile_sha256": "b"}, "fixed", 20, True)
+    runs = json.loads((tmp_path / "env.json").read_text(encoding="utf-8"))["runs"]
+    assert runs["leaky"] == {"leak_probes": 10, "recall": False, "embedder": "hash", "git_dirty": True, "lockfile_sha256": "a"}
+    assert runs["fixed"] == {"leak_probes": 20, "recall": True, "embedder": "hash", "git_dirty": False, "lockfile_sha256": "b"}
