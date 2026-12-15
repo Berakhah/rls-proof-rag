@@ -10,10 +10,12 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
+from app.embed import MODEL, MODEL_FILE_SHA256
+
 ROOT = Path(__file__).resolve().parent.parent
 
-# Defaults already used by probes.leak_bound, recall.build and the fastembed projection in embed.py.
-SEEDS: dict[str, int] = {"leak_bound": 7, "recall": 1, "fastembed_projection": 0}
+# Defaults already used by probes.leak_bound and recall.build.
+SEEDS: dict[str, int] = {"leak_bound": 7, "recall": 1}
 
 
 def git_sha(root: Path = ROOT) -> str:
@@ -25,7 +27,7 @@ def git_sha(root: Path = ROOT) -> str:
     return out.stdout.strip()
 
 
-SCHEMA_VERSION = 2  # 1 = Phase 0 env.json; 2 adds schema_version, git_dirty, lockfile_sha256, runs
+SCHEMA_VERSION = 3  # 2 added schema_version, git_dirty, lockfile_sha256, runs; 3 pins the embedder
 
 
 def git_dirty(root: Path = ROOT) -> bool | None:
@@ -49,7 +51,7 @@ def results_dir(root: Path, today: dt.date, sha: str) -> Path:
 
 def env_record(pgvector: str, postgres: str, sha: str) -> dict[str, Any]:
     packages: dict[str, str | None] = {}
-    for name in ("psycopg", "numpy", "fastapi", "httpx", "pytest"):
+    for name in ("psycopg", "numpy", "fastapi", "httpx", "pytest", "fastembed", "pypdf"):
         try:
             packages[name] = metadata.version(name)
         except metadata.PackageNotFoundError:
@@ -64,6 +66,7 @@ def env_record(pgvector: str, postgres: str, sha: str) -> dict[str, Any]:
         "postgres_image": os.environ.get("RLSPROOF_PG_IMAGE"),
         "pgvector": pgvector,
         "packages": packages,
-        "embedder": os.environ.get("RAG_EMBEDDER", "hashing"),
+        "embedder": "hashing",  # the verifier never uses the real model
+        "embed_model": {"name": MODEL, "file_sha256": MODEL_FILE_SHA256},
         "seeds": dict(SEEDS),
     }

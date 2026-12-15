@@ -13,7 +13,7 @@ import psycopg
 
 from app.corpus import DELETED_DOC
 from app.db import as_caller
-from app.embed import embed, to_pgvector
+from app.embed import hash_embed, to_pgvector
 from rlsproof.seed import Truth, claims_for
 
 PATHS = ("table", "rpc", "rpc_tenant_param", "view", "owner_role", "pooled_session")
@@ -108,7 +108,7 @@ def run_path(conn: psycopg.Connection, truth: Truth, sc: Scenario, path: str, cl
             queries = {q for q in (_canary_query(truth, t) for t in sc.targets) if q}
             target_tenants = {truth.sections[t].tenant for t in sc.targets}
             for q in sorted(queries):
-                v = to_pgvector(embed(q))
+                v = to_pgvector(hash_embed(q))
                 with as_caller(conn, sc.claims, role=sc.role) as c:
                     if path == "rpc":
                         got |= set(_ids(c.execute("select id from match_sections(%s::vector, %s, 5)", (v, q))))
@@ -151,7 +151,7 @@ def leak_bound(conn: psycopg.Connection, truth: Truth, n: int, seed: int = 7) ->
                 else:
                     q = _canary_query(truth, target) or "canary"
                     got = _ids(c.execute("select id from match_sections(%s::vector, %s, 5)",
-                                         (to_pgvector(embed(q)), q)))
+                                         (to_pgvector(hash_embed(q)), q)))
         except psycopg.errors.InsufficientPrivilege:
             got = []
         per_path[path]["probes"] += 1

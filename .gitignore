@@ -9,3 +9,4 @@ results/20*-*/
 
 # editor extension telemetry hook; holds a local path
 .github/modernize/
+.cache/

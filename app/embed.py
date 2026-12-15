@@ -1,12 +1,11 @@
 """Embeddings.
 
-Default: a deterministic feature-hashing embedder (words + word bigrams, signed hashing,
-L2-normalised, 256 dims). It runs on any CPU with no model download, so CI and the security
-oracle are fully reproducible. It is a lexical embedder, not a semantic one.
+The app uses BAAI/bge-small-en-v1.5 (384 dims) through fastembed. The model file is checked
+against a pinned sha256, so a silently changed model is an error, not a different result.
 
-For semantic search, set RAG_EMBEDDER=fastembed (needs `pip install fastembed` and a one-time
-model download). The schema expects 256 dims, so the fastembed output is projected down with
-a fixed random projection.
+The verifier and the tests use `hash_embed`: deterministic feature hashing (words + word bigrams,
+signed, L2-normalised, 384 dims). It needs no download and matches canary tokens exactly. It is
+lexical, not semantic. RAG_EMBEDDER=hashing makes `embed` use it too.
 """
 from __future__ import annotations
 
@@ -14,10 +13,17 @@ import hashlib
 import itertools
 import os
 import re
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 DIM = 384
+MODEL = "BAAI/bge-small-en-v1.5"
+# fastembed 0.10.0 serves MODEL from Qdrant/bge-small-en-v1.5-onnx-Q (checked 2026-12-15).
+MODEL_FILE_SHA256 = "51f1bd0addd6e859e42c2c8021a5e5461385bb676a649f4b269aa445449f2431"
+CACHE = Path(os.environ.get("FASTEMBED_CACHE_PATH",
+                            Path(__file__).resolve().parent.parent / ".cache" / "fastembed"))
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9\-]*")
 
 
@@ -43,28 +49,38 @@ def hash_embed(text: str) -> np.ndarray:
     return v / n
 
 
+def model_file_sha256(cache: Path) -> str:
+    files = sorted(cache.glob("models--*/snapshots/*/model_optimized.onnx"))
+    if len(files) != 1:
+        raise RuntimeError(f"expected one model_optimized.onnx under {cache}, found {len(files)}")
+    return hashlib.sha256(files[0].read_bytes()).hexdigest()
+
+
 class _FastEmbed:
     def __init__(self) -> None:
-        from fastembed import TextEmbedding  # optional dependency
+        from fastembed import TextEmbedding
 
-        self.model = TextEmbedding("BAAI/bge-small-en-v1.5")
-        rng = np.random.default_rng(0)
-        self.proj = rng.standard_normal((384, DIM)).astype(np.float32) / np.sqrt(DIM)
+        self.model: Any = TextEmbedding(MODEL, cache_dir=str(CACHE))
+        got = model_file_sha256(CACHE)
+        if got != MODEL_FILE_SHA256:
+            raise RuntimeError(f"embedding model file changed: sha256 {got}, pinned {MODEL_FILE_SHA256}")
 
     def __call__(self, text: str) -> np.ndarray:
-        v: np.ndarray = next(iter(self.model.embed([text]))) @ self.proj
-        unit: np.ndarray = v / np.linalg.norm(v)
-        return unit
+        return np.asarray(next(iter(self.model.embed([text]))), dtype=np.float32)
 
 
-_impl = None
+_impl: Any = None
 
 
 def embed(text: str) -> np.ndarray:
     global _impl
     if _impl is None:
-        _impl = _FastEmbed() if os.environ.get("RAG_EMBEDDER") == "fastembed" else hash_embed
-    return _impl(text)
+        choice = os.environ.get("RAG_EMBEDDER", "fastembed")
+        if choice not in ("fastembed", "hashing"):
+            raise ValueError(f"RAG_EMBEDDER must be 'fastembed' or 'hashing', not {choice!r}")
+        _impl = hash_embed if choice == "hashing" else _FastEmbed()
+    result: np.ndarray = _impl(text)
+    return result
 
 
 def to_pgvector(v: np.ndarray) -> str:

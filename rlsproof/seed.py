@@ -14,7 +14,7 @@ import psycopg
 
 from app.corpus import DOCUMENTS, TENANTS, USERS, chunk
 from app.db import scalar
-from app.embed import embed, to_pgvector
+from app.embed import hash_embed, to_pgvector
 
 
 def canary_token(doc_id: int) -> str:
@@ -85,7 +85,7 @@ def seed(conn: psycopg.Connection) -> Truth:
             pieces.append((f"Canary {tok}. Reference marker for document {doc_id}.", tok))
             for content, canary in pieces:
                 conn.execute("insert into document_sections (id, document_id, tenant_id, content, embedding) "
-                             "values (%s, %s, %s, %s, %s)", (sid, doc_id, tenant, content, to_pgvector(embed(content))))
+                             "values (%s, %s, %s, %s, %s)", (sid, doc_id, tenant, content, to_pgvector(hash_embed(content))))
                 truth.sections[sid] = Section(sid, doc_id, tenant, canary)
                 sid += 1
     return truth

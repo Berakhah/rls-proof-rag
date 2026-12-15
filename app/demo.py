@@ -2,6 +2,10 @@
 
     python -m app.demo
 """
+import os
+
+os.environ.setdefault("RAG_EMBEDDER", "hashing")   # the demo uses the verifier's seed, embedded with hashing
+
 from app.answer import ask
 from app.db import connect, create_database
 from rlsproof.seed import claims_for, seed
