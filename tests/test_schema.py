@@ -10,13 +10,13 @@ TABLES = ("tenants", "memberships", "documents", "document_sections")
 
 @pytest.fixture(scope="module")
 def fixed_db():
-    create_database("fixed", "rlsp_schema_test")
+    create_database("rlsp_schema_test")
     with connect("rlsp_schema_test") as conn:
         yield conn
 
 
 def test_fixed_is_built_from_the_migrations():
-    names = [p.relative_to(ROOT).as_posix() for p in schema_files("fixed")]
+    names = [p.relative_to(ROOT).as_posix() for p in schema_files()]
     assert names[0] == "db/00_supabase_shim.sql" and names[-1] == "db/01_verifier_owner.sql"
     assert names[1:-1] and all(n.startswith("supabase/migrations/") for n in names[1:-1])
     assert not (ROOT / "variants" / "fixed" / "schema.sql").exists()
@@ -95,7 +95,7 @@ def test_api_roles_have_no_sequence_privileges(fixed_db):
 
 
 def test_dimension_migration_refuses_stored_vectors():
-    shim, week1, week2 = schema_files("fixed")[:3]
+    shim, week1, week2 = schema_files()[:3]
     with connect() as c:
         c.execute('drop database if exists "rlsp_migration_test" with (force)')
         c.execute('create database "rlsp_migration_test"')
@@ -109,3 +109,9 @@ def test_dimension_migration_refuses_stored_vectors():
         with pytest.raises(psycopg.errors.RaiseException, match="re-embed"):
             c.execute(week2.read_text(encoding="utf-8"))
         assert scalar(c, "select count(*) from document_sections") == 1   # nothing deleted
+
+
+def test_extra_files_come_last():
+    extra = ROOT / "leakyrag" / "flaws" / "F01_definer_rpc" / "flaw.sql"
+    assert schema_files(extra=[extra])[-1] == extra
+    assert schema_files(verifier_owner=False, extra=[extra])[-2].parent.name == "migrations"

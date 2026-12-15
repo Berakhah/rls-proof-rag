@@ -32,7 +32,7 @@ def _claims(t: int) -> dict[str, Any]:
 
 
 def build(dbname: str, n_rows: int, seed: int = 1) -> np.random.Generator:
-    create_database("fixed", dbname)
+    create_database(dbname)
     rng = np.random.default_rng(seed)
     centers = rng.standard_normal((64, DIM)).astype(np.float32)
     with connect(dbname) as c, c.transaction():

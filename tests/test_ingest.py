@@ -15,7 +15,7 @@ ALICE, BOB = USERS["alice"][0], USERS["bob"][0]
 
 @pytest.fixture(scope="module")
 def db():
-    create_database("fixed", "rlsp_ingest_test")
+    create_database("rlsp_ingest_test")
     with connect("rlsp_ingest_test") as conn:
         add_people(conn)
         yield conn

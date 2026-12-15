@@ -14,7 +14,7 @@ from document_sections s"""
 
 @pytest.fixture(scope="module")
 def seeded():
-    create_database("fixed", "rlsp_rank_test")
+    create_database("rlsp_rank_test")
     with connect("rlsp_rank_test") as conn:
         seed(conn)
         yield conn

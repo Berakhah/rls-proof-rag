@@ -24,7 +24,7 @@ DB = "rlsp_probe_test"
 
 @pytest.fixture(scope="module")
 def env():
-    create_database("fixed", DB)
+    create_database(DB)
     conn, server = connect(DB), connect_app(DB)
     truth = seed(conn)
     delete_document(conn, truth, deleted_doc())

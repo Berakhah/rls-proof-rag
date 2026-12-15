@@ -52,7 +52,7 @@ def ask_route(q: Question, conn: Annotated[psycopg.Connection, Depends(get_conn)
 
 def reset(db: str = DB) -> dict[str, int]:
     """Drop and rebuild `db` with the fixed schema and the sample corpus. Returns path -> document id."""
-    create_database("fixed", db, verifier_owner=False)
+    create_database(db, verifier_owner=False)
     with connect(db) as conn:
         add_people(conn)
         return load_corpus(conn, CORPUS)

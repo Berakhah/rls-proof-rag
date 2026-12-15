@@ -146,5 +146,26 @@
     ],
     "deleted_doc": 6
   },
-  "flaws": []
+  "flaws": [
+    {
+      "id": "F01",
+      "dir": "F01_definer_rpc",
+      "title": "Search RPC is SECURITY DEFINER",
+      "path": "rpc",
+      "layer": "db",
+      "findings": [
+        "F-RPC-BYPASS"
+      ],
+      "forms": {
+        "F01": {
+          "file": "flaw.sql",
+          "static": [
+            "S01"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker"
+    }
+  ]
 }

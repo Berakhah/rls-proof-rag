@@ -1,7 +1,7 @@
 """Run the full check against one variant and write <variant>.md, <variant>.json and env.json
 to results/<date>-<sha>/ (or --out).
 
-    python -m rlsproof.run --variant leaky
+    python -m rlsproof.run --variant F01
     python -m rlsproof.run --variant fixed --leak-probes 3000 --recall
 
 Exit 0 clean, 1 leak, 3 invalid probes, 4 crash (CLAUDE.md §9), so it can gate CI.
@@ -19,17 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from app.db import connect, connect_app, create_database, scalar
+from leakyrag import manifest as M
 from leakyrag.manifest import deleted_doc
 from rlsproof import probes, static_checks
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
-
-
-def variant_settings(variant: str) -> dict[str, Any]:
-    """The variant's app-layer settings. Only the verifier reads them: `claims_scope` plants F05."""
-    settings: dict[str, Any] = json.loads(
-        (ROOT / "variants" / variant / "settings.json").read_text(encoding="utf-8"))
-    return settings
 
 # Leak through the table path itself: the policy is wrong. Keyed by scenario.
 TABLE_FINDINGS = {
@@ -90,16 +84,17 @@ def write_env(out_dir: Path, env: dict[str, Any], variant: str, leak_probes: int
     env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
 
 
-def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
-    db = f"rlsp_{variant}"
-    settings = variant_settings(variant)
-    create_database(variant, db)
+def run(target: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
+    form = None if target == "fixed" else M.forms()[target]
+    settings: dict[str, Any] = {"claims_scope": "local", **(form.settings if form else {})}
+    db = "rlsp_" + target.lower().replace("-", "_")
+    create_database(db, extra=[form.sql] if form and form.sql else [])
     conn = connect(db)
     truth = seed(conn)
     delete_document(conn, truth, deleted_doc())
 
     with connect_app(db) as server_conn:
-        return _run_checks(variant, db, settings, conn, server_conn, truth, leak_probes, recall, out_dir, sha)
+        return _run_checks(target, db, settings, conn, server_conn, truth, leak_probes, recall, out_dir, sha)
 
 
 def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, server_conn: Any, truth: Any,
@@ -230,7 +225,7 @@ def exit_code(report: dict[str, Any]) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--variant", required=True, choices=["fixed", "leaky"])
+    ap.add_argument("--variant", required=True, choices=["fixed", *M.forms()])
     ap.add_argument("--leak-probes", type=int, default=3000)
     ap.add_argument("--recall", action="store_true")
     ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/")
