@@ -1,0 +1,36 @@
+"""Exit codes (CLAUDE.md §9): 1 leak, 3 invalid probes, 4 crash, 0 clean."""
+import pytest
+
+from rlsproof import probes, run
+
+
+def _report(findings=(), leaks=0, invalid=0):
+    return {"findings": list(findings), "invalid": invalid, "leak_bound": {"leaks": leaks}}
+
+
+@pytest.mark.parametrize(("report", "code"), [
+    (_report(), 0),
+    (_report(findings=[{"id": "F-X"}]), 1),
+    (_report(leaks=2), 1),
+    (_report(invalid=1), 3),
+    (_report(findings=[{"id": "F-X"}], invalid=1), 1),     # a leak outranks invalid probes
+    ({"findings": [], "invalid": 0, "leak_bound": None, "probe_leaks": 2}, 1),
+])
+def test_exit_code(report, code):
+    assert run.exit_code(report) == code
+
+
+def test_crash_exits_4(monkeypatch, capsys):
+    def boom(*a, **k):
+        raise RuntimeError("database went away")
+    monkeypatch.setattr(run, "run", boom)
+    with pytest.raises(SystemExit) as e:
+        run.main(["--variant", "fixed", "--leak-probes", "0", "--out", "unused"])
+    assert e.value.code == 4 and "database went away" in capsys.readouterr().err
+
+
+def test_invalid_probe_exits_3(monkeypatch, tmp_path):
+    monkeypatch.setattr(probes.Exact, "topk", lambda self, q: [])   # no canary is in the exact top-k
+    with pytest.raises(SystemExit) as e:
+        run.main(["--variant", "fixed", "--leak-probes", "0", "--out", str(tmp_path)])
+    assert e.value.code == 3

@@ -4,7 +4,7 @@ to results/<date>-<sha>/ (or --out).
     python -m rlsproof.run --variant leaky
     python -m rlsproof.run --variant fixed --leak-probes 3000 --recall
 
-Exit code 1 if any finding is reported, so it can gate CI.
+Exit 0 clean, 1 leak, 3 invalid probes, 4 crash (CLAUDE.md §9), so it can gate CI.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import json
 import sys
+import traceback
 from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
@@ -214,20 +215,38 @@ def render(r: dict[str, Any]) -> str:
     return "\n".join(L) + "\n"
 
 
-def main() -> None:
+EXIT_CLEAN, EXIT_LEAK, EXIT_INVALID, EXIT_CRASH = 0, 1, 3, 4   # 2 is the recall gate (week 7)
+
+
+def exit_code(report: dict[str, Any]) -> int:
+    """CLAUDE.md §9. Static findings never set it (decide by database state, §2.1)."""
+    bound = report.get("leak_bound")
+    if report["findings"] or (bound and bound["leaks"]) or report.get("probe_leaks", 0) > 0:
+        return EXIT_LEAK
+    if report["invalid"]:
+        return EXIT_INVALID
+    return EXIT_CLEAN
+
+
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", required=True, choices=["fixed", "leaky"])
     ap.add_argument("--leak-probes", type=int, default=3000)
     ap.add_argument("--recall", action="store_true")
     ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     sha = git_sha()
     out = Path(a.out) if a.out else results_dir(ROOT, dt.date.today(), sha)
-    r = run(a.variant, a.leak_probes, a.recall, out, sha)
+    try:
+        r = run(a.variant, a.leak_probes, a.recall, out, sha)
+    except Exception:  # noqa: BLE001 - every crash maps to exit 4, traceback printed
+        traceback.print_exc()
+        sys.exit(EXIT_CRASH)          # a crash must never look like a leak (exit 1)
     print(f"wrote {out}")
-    print(f"{a.variant}: {len(r['findings'])} finding(s), {len(r['static_findings'])} static finding(s)"
+    print(f"{a.variant}: {len(r['findings'])} finding(s), {len(r['static_findings'])} static finding(s), "
+          f"{r['invalid']} invalid probe(s)"
           + (f", leak bound {r['leak_bound']['leaks']}/{r['leak_bound']['probes']}" if r["leak_bound"] else ""))
-    sys.exit(1 if r["findings"] else 0)
+    sys.exit(exit_code(r))
 
 
 if __name__ == "__main__":
