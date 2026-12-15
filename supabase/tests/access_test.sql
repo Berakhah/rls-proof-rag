@@ -2,7 +2,7 @@
 -- The runner connects as postgres, which has BYPASSRLS, so every check switches role first.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(38);
 
 -- Call only after `reset role`.
 create function pg_temp.act_as(p_role text, p_user uuid default null) returns void language sql as $$
@@ -29,7 +29,8 @@ insert into documents (id, tenant_id, owner_id, title, acl_groups) values
   (3, 1, '00000000-0000-4000-8000-00000000a11c', 'private to alice',          '{}'),
   (4, 1, '00000000-0000-4000-8000-0000000041fa', 'tenant-wide, by rita',      '{everyone}'),
   (5, 1, '00000000-0000-4000-8000-0000000041fa', 'private to rita',           '{}'),
-  (6, 2, '00000000-0000-4000-8000-000000000b0b', 'other tenant, same group',  '{clinical}');
+  (6, 2, '00000000-0000-4000-8000-000000000b0b', 'other tenant, same group',  '{clinical}'),
+  (7, 1, '00000000-0000-4000-8000-0000000a2a2a', 'billing, alice not in it',  '{billing}');
 insert into document_sections (id, document_id, tenant_id, content, embedding)
   select id * 10, id, tenant_id, 'canary text', array_fill(0.1::real, array[256])::extensions.vector from documents;
 -- Revoke rita the way the app does.
@@ -44,13 +45,15 @@ select results_eq($$select id from match_sections(array_fill(0.1::real, array[25
                   array[10,20,30,40]::bigint[], 'alice: match_sections follows her RLS');
 select is_empty($$select id from match_sections_for_tenant(2, array_fill(0.1::real, array[256])::extensions.vector, 'canary', 50)$$,
                 'alice: asking for tenant 2 widens nothing');
+select results_eq($$select id from match_sections_for_tenant(1, array_fill(0.1::real, array[256])::extensions.vector, 'canary', 50) order by id$$,
+                  array[10,20,30,40]::bigint[], 'alice: asking for her own tenant returns her chunks');
 select results_eq('select id from tenants', array[1]::bigint[], 'alice: her tenant only');
 select results_eq('select user_id from memberships', array['00000000-0000-4000-8000-00000000a11c']::uuid[], 'alice: her membership only');
 reset role;
 
 select pg_temp.act_as('authenticated', '00000000-0000-4000-8000-0000000a2a2a');
-select results_eq('select id from documents order by id', array[1,2,4]::bigint[], 'amir: reads document 2 as owner, outside its group');
-select results_eq('select id from document_sections order by id', array[10,20,40]::bigint[], 'amir: same for chunks');
+select results_eq('select id from documents order by id', array[1,2,4,7]::bigint[], 'amir: reads document 2 as owner, outside its group');
+select results_eq('select id from document_sections order by id', array[10,20,40,70]::bigint[], 'amir: same for chunks');
 reset role;
 
 select pg_temp.act_as('authenticated', '00000000-0000-4000-8000-000000000b0b');
@@ -82,10 +85,15 @@ reset role;
 
 -- 4. No write grant. RLS alone would also block an insert, and would not block TRUNCATE, so read the grants.
 select is_empty($$
-  select r, t, p from unnest(array['anon','authenticated']) r,
-    unnest(array['tenants','memberships','documents','document_sections','section_catalog']) t,
+  select r, c.relname, p from unnest(array['anon','authenticated']) r, pg_class c,
     unnest(array['INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
-  where has_table_privilege(r, 'public.' || t, p)$$, 'anon and authenticated hold no write privilege');
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','v','m','p')
+    and (has_table_privilege(r, c.oid, p)
+         or (p in ('INSERT','UPDATE','REFERENCES') and has_any_column_privilege(r, c.oid, p)))$$,
+  'anon and authenticated hold no write privilege on any public relation, column grants included');
+select is_empty($$select relname from pg_class
+  where relnamespace = 'public'::regnamespace and relkind = 'r' and not (relrowsecurity and relforcerowsecurity)$$,
+  'every public table has RLS enabled and forced');
 select pg_temp.act_as('authenticated', '00000000-0000-4000-8000-00000000a11c');
 select throws_ok($$insert into tenants values (9, 'x')$$, '42501', null, 'authenticated: insert into tenants refused');
 select throws_ok($$insert into memberships values ('00000000-0000-4000-8000-00000000a11c', 2, '{everyone}')$$,
@@ -103,6 +111,12 @@ select throws_ok($$insert into document_sections (id, document_id, tenant_id, co
   values (99, 6, 1, 'x', array_fill(0.1::real, array[256])::extensions.vector)$$,
                  '23503', null, 'a chunk cannot name another tenant''s document');
 select throws_ok('update documents set tenant_id = 2 where id = 1', '23503', null, 'a document with chunks cannot change tenant');
+select throws_ok($$select * from match_sections(array_fill(0.1::real, array[256])::extensions.vector, 'x')$$,
+                 '42501', null, 'service_role: match_sections refused');
+select throws_ok($$select * from match_sections_for_tenant(1, array_fill(0.1::real, array[256])::extensions.vector, 'x')$$,
+                 '42501', null, 'service_role: match_sections_for_tenant refused');
+select throws_ok($$select * from match_sections_vector(array_fill(0.1::real, array[256])::extensions.vector)$$,
+                 '42501', null, 'service_role: match_sections_vector refused');
 reset role;
 
 -- 8. Deleting a user removes the membership, keeps the document and clears its owner.
