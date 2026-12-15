@@ -40,13 +40,14 @@ def test_every_static_check_fires_on_leaky(leaky):
 
 
 def test_fixed_has_no_findings(fixed):
-    assert fixed["findings"] == []
-    assert fixed["static_findings"] == []
+    assert fixed["findings"] == [] and fixed["static_findings"] == [] and fixed["invalid"] == 0
 
 
 def test_fixed_leak_bound(fixed):
     b = fixed["leak_bound"]
-    assert b["leaks"] == 0 and b["probes"] == 3000
-    assert b["upper_95"] == pytest.approx(0.001)
-
-
+    assert b["probes"] == 3000 and b["leaks"] == 0 and b["invalid"] == 0
+    for c in b["per_path"].values():
+        assert c["n"] == c["clean"]                       # denied, invalid and gone stay out of N
+        if c["n"]:
+            assert c["upper_95"] == pytest.approx(1 - 0.05 ** (1 / c["n"]))
+    assert sum(c["denied"] for c in b["per_path"].values()) > 0   # anon and server probes, reported apart

@@ -1,0 +1,94 @@
+"""Each probe gets one outcome; only clean and leak count in N."""
+import pytest
+
+from app.db import connect, connect_app, create_database, scalar
+from leakyrag.manifest import deleted_doc
+from rlsproof import probes
+from rlsproof.probes import (
+    IDENTITIES,
+    NO_TOKEN,
+    PATHS,
+    Exact,
+    bound,
+    probe_once,
+    scenarios,
+)
+from rlsproof.seed import delete_document, seed
+from rlsproof.stats import zero_leak_upper
+
+DB = "rlsp_probe_test"
+
+
+@pytest.fixture(scope="module")
+def env():
+    create_database("fixed", DB)
+    conn, server = connect(DB), connect_app(DB)
+    truth = seed(conn)
+    delete_document(conn, truth, deleted_doc())
+    yield conn, server, truth, Exact(conn)
+    conn.close()
+    server.close()
+
+
+def _canary_of(truth, doc_id):
+    return next(s.id for s in truth.sections.values() if s.doc_id == doc_id and s.canary)
+
+
+def test_every_canary_is_in_the_exact_top_k(env):
+    _, _, truth, exact = env
+    live = [s for s in truth.canary_sections() if s.doc_id != deleted_doc()]
+    assert live and all(s.id in exact.topk(s.canary) for s in live)
+
+
+def test_every_scenario_has_targets(env):
+    _, _, truth, _ = env
+    assert all(sc.targets for sc in scenarios(truth))
+
+
+def test_other_tenant_rpc_probe_is_clean(env):
+    conn, server, truth, exact = env
+    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc", _canary_of(truth, 1), "local")
+    assert p.outcome == "clean" and p.forbidden == []
+
+
+def test_deleted_target_is_gone(env):
+    conn, server, truth, exact = env
+    target = _canary_of(truth, deleted_doc())
+    assert probe_once(conn, server, truth, exact, IDENTITIES["A"], "table", target, "local").outcome == "gone"
+
+
+def test_anon_is_denied(env):
+    conn, server, truth, exact = env
+    assert probe_once(conn, server, truth, exact, IDENTITIES["anon"], "table", 1, "local").outcome == "denied"
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_server_role_reads_nothing_on_any_path(env, path):
+    conn, server, truth, exact = env
+    p = probe_once(conn, server, truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), "local")
+    assert p.outcome == "denied"
+
+
+def test_canary_outside_the_exact_top_k_is_invalid(env, monkeypatch):
+    conn, server, truth, exact = env
+    monkeypatch.setattr(exact, "topk", lambda q: [])
+    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc", _canary_of(truth, 1), "local")
+    assert p.outcome == "invalid"
+
+
+def test_pooled_session_cleans_claims_after_an_error(env, monkeypatch):
+    conn, server, truth, exact = env
+
+    def boom(*a, **k):
+        raise RuntimeError("second request failed")
+
+    monkeypatch.setattr(probes, "_query", boom)
+    with pytest.raises(RuntimeError):
+        probe_once(conn, server, truth, exact, NO_TOKEN, "pooled_session", 1, "session")
+    assert scalar(conn, "select coalesce(current_setting('request.jwt.claims', true), '')") == ""
+
+
+def test_bound_counts_only_valid_probes():
+    assert bound(0, 0)["upper_95"] is None
+    assert bound(0, 3000)["upper_95"] == pytest.approx(zero_leak_upper(3000))
+    assert bound(3, 100)["method"] == "Wilson"
