@@ -78,8 +78,8 @@ early, outside the phase that builds it.
 **v0.1 reality (until week 3 replaces it):** plain Postgres + `db/00_supabase_shim.sql`
 (roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way); the verifier runs on plain Postgres plus the shim until week 3,
 and pgTAP runs on the Supabase CLI stack in CI;
-default embedder is a 256-dim feature-hashing embedder (`RAG_EMBEDDER=fastembed` for the real
-model); Python 3.12 and dependencies are pinned by `uv.lock`; ruff and `mypy --strict` (on `rlsproof/`) run in `make lint`.
+the app embeds with fastembed 0.10.0 `BAAI/bge-small-en-v1.5` (file sha256 pinned in `app/embed.py`, cached in `.cache/fastembed`); the verifier and pytest use a 384-dim hashing embedder;
+on the Supabase image a migration that sets `hnsw.*` on a function must use a vector value first (docs/repro.md); Python 3.12 and dependencies are pinned by `uv.lock`; ruff and `mypy --strict` (on `rlsproof/`) run in `make lint`.
 Local machine: Windows, GNU make via WinGet, Docker Desktop must be started before `make db`.
 `RAG_DSN` has no usable default on Windows (the built-in one is a Unix socket); set
 `RAG_DSN="host=localhost port=5432 user=postgres password=postgres dbname=postgres"`.
@@ -97,7 +97,7 @@ A host that is not local must be in `ALLOWED_TARGETS`, or `app.db.connect` raise
 | `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean | Phase 0 |
 | `make bench` | rlsproof over the leaky variant (later all flaws + twins -> `grid.csv`) | Phase 0 |
 | `make recall` | recall study -> `results/<date>-<sha>/` | Phase 0 (full study week 7) |
-| `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 |
+| `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 (built) |
 | `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 |
 | `make baselines` | pinned Splinter, rlsgrid, SupaShield over all 24 variants | week 5 |
 | `make verify-results` | recompute tables from raw rows; fail on drift | week 9 |
@@ -109,9 +109,9 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 
 | Part | Now (after Phase 0.5) | Target | Moved in |
 |---|---|---|---|
-| RAG app | `app/` (answer, app, corpus, db, demo, embed) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
+| RAG app | `app/` (api, answer, corpus, db, demo, e2e, embed, ingest, retrieve, sample_corpus/) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
-| Fixed schema | `supabase/{config.jsonc,migrations/,tests/}`; the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
+| Fixed schema | `supabase/{config.jsonc,migrations/,tests/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
 | Flaws | `variants/leaky/schema.sql` + `settings.json` (one file, 10 flaws) | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
@@ -239,9 +239,9 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 1 — Foundation. Exit: supabase test db green locally and in CI, Splinter shows 0 auth_rls_initplan, 0 extension_in_public and 0 unindexed_foreign_keys, docs/repro.md written, and make lint && make test && make bench && make probe TARGET=fixed pass.`
+`PHASE: 2 — RAG app. Exit: make e2e, make lint, make test, make pgtap, make bench and make probe TARGET=fixed pass locally and in CI, and grep -n "claims_scope" app/*.py returns nothing.`
 
-Next: week 2 — RAG app, exit `make e2e`.
+Next: week 3 — canary generator + exact-search validator (exit 3 on invalid); identities A, A2, B, anon, revoked, server; split `variants/leaky` into `leakyrag/flaws/` F01–F03, F05, F06 (F04 is week 4) + twins + `manifest.json` + `selftest.py`; exact zero-leak bound; denied probes kept out of N. Exit: `make leakyrag-selftest` passes for F01–F03, F05 and F06; a probe whose canary is not in the exact top-k gives exit 3. Details: roadmap week 3 row.
 
 Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

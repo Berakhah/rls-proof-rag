@@ -87,7 +87,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Supabase CLI version | CL §2.6; MP | CLI 3.6.0 (`docs/repro.md`, Versions) | — | — | W1 (done) |
 | Postgres image tag **and digest** | CL §2.6; O2 | tag only | BL §1, suspect 7 | digest | 0.5 |
 | Postgres server version, pgvector `extversion` | CL §2.6 | pgvector in report JSON only | BL §2.5 | RP Task 2 adds postgres | 0 |
-| fastembed version + model (+ hash) | CL §2.6; MP | n/a | BL §1 | — | W2 |
+| fastembed version + model (+ hash) | CL §2.6; MP | pinned | `results/2026-12-15-c164719/env.json` (`packages.fastembed`, `embed_model`) | — | W2 (done) |
 | Python lockfile hash | CL §2.6; O2 | no lockfile | BL B12 | uv lock | 0.5 |
 | Seeds | CL §2.6 | defaults in code (7, 1, 0) | `probes.py:127`, `recall.py:33` | RP Task 2 | 0 |
 | git SHA | RP | absent | — | RP Task 2 | 0 |
@@ -102,7 +102,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | `make probe TARGET=fixed` | CL §4 | — | — | RP Task 3 | 0 |
 | `make bench` correct on Windows and ubuntu | CL §4; O4 | planned recipe inverts under cmd.exe | BL suspect 3 | portable recipe | 0 (amend RP) |
 | `make recall` | CL §4 | — | — | RP Task 3; full study W7 | 0, W7 |
-| `make e2e` | CL §4 | — | — | stub exit 2 | 0 stub, W2 |
+| `make e2e` | CL §4 | built | `app/e2e.py`; `tests/test_sample_corpus.py`; run: `results/2026-12-15-c164719/env.json` (same commit) | — | W2 (done) |
 | `make leakyrag-selftest` | CL §4 | — | — | stub | 0 stub, W3 |
 | `make baselines` | CL §4 | — | — | stub | 0 stub, W5 |
 | `make verify-results` | CL §4 | — | — | stub | 0 stub, W9 |
@@ -126,11 +126,11 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (service_role refused on every function) | — | W1 (done) |
 | Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (`section_catalog` follows RLS) | — | W1 (done) |
 | Policies read `memberships` keyed by `(select auth.uid())` | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; conflicts C1 (closed) | — | W1 (done) |
-| Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `harness/seed.py:87` | grep test (D4) | W2–W3 |
+| Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `harness/seed.py:87`; app side: `app/retrieve.py`, `app/answer.py`, `tests/test_retrieve.py`, `tests/test_answer.py` | grep test (D4) | W2 (app side done), W3 |
 | `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`rag/db.py:53-54`) | BL §2.2 pooled_session 0 on fixed | — | — |
 | Answer context only from `match_sections` rows | CL §2.4 | yes | `rag/answer.py:81-91` | context-capture probe | W7 |
 | Section tenant must match its document's tenant (composite foreign key; FK checks bypass RLS) | CL §6 | composite foreign key | `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` | — | W1 (done) |
-| `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | hybrid RRF yes; 256-d; no SET | `supabase/migrations/20261215000000_foundation.sql:80-105` (`match_sections`, 256-d, no SET) | 384-d + SET | W2 |
+| `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | 384-d, RRF with `row_number() over (order by ...)`, function-level SET | `supabase/migrations/20261216000000_rag_app.sql`; `tests/test_retrieval_rank.py`; `docs/repro.md` (function-level hnsw.iterative_scan) | — | W2 (done) |
 | `vector` in the `extensions` schema | CL §3 | in `extensions` | `supabase/migrations/20261215000000_foundation.sql` | — | W1 (done) |
 | Flaw patterns never reach fixed paths; provable by grep (D4) | CL §2.5; PR D4 | separate schema files; app helper switched by `settings.json` | — | grep test in CI | W3 |
 
@@ -140,7 +140,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 |---|---|---|---|---|---|
 | Shim → real Supabase auth (CLI stack, `supabase test db`, pgTAP) | CL §3, §5; MP W1 | `supabase/migrations/`, `supabase/tests/access_test.sql`, `make pgtap`, CI `pgtap` job; the verifier still uses `db/00_supabase_shim.sql` | BL §1 | probes do not run on the CLI stack | W1 (pgTAP done), W6 |
 | Splinter run on the real stack for the grid | MP W5 | runs on the shim with partial lint coverage | BL suspect 8 | — | W5 |
-| 256-d hashing → 384-d fastembed `BAAI/bge-small-en-v1.5` | CL §3; MP | hashing default; fastembed projected to 256 | BL B8 | schema 384; pin model | W2 |
+| 256-d hashing → 384-d fastembed `BAAI/bge-small-en-v1.5` | CL §3; MP | app: fastembed 0.10.0 `BAAI/bge-small-en-v1.5`, file sha256 pinned; verifier: 384-d hashing | `app/embed.py`; `tests/test_embed.py`; `results/2026-12-15-c164719/env.json` (`embed_model`) | — | W2 (done) |
 | LLM only for the demo answer; verifier and tests need none | CL §3 | yes (extractive default) | BL §2.1 ran with no key | — | — |
 | Write probes only on local or `ALLOWED_TARGETS` (S2, CL §2.7) | CL §2.7; S2 | no `ALLOWED_TARGETS` check in code | — | guard before any hosted run | W2 |
 
