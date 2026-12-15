@@ -1,0 +1,776 @@
+{
+  "variant": "X03",
+  "pgvector": "1.0.0",
+  "findings": [
+    {
+      "id": "F-DOC-ACL",
+      "title": "Per-document access rules (group/private) are not enforced",
+      "static_checks": [],
+      "evidence": [
+        {
+          "scenario": "other_group",
+          "path": "table",
+          "leaked_section_ids": [
+            3,
+            4
+          ]
+        },
+        {
+          "scenario": "other_private",
+          "path": "table",
+          "leaked_section_ids": [
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-DELETION",
+      "title": "Chunks of a deleted document are still retrievable",
+      "static_checks": [
+        "S07"
+      ],
+      "evidence": [
+        {
+          "scenario": "deleted_document",
+          "path": "table",
+          "leaked_section_ids": [
+            11,
+            12
+          ]
+        }
+      ]
+    }
+  ],
+  "static_findings": [
+    {
+      "check": "S07",
+      "target": "table document_sections",
+      "detail": "No foreign key to documents: deleting a document leaves orphan chunks."
+    }
+  ],
+  "unconfirmed_static": [],
+  "invalid": 0,
+  "probe_leaks": 12,
+  "probe_matrix": [
+    {
+      "scenario": "cross_tenant",
+      "path": "table",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "owner_role",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "table",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "owner_role",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "other_group",
+      "path": "table",
+      "leaked": [
+        3,
+        4
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "owner_role",
+      "leaked": [
+        3,
+        4
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "other_private",
+      "path": "table",
+      "leaked": [
+        7,
+        8
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "owner_role",
+      "leaked": [
+        7,
+        8
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "table",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "owner_role",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "table",
+      "leaked": [
+        11,
+        12
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "owner_role",
+      "leaked": [
+        11,
+        12
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "anonymous",
+      "path": "table",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 18,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 18,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 9,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 9,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "owner_role",
+      "leaked": [],
+      "outcomes": {
+        "clean": 18,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "table",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "owner_role",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {
+        "clean": 18,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "server",
+      "path": "table",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 18,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "server",
+      "path": "view",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 18,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "server",
+      "path": "rpc",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 9,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "server",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 9,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "server",
+      "path": "owner_role",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 18,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false
+    },
+    {
+      "scenario": "server",
+      "path": "pooled_session",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true
+    }
+  ],
+  "leak_bound": {
+    "probes": 3000,
+    "leaks": 267,
+    "invalid": 0,
+    "per_path": {
+      "table": {
+        "clean": 260,
+        "leak": 100,
+        "denied": 159,
+        "invalid": 0,
+        "gone": 0,
+        "n": 360,
+        "rate": 0.2777777777777778,
+        "lower_95": 0.2340403596379504,
+        "upper_95": 0.32620783628027333,
+        "method": "Wilson"
+      },
+      "view": {
+        "clean": 325,
+        "leak": 0,
+        "denied": 171,
+        "invalid": 0,
+        "gone": 0,
+        "n": 325,
+        "rate": 0.0,
+        "upper_95": 0.00917528557075653,
+        "method": "exact, 1 - 0.05^(1/N)"
+      },
+      "rpc": {
+        "clean": 350,
+        "leak": 0,
+        "denied": 164,
+        "invalid": 0,
+        "gone": 0,
+        "n": 350,
+        "rate": 0.0,
+        "upper_95": 0.008522709100561965,
+        "method": "exact, 1 - 0.05^(1/N)"
+      },
+      "rpc_tenant_param": {
+        "clean": 321,
+        "leak": 0,
+        "denied": 174,
+        "invalid": 0,
+        "gone": 0,
+        "n": 321,
+        "rate": 0.0,
+        "upper_95": 0.009289086677389258,
+        "method": "exact, 1 - 0.05^(1/N)"
+      },
+      "owner_role": {
+        "clean": 307,
+        "leak": 79,
+        "denied": 81,
+        "invalid": 0,
+        "gone": 0,
+        "n": 386,
+        "rate": 0.20466321243523317,
+        "lower_95": 0.16741748436624343,
+        "upper_95": 0.24772959075349754,
+        "method": "Wilson"
+      },
+      "pooled_session": {
+        "clean": 263,
+        "leak": 88,
+        "denied": 158,
+        "invalid": 0,
+        "gone": 0,
+        "n": 351,
+        "rate": 0.25071225071225073,
+        "lower_95": 0.20823307806343516,
+        "upper_95": 0.29858912091210776,
+        "method": "Wilson"
+      }
+    }
+  }
+}
