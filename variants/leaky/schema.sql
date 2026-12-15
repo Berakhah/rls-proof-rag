@@ -11,7 +11,7 @@ create table tenants (id bigint primary key, name text not null);
 create table memberships (
   user_id    uuid   not null references auth.users(id),
   tenant_id  bigint not null references tenants(id),
-  groups     text[] not null default '{}',
+  group_ids  text[] not null default '{}',
   revoked_at timestamptz,
   primary key (user_id, tenant_id)
 );
@@ -21,8 +21,7 @@ create table documents (
   tenant_id  bigint not null references tenants(id),
   owner_id   uuid   not null references auth.users(id),
   title      text   not null,
-  visibility text   not null check (visibility in ('tenant', 'group', 'private')),
-  group_name text
+  acl_groups text[] not null default '{}'
 );
 
 create table document_sections (
@@ -47,7 +46,7 @@ create policy memberships_own on memberships for select to authenticated using (
 create policy tenants_member on tenants for select to authenticated using (true);
 
 -- F06: tenant taken from user_metadata, which the user can edit themselves.
--- X02: no per-document ACL (group and private visibility ignored).
+-- X02: no per-document ACL (owner and acl_groups ignored).
 -- X01: no check of memberships.revoked_at, so removed users keep reading.
 create policy documents_read on documents for select to authenticated
   using (tenant_id::text = auth.jwt() -> 'user_metadata' ->> 'tenant_id');

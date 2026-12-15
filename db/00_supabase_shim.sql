@@ -33,4 +33,17 @@ $$;
 
 grant execute on function auth.jwt(), auth.uid() to anon, authenticated, service_role, rag_owner;
 
-create extension if not exists vector;
+-- As on Supabase: extensions live in their own schema, which is on the default search_path.
+create schema if not exists extensions;
+grant usage on schema extensions to anon, authenticated, service_role, rag_owner;
+create extension if not exists vector with schema extensions;
+do $$ begin
+  execute format('alter database %I set search_path = "$user", public, extensions', current_database());
+end $$;
+set search_path = "$user", public, extensions;   -- the line above only affects new connections
+
+-- Older Supabase projects grant everything on new objects in public to the API roles. Copying
+-- that here makes the tests prove the migration's revokes. Applies to objects postgres creates,
+-- so variants/leaky (created by rag_owner) is not affected.
+alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
