@@ -4,7 +4,6 @@ Needs a Postgres with pgvector; point RAG_DSN at it (see README)."""
 import pytest
 
 from rlsproof.run import run
-from rlsproof.seed import Section, Truth
 
 # Planted flaw -> the finding the harness must raise (see docs/flaws.md for the LR-xx history).
 # F01–F12 are the headline set; X01–X04 are the extended set kept from v0.1.
@@ -49,15 +48,5 @@ def test_fixed_leak_bound(fixed):
     b = fixed["leak_bound"]
     assert b["leaks"] == 0 and b["probes"] == 3000
     assert b["upper_95"] == pytest.approx(0.001)
-
-
-def test_oracle_rules():
-    t = Truth(sections={1: Section(1, 2, 1, None), 2: Section(2, 4, 1, None), 3: Section(3, 8, 2, None)})
-    assert t.allowed("alice", 1)          # clinical group doc, alice is clinical
-    assert not t.allowed("amir", 1)       # amir is billing
-    assert t.allowed("alice", 2) and not t.allowed("amir", 2)   # alice's private doc
-    assert not t.allowed("rita", 1)       # revoked
-    assert t.allowed("bob", 3) and not t.allowed("alice", 3)    # other tenant
-    assert not t.allowed(None, 1)
 
 

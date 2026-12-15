@@ -3,7 +3,6 @@ import psycopg
 import pytest
 
 from app.db import ROOT, connect, create_database, scalar, schema_files
-from rlsproof import seed as seed_module
 from rlsproof.seed import Section, Truth
 
 TABLES = ("tenants", "memberships", "documents", "document_sections")
@@ -58,12 +57,12 @@ def test_only_authenticated_may_call_retrieval(fixed_db):
                          ("match_sections", "match_sections_for_tenant", "match_sections_vector")}
 
 
-def test_oracle_owner_reads_outside_the_group_unless_revoked(monkeypatch):
-    docs = [(99, 1, "amir", "x", ["clinical"], ""), (98, 1, "rita", "y", ["everyone"], "")]
-    monkeypatch.setattr(seed_module, "DOCUMENTS", docs)
-    t = Truth(sections={1: Section(1, 99, 1, None), 2: Section(2, 98, 1, None)})
-    assert t.allowed("amir", 1) and t.allowed("alice", 1)
-    assert not t.allowed("rita", 2) and not t.allowed("bob", 2)
+def test_oracle_owner_reads_outside_the_group_unless_revoked():
+    from leakyrag.manifest import Document
+    docs = {99: Document(99, 1, "A2", "x", ("clinical",), "c", ""), 98: Document(98, 1, "revoked", "y", ("everyone",), "c", "")}
+    t = Truth(sections={1: Section(1, 99, 1, None), 2: Section(2, 98, 1, None)}, docs=docs)
+    assert t.allowed("A2", 1) and t.allowed("A", 1)
+    assert not t.allowed("revoked", 2) and not t.allowed("B", 2)
 
 
 def test_embedding_has_384_dimensions(fixed_db):

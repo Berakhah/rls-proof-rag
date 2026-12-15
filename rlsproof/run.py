@@ -17,8 +17,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from app.corpus import DELETED_DOC
 from app.db import connect, create_database, scalar
+from leakyrag.manifest import deleted_doc
 from rlsproof import probes, static_checks
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
@@ -88,7 +88,7 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | 
     create_database(variant, db)
     conn = connect(db)
     truth = seed(conn)
-    delete_document(conn, truth, DELETED_DOC)
+    delete_document(conn, truth, deleted_doc())
 
     statics = static_checks.run(conn, settings)
     results = probes.run_all(conn, truth, settings["claims_scope"])

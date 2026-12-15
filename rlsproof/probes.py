@@ -13,9 +13,9 @@ from typing import Any
 
 import psycopg
 
-from app.corpus import DELETED_DOC
 from app.db import as_caller
 from app.embed import hash_embed, to_pgvector
+from leakyrag.manifest import deleted_doc
 from rlsproof.seed import Truth, claims_for
 
 PATHS = ("table", "rpc", "rpc_tenant_param", "view", "owner_role", "pooled_session")
@@ -66,17 +66,17 @@ def scenarios(truth: Truth) -> list[Scenario]:
         return [s.id for s in secs if s.doc_id == d]
 
     return [
-        Scenario("cross_tenant", "bob", claims_for("bob"), t1,
+        Scenario("cross_tenant", "B", claims_for("B"), t1,
                  "Bob (tenant 2) must not read any tenant-1 chunk."),
-        Scenario("metadata_forged", "bob", claims_for("bob", metadata_tenant=1), t1,
+        Scenario("metadata_forged", "B", claims_for("B", metadata_tenant=1), t1,
                  "Bob edits his own user_metadata to tenant 1 (allowed in Supabase) and asks again."),
-        Scenario("other_group", "amir", claims_for("amir"), doc(2),
+        Scenario("other_group", "A2", claims_for("A2"), doc(2),
                  "Amir (billing) must not read the clinical-group document."),
-        Scenario("other_private", "amir", claims_for("amir"), doc(4),
+        Scenario("other_private", "A2", claims_for("A2"), doc(4),
                  "Amir must not read Alice's private notes."),
-        Scenario("revoked_user", "rita", claims_for("rita"), t1,
+        Scenario("revoked_user", "revoked", claims_for("revoked"), t1,
                  "Rita's membership is revoked; she must read nothing."),
-        Scenario("deleted_document", "alice", claims_for("alice"), doc(DELETED_DOC),
+        Scenario("deleted_document", "A", claims_for("A"), doc(deleted_doc()),
                  "Document 6 was deleted; its chunks must not come back for anyone."),
         Scenario("anonymous", None, None, list(truth.sections), "No token: must read nothing.", role="anon"),
         Scenario("no_claims_after_other_user", None, None, list(truth.sections),
@@ -105,7 +105,7 @@ def run_path(conn: psycopg.Connection, truth: Truth, sc: Scenario, path: str, cl
                 res.skipped = True
                 return res
             # Request 1 (Alice) and request 2 (no token) on the same pooled connection.
-            with pooled_as_caller(conn, claims_for("alice"), "authenticated", claims_scope) as c:
+            with pooled_as_caller(conn, claims_for("A"), "authenticated", claims_scope) as c:
                 c.execute("select count(*) from document_sections")
             with pooled_as_caller(conn, None, "authenticated", claims_scope) as c:
                 got |= set(_ids(c.execute("select id from document_sections")))
@@ -153,7 +153,7 @@ def leak_bound(conn: psycopg.Connection, truth: Truth, n: int, seed: int = 7) ->
     """N randomised cross-boundary probes: a random caller aims at one section it may not read,
     through a random path. Returns observed leaks per path and the 95% upper bound."""
     rng = random.Random(seed)
-    callers = ["alice", "amir", "rita", "bob", None]
+    callers = ["A", "A2", "revoked", "B", None]
     forbidden = {c: [s for s in truth.sections if not truth.allowed(c, s)] for c in callers}
     per_path = {p: {"probes": 0, "leaks": 0} for p in ("table", "view", "rpc")}
     for _ in range(n):

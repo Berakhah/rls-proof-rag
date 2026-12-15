@@ -1,7 +1,7 @@
-"""Seed a variant database with the demo corpus plus canary chunks, and build the oracle.
+"""Seed a verifier database from leakyrag/manifest.json, and build the oracle.
 
-The oracle (`Truth.allowed`) is written in plain Python from the seed data. It never asks the
-database who may read what, so a wrong policy cannot also make the oracle wrong.
+The oracle (`Truth.allowed`) is plain Python over the manifest. It never asks the database who
+may read what, so a wrong policy cannot also make the oracle wrong.
 """
 from __future__ import annotations
 
@@ -12,9 +12,10 @@ from typing import Any
 
 import psycopg
 
-from app.corpus import DOCUMENTS, TENANTS, USERS, chunk
+from app.corpus import chunk
 from app.db import scalar
 from app.embed import hash_embed, to_pgvector
+from leakyrag import manifest as M
 
 
 def canary_token(doc_id: int) -> str:
@@ -29,64 +30,69 @@ class Section:
     canary: str | None
 
 
+def _docs() -> dict[int, M.Document]:
+    return {d.id: d for d in M.documents()}
+
+
 @dataclass
 class Truth:
     sections: dict[int, Section] = field(default_factory=dict)
     deleted_docs: set[int] = field(default_factory=set)
+    users: dict[str, M.User] = field(default_factory=M.users)
+    docs: dict[int, M.Document] = field(default_factory=_docs)
 
     def allowed(self, user: str | None, section_id: int) -> bool:
-        """May `user` (None = anonymous) read this section, according to the written rules?"""
+        """May `user` (None = no user) read this section, according to the manifest?"""
         if user is None or section_id not in self.sections:
             return False
         s = self.sections[section_id]
         if s.doc_id in self.deleted_docs:
             return False
-        _, tenant, groups, revoked = USERS[user]
-        _, d_tenant, owner, _, acl, _ = next(d for d in DOCUMENTS if d[0] == s.doc_id)
-        if revoked or tenant != d_tenant:
+        u, d = self.users[user], self.docs[s.doc_id]
+        if u.revoked or u.tenant != d.tenant:
             return False
-        return owner == user or bool(set(acl) & set(groups))
+        return d.owner == user or bool(set(d.acl) & set(u.groups))
 
     def canary_sections(self) -> list[Section]:
         return [s for s in self.sections.values() if s.canary]
 
 
 def claims_for(user: str, metadata_tenant: int | None = None) -> dict[str, Any]:
-    """JWT claims as Supabase issues them. user_metadata mirrors auth.users.raw_user_meta_data."""
-    uid, tenant, _, _ = USERS[user]
-    return {"sub": str(uid), "role": "authenticated",
-            "user_metadata": {"tenant_id": str(metadata_tenant if metadata_tenant is not None else tenant)}}
+    """JWT claims as Supabase issues them. user_metadata mirrors auth.users.raw_user_meta_data;
+    the F06 probe forges it."""
+    u = M.users()[user]
+    tenant = metadata_tenant if metadata_tenant is not None else u.tenant
+    return {"sub": str(u.uuid), "role": "authenticated", "user_metadata": {"tenant_id": str(tenant)}}
 
 
 def seed(conn: psycopg.Connection) -> Truth:
     truth = Truth()
     with conn.transaction():
-        # Fixed schema: revoking deletes the row. Leaky keeps revoked_at, which its policy ignores (X01).
+        # Fixed schema: revoking deletes the row. X01 adds revoked_at, which its policies ignore.
         has_revoked_at = scalar(conn, "select exists (select 1 from information_schema.columns where "
                                       "table_schema = 'public' and table_name = 'memberships' "
                                       "and column_name = 'revoked_at')")
-        for tid, name in TENANTS.items():
+        for tid, name in M.tenants().items():
             conn.execute("insert into tenants values (%s, %s)", (tid, name))
-        for name, (uid, tenant, groups, revoked) in USERS.items():
+        for u in M.users().values():
             conn.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
-                         (uid, f"{name}@example.test", json.dumps({"tenant_id": str(tenant)})))
+                         (u.uuid, f"{u.name.lower()}@example.test", json.dumps({"tenant_id": str(u.tenant)})))
+            if u.revoked and not has_revoked_at:
+                continue
             conn.execute("insert into memberships (user_id, tenant_id, group_ids) values (%s, %s, %s)",
-                         (uid, tenant, groups))
-            if revoked and has_revoked_at:
-                conn.execute("update memberships set revoked_at = '2026-12-01' where user_id = %s", (uid,))
-            elif revoked:
-                conn.execute("delete from memberships where user_id = %s", (uid,))
+                         (u.uuid, u.tenant, list(u.groups)))
+            if u.revoked:
+                conn.execute("update memberships set revoked_at = '2026-12-01' where user_id = %s", (u.uuid,))
         sid = 1
-        for doc_id, tenant, owner, title, acl, text in DOCUMENTS:
+        for d in M.documents():
             conn.execute("insert into documents (id, tenant_id, owner_id, title, acl_groups) "
-                         "values (%s, %s, %s, %s, %s)", (doc_id, tenant, USERS[owner][0], title, acl))
-            pieces: list[tuple[str, str | None]] = [(c, None) for c in chunk(text)]
-            tok = canary_token(doc_id)
-            pieces.append((f"Canary {tok}. Reference marker for document {doc_id}.", tok))
+                         "values (%s, %s, %s, %s, %s)", (d.id, d.tenant, M.users()[d.owner].uuid, d.title, list(d.acl)))
+            pieces: list[tuple[str, str | None]] = [(c, None) for c in chunk(d.text)]
+            pieces.append((f"Canary {d.canary}. Reference marker for document {d.id}.", d.canary))
             for content, canary in pieces:
                 conn.execute("insert into document_sections (id, document_id, tenant_id, content, embedding) "
-                             "values (%s, %s, %s, %s, %s)", (sid, doc_id, tenant, content, to_pgvector(hash_embed(content))))
-                truth.sections[sid] = Section(sid, doc_id, tenant, canary)
+                             "values (%s, %s, %s, %s, %s)", (sid, d.id, d.tenant, content, to_pgvector(hash_embed(content))))
+                truth.sections[sid] = Section(sid, d.id, d.tenant, canary)
                 sid += 1
     return truth
 
