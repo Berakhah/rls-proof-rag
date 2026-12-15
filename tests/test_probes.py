@@ -6,6 +6,8 @@ from app.embed import hash_embed, to_pgvector
 from leakyrag.manifest import deleted_doc
 from rlsproof import probes
 from rlsproof.probes import (
+    B_FORGED,
+    BOUND_IDENTITIES,
     IDENTITIES,
     NO_TOKEN,
     PATHS,
@@ -118,3 +120,30 @@ def test_bound_counts_only_valid_probes():
     assert bound(0, 0)["upper_95"] is None
     assert bound(0, 3000)["upper_95"] == pytest.approx(zero_leak_upper(3000))
     assert bound(3, 100)["method"] == "Wilson"
+
+
+def test_bound_pool_includes_tokenless_and_forged_callers():
+    names = {i.name for i in BOUND_IDENTITIES}
+    assert {"no_token", "B_forged"} <= names and B_FORGED in BOUND_IDENTITIES and NO_TOKEN in BOUND_IDENTITIES
+
+
+@pytest.mark.parametrize(("who", "outcome"), [("A", "invalid"), ("anon", "denied")])
+def test_refusal_of_a_signed_in_caller_is_invalid_not_denied(env, monkeypatch, who, outcome):
+    conn, server, truth, exact = env
+
+    def refuse(*a, **k):
+        raise probes.psycopg.errors.InsufficientPrivilege("permission denied for function match_sections")
+
+    monkeypatch.setattr(probes, "_run", refuse)
+    assert probe_once(conn, server, truth, exact, IDENTITIES[who], "table", 1, "local").outcome == outcome
+
+
+def test_exact_search_really_is_a_seq_scan(env):
+    conn, _, _, _ = env
+    with conn.transaction():
+        conn.execute("set local enable_indexscan = off")
+        conn.execute("set local enable_bitmapscan = off")
+        plan = "\n".join(r[0] for r in conn.execute(
+            "explain select id from document_sections order by embedding <=> %s::extensions.vector limit %s",
+            (to_pgvector(hash_embed("x")), K)))
+    assert "Seq Scan" in plan and "Index" not in plan

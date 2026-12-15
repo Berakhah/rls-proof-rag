@@ -29,6 +29,9 @@ def check(form: M.Form, report: dict[str, Any]) -> list[str]:
         errors.append(f"static {sorted(static)}, manifest says {sorted(form.static)}")
     if report["invalid"]:
         errors.append(f"{report['invalid']} invalid probe(s)")
+    bound = report.get("leak_bound")
+    if bound is not None and not form.twin and bound["leaks"] == 0:
+        errors.append("leak bound found no leak")
     want = EXIT_CLEAN if form.twin else EXIT_LEAK
     if exit_code(report) != want:
         errors.append(f"exit {exit_code(report)}, expected {want}")
@@ -60,7 +63,8 @@ def main(argv: list[str] | None = None) -> int:
         errors = check(form, run(fid, a.leak_probes, False, out))
         failed += bool(errors)
         lines.append(f"{'FAIL' if errors else 'ok  '} {fid}" + "".join(f"\n       {e}" for e in errors))
-    lines.append(f"selftest: {len(forms) - failed}/{len(forms)} forms as the manifest says; reports in {out}")
+    shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out
+    lines.append(f"selftest: {len(forms) - failed}/{len(forms)} forms as the manifest says; reports in {shown}")
     out.mkdir(parents=True, exist_ok=True)
     (out / "selftest.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")   # the record README cites
     print("\n".join(lines))

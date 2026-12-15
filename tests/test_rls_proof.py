@@ -20,6 +20,6 @@ def test_fixed_leak_bound(fixed):
     assert b["probes"] == 3000 and b["leaks"] == 0 and b["invalid"] == 0
     for c in b["per_path"].values():
         assert c["n"] == c["clean"]                       # denied, invalid and gone stay out of N
-        if c["n"]:
-            assert c["upper_95"] == pytest.approx(1 - 0.05 ** (1 / c["n"]))
+        assert c["n"] > 0
+        assert c["upper_95"] == pytest.approx(1 - 0.05 ** (1 / c["n"]))
     assert sum(c["denied"] for c in b["per_path"].values()) > 0   # anon and server probes, reported apart

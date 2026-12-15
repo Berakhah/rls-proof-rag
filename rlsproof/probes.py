@@ -4,8 +4,9 @@ identity may not read, and compares the returned ids with the oracle. No LLM is 
 Every probe gets one outcome. Only clean and leak count in N:
   clean    valid, and no forbidden id came back
   leak     a forbidden id came back
-  denied   Postgres refused the request (InsufficientPrivilege)
-  invalid  the target canary is not in the exact top-k, so an empty answer would prove nothing
+  denied   Postgres refused a caller that has no token or no user (InsufficientPrivilege)
+  invalid  the target canary is not in the exact top-k, or a signed-in user was refused outright;
+           either way an empty answer would prove nothing
   gone     the target row does not exist
 """
 from __future__ import annotations
@@ -49,6 +50,7 @@ IDENTITIES = {i.name: i for i in (
     Identity("anon", None, "anon"), Identity("server", None, "server"))}
 B_FORGED = Identity("B_forged", "B", "authenticated", forge_tenant=1)   # B edits his own metadata
 NO_TOKEN = Identity("no_token", None, "authenticated")                   # pooled request with no claims
+BOUND_IDENTITIES = (*IDENTITIES.values(), B_FORGED, NO_TOKEN)           # the leak bound draws from all of them
 
 
 @contextmanager
@@ -175,7 +177,10 @@ def probe_once(conn: psycopg.Connection, server_conn: psycopg.Connection, truth:
     try:
         got = _run(conn, server_conn, truth, ident, path, target, claims_scope)
     except psycopg.errors.InsufficientPrivilege as e:
-        return Probe("denied", error=e.diag.message_primary or "")
+        msg = e.diag.message_primary or ""
+        if ident.role == "authenticated" and ident.user is not None:
+            return Probe("invalid", error=msg)   # a signed-in caller refused outright: the policy was never tested
+        return Probe("denied", error=msg)
     forbidden = sorted({i for i in got if not truth.allowed(ident.user, i)})
     return Probe("leak" if forbidden else "clean", sorted(set(got)), forbidden)
 
@@ -260,7 +265,7 @@ def leak_bound(conn: psycopg.Connection, server_conn: psycopg.Connection, truth:
                n: int, claims_scope: str, seed: int = 7) -> dict[str, Any]:
     """n random probes: a random identity aims at a random section it may not read, through a random path."""
     rng = random.Random(seed)
-    idents = list(IDENTITIES.values())
+    idents = BOUND_IDENTITIES
     counts = {p: dict.fromkeys(OUTCOMES, 0) for p in PATHS}
     for _ in range(n):
         ident, path = rng.choice(idents), rng.choice(PATHS)
