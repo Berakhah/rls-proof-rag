@@ -6,3 +6,6 @@ __pycache__/
 results/20*-*/
 
 .venv/
+
+# editor extension telemetry hook; holds a local path
+.github/modernize/
