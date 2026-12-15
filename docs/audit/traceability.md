@@ -123,14 +123,14 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
 | RLS ENABLE + FORCE on every tenant table | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; S03 passes; `supabase/tests/access_test.sql`, `tests/test_schema.py` | — | W1 (done) |
-| Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed; `supabase/tests/access_test.sql` (service_role refused on every function) | — | W1 (done) |
-| Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed; `supabase/tests/access_test.sql` (`section_catalog` follows RLS) | — | W1 (done) |
+| Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (service_role refused on every function) | — | W1 (done) |
+| Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (`section_catalog` follows RLS) | — | W1 (done) |
 | Policies read `memberships` keyed by `(select auth.uid())` | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; conflicts C1 (closed) | — | W1 (done) |
 | Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `harness/seed.py:87` | grep test (D4) | W2–W3 |
 | `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`rag/db.py:53-54`) | BL §2.2 pooled_session 0 on fixed | — | — |
 | Answer context only from `match_sections` rows | CL §2.4 | yes | `rag/answer.py:81-91` | context-capture probe | W7 |
-| Tenant-match trigger on sections (FK checks bypass RLS) | CL §6 | composite foreign key | `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` | — | W1 (done) |
-| `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | hybrid RRF yes; 256-d; no SET | `fixed/schema.sql:80-105` | 384-d + SET | W2 |
+| Section tenant must match its document's tenant (composite foreign key; FK checks bypass RLS) | CL §6 | composite foreign key | `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` | — | W1 (done) |
+| `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | hybrid RRF yes; 256-d; no SET | `supabase/migrations/20261215000000_foundation.sql:80-105` (`match_sections`, 256-d, no SET) | 384-d + SET | W2 |
 | `vector` in the `extensions` schema | CL §3 | in `extensions` | `supabase/migrations/20261215000000_foundation.sql` | — | W1 (done) |
 | Flaw patterns never reach fixed paths; provable by grep (D4) | CL §2.5; PR D4 | separate schema files; app helper switched by `settings.json` | — | grep test in CI | W3 |
 

@@ -1,6 +1,6 @@
 # RLS-Proof RAG
 
-**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed variant: 0 leaks in 3,000 probes; 95% upper bound 0.10% for this probe set ([report](results/legacy-v0.1/fixed.md)).**
+**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 3,000 probes; 95% upper bound 0.10% for this probe set ([report](results/2026-12-15-195f443/fixed.md)).**
 
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
 
@@ -21,11 +21,11 @@ amir asks: What is the contracted rate with Sealine Freight?       # Amir works 
 | `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md) (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). |
 | `rlsproof/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
 
-The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 raises the same 10 findings and the same zero-leak result on the fixed variant; a few counts in the RPC columns differ by one chunk because the ranking differs.
+The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The fixed-schema result is a new run at commit 195f443 on pgvector 1.0.0 ([report](results/2026-12-15-195f443/fixed.md), [env](results/2026-12-15-195f443/env.json)). CI on pgvector 1.0.0 raises the same 10 findings and the same zero-leak result on the fixed variant; a few counts in the RPC columns differ by one chunk because the ranking differs.
 
 ## Results
 
-**LeakyRAG: 10 of 10 planted flaws caught**, each by an executed probe, plus 13 static findings pointing at the cause.
+**LeakyRAG (v0.1 result, pgvector 0.6.0): 10 of 10 planted flaws caught**, each by an executed probe, plus 13 static findings pointing at the cause.
 
 | scenario | table | rpc | rpc_tenant_param | view | owner_role | pooled_session |
 |---|---|---|---|---|---|---|
@@ -40,7 +40,7 @@ The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 rai
 
 Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
-**Fixed variant: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes** ([report](results/legacy-v0.1/fixed.md)). That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). Two caveats. The 3,000 probes include ones that Postgres denied outright, because anon has no grants on the fixed variant. And the bound is one pooled figure, not one per path. Both are fixed in week 3. This is a bound on these probes against this schema, not proof that the app can't leak.
+**Fixed schema: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes** (1,002 table, 1,004 view and 994 RPC probes; [report](results/2026-12-15-195f443/fixed.md)). Splinter at its pinned commit on the same schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-195f443/splinter-fixed.csv)). That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). Two caveats. The 3,000 probes include ones that Postgres denied outright, because anon has no grants on the fixed variant. And the bound is one pooled figure, not one per path. Both are fixed in week 3. This is a bound on these probes against this schema, not proof that the app can't leak.
 
 **Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
 
@@ -118,7 +118,7 @@ Demo users: `alice` (clinic, clinical group), `amir` (clinic, billing group), `r
 
 ## How this was built
 
-I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. Numbers in this README come from `results/legacy-v0.1/`, produced by the v0.1 commands (`python -m harness.run`).
+I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. The LeakyRAG numbers come from `results/legacy-v0.1/` (v0.1 commands, `python -m harness.run`). The fixed-schema numbers come from `results/2026-12-15-195f443/`.
 
 ## License
 

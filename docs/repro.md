@@ -57,6 +57,8 @@ $P < docs/repro/01_rls_bypass.sql
 uv run python docs/repro/03_f06_real_token.py http://127.0.0.1:54321/auth/v1 "<publishable or anon key>"
 ```
 
+Raw outputs of these commands, re-run on the clean-tree commit 195f443 and committed: `results/2026-12-15-195f443/repro/01_rls_bypass.out`, `results/2026-12-15-195f443/repro/02.csv` (with `02-filtered.txt`, `02-splinter-rows.csv` and `02.stderr` cut from it), `results/2026-12-15-195f443/repro/03_f06_real_token.out`. Splinter on the fixed schema alone (migration only, after `supabase db reset`): `results/2026-12-15-195f443/splinter-fixed.csv` (7 `unused_index` rows, none of the lints the exit names). The pasted blocks below are from the first run; the re-run matches them.
+
 The SQL scripts run in a transaction that is rolled back. They are flawed on purpose and must not be applied anywhere else. Script 03 signs up a real user in the local `auth.users`; that user persists in the local volume until `supabase db reset`.
 
 ## Which roles bypass RLS
