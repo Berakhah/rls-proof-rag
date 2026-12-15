@@ -21,7 +21,7 @@ amir asks: What is the contracted rate with Sealine Freight?       # Amir works 
 | `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md) (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). |
 | `rlsproof/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
 
-The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The fixed-schema result is a new run at commit 195f443 on pgvector 1.0.0 ([report](results/2026-12-15-195f443/fixed.md), [env](results/2026-12-15-195f443/env.json)). CI on pgvector 1.0.0 raises the same 10 findings and the same zero-leak result on the fixed variant; a few counts in the RPC columns differ by one chunk because the ranking differs.
+The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The fixed-schema result is a new run at commit 195f443 on pgvector 1.0.0 ([report](results/2026-12-15-195f443/fixed.md), [env](results/2026-12-15-195f443/env.json)). The same run raises the same 10 findings on the leaky variant ([report](results/2026-12-15-195f443/leaky.md)); some counts in the two RPC columns differ from the table below by one or two chunks.
 
 ## Results
 
