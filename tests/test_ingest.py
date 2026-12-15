@@ -88,3 +88,17 @@ def test_load_corpus_follows_the_manifest(db, tmp_path):
         [{"path": "x.md", "tenant": 1, "owner": "alice", "groups": ["clinical"]}]), encoding="utf-8")
     ids = ingest.load_corpus(db, tmp_path)
     assert db.execute("select acl_groups from documents where id = %s", (ids["x.md"],)).fetchone() == (["clinical"],)
+
+
+@pytest.mark.parametrize("make", ["encrypted", "broken", "empty"])
+def test_unreadable_pdf_gives_a_clear_error(tmp_path, make):
+    path = tmp_path / f"{make}.pdf"
+    if make == "encrypted":
+        w = PdfWriter()
+        w.add_blank_page(100, 100)
+        w.encrypt("secret")
+        w.write(path)
+    else:
+        path.write_bytes(b"%PDF-1.4\nnot a pdf" if make == "broken" else b"")
+    with pytest.raises(IngestError, match=f"{make}.pdf: cannot read this PDF"):
+        read_text(path)

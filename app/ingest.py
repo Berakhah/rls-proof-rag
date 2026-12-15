@@ -15,6 +15,7 @@ from uuid import UUID
 
 import psycopg
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from app.corpus import TENANTS, USERS, chunk
 from app.db import connect
@@ -33,7 +34,10 @@ def read_text(path: Path) -> str:
     if suffix == ".md":
         text = path.read_text(encoding="utf-8")
     elif suffix == ".pdf":
-        text = "\n\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+        try:
+            text = "\n\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+        except PyPdfError as e:   # encrypted, damaged or empty: say which file, not a stack trace
+            raise IngestError(f"{path}: cannot read this PDF ({type(e).__name__}: {e})") from e
     else:
         raise IngestError(f"{path}: unsupported file type {suffix or '(none)'}; use .md or .pdf")
     if not text.strip():
