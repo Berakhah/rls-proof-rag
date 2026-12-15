@@ -1,5 +1,8 @@
 """The repo layout CLAUDE.md §5 describes. Fails loudly if a rename is half done."""
 import importlib.util
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent.parent / "app"
 
 
 def test_new_packages_exist():
@@ -12,3 +15,9 @@ def test_old_packages_are_gone():
         # A leftover folder with only __pycache__ is a namespace package (origin None), not the old code.
         spec = importlib.util.find_spec(name)
         assert spec is None or spec.origin is None, f"{name}/ still importable"
+
+
+def test_app_holds_no_flaw_switch():
+    for path in APP.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert "claims_scope" not in text and "variant_settings" not in text, path

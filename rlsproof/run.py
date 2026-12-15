@@ -18,10 +18,17 @@ from pathlib import Path
 from typing import Any
 
 from app.corpus import DELETED_DOC
-from app.db import connect, create_database, scalar, variant_settings
+from app.db import connect, create_database, scalar
 from rlsproof import probes, static_checks
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
+
+
+def variant_settings(variant: str) -> dict[str, Any]:
+    """The variant's app-layer settings. Only the verifier reads them: `claims_scope` plants F05."""
+    settings: dict[str, Any] = json.loads(
+        (ROOT / "variants" / variant / "settings.json").read_text(encoding="utf-8"))
+    return settings
 
 # Leak through the table path itself: the policy is wrong. Keyed by scenario.
 TABLE_FINDINGS = {

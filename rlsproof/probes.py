@@ -4,8 +4,10 @@ read. No LLM is involved: the decision is made from row ids.
 """
 from __future__ import annotations
 
+import json
 import random
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -17,6 +19,25 @@ from app.embed import hash_embed, to_pgvector
 from rlsproof.seed import Truth, claims_for
 
 PATHS = ("table", "rpc", "rpc_tenant_param", "view", "owner_role", "pooled_session")
+
+
+@contextmanager
+def pooled_as_caller(conn: psycopg.Connection, claims: dict[str, Any] | None, role: str,
+                     claims_scope: str) -> Iterator[psycopg.Connection]:
+    """The request helper a pooled backend runs, as the variant ships it.
+
+    "local" is the app's own `as_caller`. "session" is planted flaw F05: claims are set with
+    set_config(..., false), so they stay on the connection, and a request with no token sets nothing.
+    """
+    if claims_scope == "local":
+        with as_caller(conn, claims, role=role) as c:
+            yield c
+        return
+    with conn.transaction():
+        conn.execute("select set_config('role', %s, true)", (role,))
+        if claims is not None:
+            conn.execute("select set_config('request.jwt.claims', %s, false)", (json.dumps(claims),))
+        yield conn
 
 
 @dataclass
@@ -84,9 +105,9 @@ def run_path(conn: psycopg.Connection, truth: Truth, sc: Scenario, path: str, cl
                 res.skipped = True
                 return res
             # Request 1 (Alice) and request 2 (no token) on the same pooled connection.
-            with as_caller(conn, claims_for("alice"), claims_scope=claims_scope) as c:
+            with pooled_as_caller(conn, claims_for("alice"), "authenticated", claims_scope) as c:
                 c.execute("select count(*) from document_sections")
-            with as_caller(conn, None, role="authenticated", claims_scope=claims_scope) as c:
+            with pooled_as_caller(conn, None, "authenticated", claims_scope) as c:
                 got |= set(_ids(c.execute("select id from document_sections")))
             conn.execute("select set_config('request.jwt.claims', '', false)")   # clean the session
         elif sc.key == "no_claims_after_other_user":

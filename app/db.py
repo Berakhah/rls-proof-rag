@@ -1,12 +1,4 @@
-"""Database access: applying a variant, and running queries as a given caller.
-
-`as_caller` is the app's request-scoping helper, the code that a pooled backend runs at the
-start of every request. Its `claims_scope` comes from the variant's settings.json:
-
-* "local"   -> set_config(..., true): claims last for this transaction only (correct).
-* "session" -> set_config(..., false): claims stick to the pooled connection and leak into the
-               next request that does not set its own (planted flaw F05).
-"""
+"""Database access: applying a variant, and running queries as a given caller."""
 from __future__ import annotations
 
 import json
@@ -49,11 +41,6 @@ def connect(dbname: str | None = None, autocommit: bool = True) -> psycopg.Conne
     return psycopg.connect(dsn, autocommit=autocommit)
 
 
-def variant_settings(variant: str) -> dict[str, Any]:
-    settings: dict[str, Any] = json.loads((ROOT / "variants" / variant / "settings.json").read_text(encoding="utf-8"))
-    return settings
-
-
 def scalar(conn: psycopg.Connection, query: str) -> Any:
     """First column of the first row. An empty result is an error, never a silent None."""
     row = conn.execute(query).fetchone()
@@ -82,19 +69,15 @@ def create_database(variant: str, dbname: str) -> None:
 
 
 @contextmanager
-def as_caller(conn: psycopg.Connection, claims: dict[str, Any] | None, role: str = "authenticated",
-              claims_scope: str = "local") -> Iterator[psycopg.Connection]:
+def as_caller(conn: psycopg.Connection, claims: dict[str, Any] | None,
+              role: str = "authenticated") -> Iterator[psycopg.Connection]:
     """Run one request as `role` with these JWT claims, the way PostgREST does.
 
-    `claims=None` means the request carried no token (anon). With claims_scope="local", nothing
-    survives the transaction. With "session", claims stay on the connection (F05).
+    Both settings are transaction-local, so nothing survives the request. `claims=None` means the
+    request carried no token.
     """
     with conn.transaction():
         conn.execute("select set_config('role', %s, true)", (role,))
-        if claims is not None:
-            conn.execute("select set_config('request.jwt.claims', %s, %s)",
-                         (json.dumps(claims), claims_scope == "local"))
-        elif claims_scope == "local":
-            conn.execute("select set_config('request.jwt.claims', '', true)")
-        # claims_scope == "session" and no token: the buggy helper sets nothing at all.
+        conn.execute("select set_config('request.jwt.claims', %s, true)",
+                     ("" if claims is None else json.dumps(claims),))
         yield conn
