@@ -55,7 +55,7 @@ early, outside the phase that builds it.
    and model, Python lockfile, seeds. Every results folder writes `env.json` with all of them.
 7. **Never run write probes against a non-local database** unless the URL is in
    `ALLOWED_TARGETS` and the user explicitly asked. Default target is the local CLI stack
-   (until week 1: local `pgvector/pgvector:pg17` on `RAG_DSN`).
+   (until week 3: local `pgvector/pgvector:pg17` on `RAG_DSN`).
 8. **Verify before you say done.** Run the phase's exit command (§12) and paste its tail into
    your summary. If it fails, say so; do not claim success.
 
@@ -75,7 +75,7 @@ early, outside the phase that builds it.
   The verifier and all tests must run with no LLM.
 - Budget is $0: free Supabase plan for the demo only (500 MB, pauses after 1 week idle).
 
-**v0.1 reality (until weeks 1–2 replace it):** plain Postgres + `db/00_supabase_shim.sql`
+**v0.1 reality (until week 3 replaces it):** plain Postgres + `db/00_supabase_shim.sql`
 (roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way); the verifier runs on plain Postgres plus the shim until week 3,
 and pgTAP runs on the Supabase CLI stack in CI;
 default embedder is a 256-dim feature-hashing embedder (`RAG_EMBEDDER=fastembed` for the real
