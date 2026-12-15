@@ -43,7 +43,11 @@ bench:
 recall:
 	$(PY) -m rlsproof.run --variant fixed --leak-probes $(PROBES) --recall
 
-all: lint test bench probe recall
+all: lint test bench probe recall e2e
 
-e2e leakyrag-selftest baselines verify-results:
+# Real model (downloaded once to .cache/fastembed), ingest, 20 questions judged by row ids.
+e2e:
+	$(PY) -m app.e2e
+
+leakyrag-selftest baselines verify-results:
 	@$(PY) -c "import sys; print('make $@: not built yet; see $(PLAN)'); sys.exit(2)"
