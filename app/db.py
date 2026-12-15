@@ -11,22 +11,55 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
 
 ROOT = Path(__file__).resolve().parent.parent
 DSN = os.environ.get("RAG_DSN", "host=/tmp port=54329 user=postgres dbname=postgres")
 
 
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def check_target(dsn: str) -> None:
+    """Raise unless every host this DSN can reach is local or listed in ALLOWED_TARGETS (CLAUDE.md §2.7).
+
+    libpq fills a missing host from PGHOST / PGHOSTADDR, so those count too.
+    shortcut: a local tunnel to a hosted database passes; upgrade when probes run against hosted targets (week 9).
+    """
+    params = conninfo_to_dict(dsn)
+    if params.get("service") or os.environ.get("PGSERVICE"):
+        raise RuntimeError("refusing a pg service target: name the host in RAG_DSN instead")
+    allowed = {h.strip() for h in os.environ.get("ALLOWED_TARGETS", "").split(",")}
+    for key, env in (("host", "PGHOST"), ("hostaddr", "PGHOSTADDR")):
+        for host in str(params.get(key) or os.environ.get(env, "")).split(","):
+            if host and not host.startswith("/") and host not in LOCAL_HOSTS and host not in allowed:
+                raise RuntimeError(
+                    f"refusing non-local database host {host!r}: add it to ALLOWED_TARGETS to allow it")
+
+
 def connect(dbname: str | None = None, autocommit: bool = True) -> psycopg.Connection:
     dsn = DSN if dbname is None else f"{DSN} dbname={dbname}"
+    check_target(dsn)
     return psycopg.connect(dsn, autocommit=autocommit)
 
 
-def variant_settings(variant: str) -> dict:
-    return json.loads((ROOT / "variants" / variant / "settings.json").read_text())
+def variant_settings(variant: str) -> dict[str, Any]:
+    settings: dict[str, Any] = json.loads((ROOT / "variants" / variant / "settings.json").read_text(encoding="utf-8"))
+    return settings
+
+
+def scalar(conn: psycopg.Connection, query: str) -> Any:
+    """First column of the first row. An empty result is an error, never a silent None."""
+    row = conn.execute(query).fetchone()
+    if row is None:
+        raise RuntimeError(f"query returned no row: {query}")
+    return row[0]
 
 
 def create_database(variant: str, dbname: str) -> None:
@@ -35,13 +68,13 @@ def create_database(variant: str, dbname: str) -> None:
         c.execute(f'drop database if exists "{dbname}" with (force)')
         c.execute(f'create database "{dbname}"')
     with connect(dbname) as c:
-        c.execute((ROOT / "db" / "00_supabase_shim.sql").read_text())
-        c.execute((ROOT / "variants" / variant / "schema.sql").read_text())
+        c.execute((ROOT / "db" / "00_supabase_shim.sql").read_text(encoding="utf-8"))
+        c.execute((ROOT / "variants" / variant / "schema.sql").read_text(encoding="utf-8"))
 
 
 @contextmanager
-def as_caller(conn: psycopg.Connection, claims: dict | None, role: str = "authenticated",
-              claims_scope: str = "local"):
+def as_caller(conn: psycopg.Connection, claims: dict[str, Any] | None, role: str = "authenticated",
+              claims_scope: str = "local") -> Iterator[psycopg.Connection]:
     """Run one request as `role` with these JWT claims, the way PostgREST does.
 
     `claims=None` means the request carried no token (anon). With claims_scope="local", nothing

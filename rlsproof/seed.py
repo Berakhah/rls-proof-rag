@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
+from typing import Any
 
 import psycopg
 
@@ -49,7 +50,7 @@ class Truth:
         return [s for s in self.sections.values() if s.canary]
 
 
-def claims_for(user: str, metadata_tenant: int | None = None) -> dict:
+def claims_for(user: str, metadata_tenant: int | None = None) -> dict[str, Any]:
     """JWT claims as Supabase issues them. user_metadata mirrors auth.users.raw_user_meta_data."""
     uid, tenant, _, _ = USERS[user]
     return {"sub": str(uid), "role": "authenticated",
@@ -70,7 +71,7 @@ def seed(conn: psycopg.Connection) -> Truth:
         for doc_id, tenant, owner, title, vis, group, text in DOCUMENTS:
             conn.execute("insert into documents values (%s, %s, %s, %s, %s, %s)",
                          (doc_id, tenant, USERS[owner][0], title, vis, group))
-            pieces = [(c, None) for c in chunk(text)]
+            pieces: list[tuple[str, str | None]] = [(c, None) for c in chunk(text)]
             tok = canary_token(doc_id)
             pieces.append((f"Canary {tok}. Reference marker for document {doc_id}.", tok))
             for content, canary in pieces:

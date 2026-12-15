@@ -74,15 +74,19 @@ early, outside the phase that builds it.
 **v0.1 reality (until weeks 1–2 replace it):** plain Postgres + `db/00_supabase_shim.sql`
 (roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way), no Supabase CLI in CI;
 default embedder is a 256-dim feature-hashing embedder (`RAG_EMBEDDER=fastembed` for the real
-model); requirements are a loose `requirements.txt`, not a lockfile; no ruff/mypy config yet.
+model); Python 3.12 and dependencies are pinned by `uv.lock`; ruff and `mypy --strict` (on `rlsproof/`) run in `make lint`.
 Local machine: Windows, GNU make via WinGet, Docker Desktop must be started before `make db`.
+`RAG_DSN` has no usable default on Windows (the built-in one is a Unix socket); set
+`RAG_DSN="host=localhost port=5432 user=postgres password=postgres dbname=postgres"`.
+A host that is not local must be in `ALLOWED_TARGETS`, or `app.db.connect` raises.
 
 ## 4. Commands
 
 | Command | What it does | Works from |
 |---|---|---|
-| `make setup` | install deps (later: uv sync, supabase start, migrations, seed) | Phase 0 |
-| `make db` | local `pgvector/pgvector:pg17` on :5432 | Phase 0 |
+| `make setup` | `uv sync --locked` (later: supabase start, migrations, seed) | Phase 0 |
+| `make lint` | ruff + `mypy --strict` on `rlsproof/` | Phase 0.5 |
+| `make db` | local `pgvector/pgvector:pg17` (image pinned by digest) on :5432 | Phase 0 |
 | `make test` | pytest (later + `supabase test db` pgTAP) | Phase 0 |
 | `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean | Phase 0 |
 | `make bench` | rlsproof over the leaky variant (later all flaws + twins -> `grid.csv`) | Phase 0 |
@@ -97,17 +101,17 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 
 ## 5. Repo layout: now vs target
 
-| Part | Now (after Phase 0, commit `d399988`) | Target | Moved in |
+| Part | Now (after Phase 0.5) | Target | Moved in |
 |---|---|---|---|
 | RAG app | `app/` (answer, app, corpus, db, demo, embed) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
 | Fixed schema | `db/00_supabase_shim.sql` + `variants/fixed/schema.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.toml` | week 1 |
 | Flaws | `variants/leaky/schema.sql` + `settings.json` (one file, 10 flaws) | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
-| Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}`; v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
+| Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
 | Docs | `docs/flaws.md` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
-| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py` | + pgTAP | Phase 0 on |
+| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py` | + pgTAP | Phase 0 on |
 
 When a phase lands, update the "Now" column in the same commit.
 
@@ -206,13 +210,13 @@ findings with `superpowers:receiving-code-review`: verify each one, don't just a
 | Execute a written plan | `superpowers:subagent-driven-development` (or `superpowers:executing-plans`); `superpowers:using-git-worktrees` for multi-task phases | per row below | per row below | the phase exit (§12) |
 | RLS policy, migration, schema (fixed variant) | `superpowers:test-driven-development` (failing pgTAP first) | `ecc:postgres-patterns`, `ecc:database-migrations`, `sql-pro` | `ecc:database-reviewer` then `ecc:security-reviewer` | `supabase test db` (v0.1: `make test`) |
 | Plant a flaw + twin | `superpowers:test-driven-development` (selftest must show leak, then twin clean) | `ecc:security-review`, `ecc:postgres-patterns` | `ecc:security-reviewer` (also checks no flaw leaked into fixed paths) | `make leakyrag-selftest` (v0.1: `make test && make bench`) |
-| Is this Postgres/Supabase behavior real? | `superpowers:systematic-debugging` (minimal repro migration + test) | Supabase MCP `search_docs`; `ecc:documentation-lookup` | `ecc:docs-lookup` for current docs | repro test committed; note in `docs/repro.md` |
-| Probe, oracle, canary, discover (rlsproof) | `superpowers:test-driven-development` | `ecc:python-testing`, `ecc:python-patterns` | `ecc:python-reviewer` + `ecc:silent-failure-hunter` (a swallowed error is a missed leak) | `make bench`; `make probe TARGET=fixed` |
-| Recall study, stats, CI gate | `superpowers:test-driven-development` (stats on known inputs) | `ecc:benchmark-methodology`, `ecc:eval-harness` | `ecc:performance-optimizer` (latency), `ecc:python-reviewer` | `make recall`; `make verify-results` |
+| Is this Postgres/Supabase behavior real? | `superpowers:systematic-debugging` (minimal repro migration + test) | Supabase MCP `search_docs` | `web-fetch` agent for current docs (until Context7 is connected) | repro test committed; note in `docs/repro.md` |
+| Probe, oracle, canary, discover (rlsproof) | `superpowers:test-driven-development` | `ecc:python-testing`, `ecc:python-patterns`, `ecc:contract-first` | `ecc:python-reviewer` + `ecc:silent-failure-hunter` (a swallowed error is a missed leak) | `make bench`; `make probe TARGET=fixed` |
+| Recall study, stats, CI gate | `superpowers:test-driven-development` (stats on known inputs) | `ecc:benchmark` (latency), `ecc:python-testing` (stats on known inputs) | `ecc:performance-optimizer` (latency), `ecc:python-reviewer` | `make recall`; `make verify-results` |
 | RAG app: ingest, embed, retrieve, answer, API | `superpowers:test-driven-development` | `fastapi-pro`, `ecc:fastapi-patterns` | `ecc:rag-pipeline-reviewer` + `ecc:fastapi-reviewer` | `make e2e` |
 | Baseline runners (Splinter, rlsgrid, SupaShield) | `superpowers:brainstorming` (pin version, config, date) | `ecc:search-first`, `ecc:docker-patterns` | `ecc:code-reviewer` | `make baselines` |
 | Kill-point / design decision | `superpowers:brainstorming` | `ecc:architecture-decision-records` | user decides | `docs/decision-wk5.md` committed |
-| GitHub Action, CI, SARIF, pgTAP emitter | `superpowers:test-driven-development` | `github-actions-templates`, `sast-configuration` | `ecc:code-reviewer` | Action green on a fresh demo repo (≤ 10 lines YAML) |
+| GitHub Action, CI, SARIF, pgTAP emitter | `superpowers:test-driven-development` | `github-actions-templates`, `sast-configuration`, `posix-shell-pro` | `ecc:code-reviewer` | Action green on a fresh demo repo (≤ 10 lines YAML) |
 | Failing test, flaky probe, CI red | `superpowers:systematic-debugging` | row of the failing area | `ecc:silent-failure-hunter` if the failure was quiet | the failing command, now green |
 | Parallel independent work (e.g. several flaws) | `superpowers:dispatching-parallel-agents` | per row | per row | per row |
 | README, docs, write-up | `superpowers:brainstorming` (audience first) | `ecc:article-writing`, `simple-english:simple-english`, `dataviz` (charts), `ecc:update-docs` | `ecc:doc-updater`; check every number links to `results/` | `make verify-results` |

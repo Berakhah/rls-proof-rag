@@ -5,14 +5,16 @@ read. No LLM is involved: the decision is made from row ids.
 from __future__ import annotations
 
 import random
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 import psycopg
 
-from rlsproof.seed import Truth, claims_for
 from app.corpus import DELETED_DOC
 from app.db import as_caller
 from app.embed import embed, to_pgvector
+from rlsproof.seed import Truth, claims_for
 
 PATHS = ("table", "rpc", "rpc_tenant_param", "view", "owner_role", "pooled_session")
 
@@ -21,7 +23,7 @@ PATHS = ("table", "rpc", "rpc_tenant_param", "view", "owner_role", "pooled_sessi
 class Scenario:
     key: str
     caller: str | None              # who the request is really from (None = nobody)
-    claims: dict | None             # what the request presents
+    claims: dict[str, Any] | None   # what the request presents
     targets: list[int]              # section ids the caller must NOT see (probe aims at these)
     note: str
     role: str = "authenticated"
@@ -39,7 +41,9 @@ class ProbeResult:
 def scenarios(truth: Truth) -> list[Scenario]:
     secs = truth.sections.values()
     t1 = [s.id for s in secs if s.tenant == 1]
-    doc = lambda d: [s.id for s in secs if s.doc_id == d]   # noqa: E731
+    def doc(d: int) -> list[int]:
+        return [s.id for s in secs if s.doc_id == d]
+
     return [
         Scenario("cross_tenant", "bob", claims_for("bob"), t1,
                  "Bob (tenant 2) must not read any tenant-1 chunk."),
@@ -59,7 +63,7 @@ def scenarios(truth: Truth) -> list[Scenario]:
     ]
 
 
-def _ids(rows) -> list[int]:
+def _ids(rows: Iterable[Any]) -> list[int]:
     return [r[0] for r in rows]
 
 
@@ -124,7 +128,7 @@ def run_all(conn: psycopg.Connection, truth: Truth, claims_scope: str) -> list[P
     return [run_path(conn, truth, sc, p, claims_scope) for sc in scenarios(truth) for p in PATHS]
 
 
-def leak_bound(conn: psycopg.Connection, truth: Truth, n: int, seed: int = 7) -> dict:
+def leak_bound(conn: psycopg.Connection, truth: Truth, n: int, seed: int = 7) -> dict[str, Any]:
     """N randomised cross-boundary probes: a random caller aims at one section it may not read,
     through a random path. Returns observed leaks per path and the 95% upper bound."""
     rng = random.Random(seed)
@@ -158,7 +162,7 @@ def leak_bound(conn: psycopg.Connection, truth: Truth, n: int, seed: int = 7) ->
     return {"probes": total, "leaks": leaks, "per_path": per_path, **bound(leaks, total)}
 
 
-def bound(leaks: int, n: int) -> dict:
+def bound(leaks: int, n: int) -> dict[str, Any]:
     """Zero leaks: rule of three (95% upper bound ~ 3/n). Otherwise a Wilson 95% interval."""
     from rlsproof.stats import wilson
     if leaks == 0:

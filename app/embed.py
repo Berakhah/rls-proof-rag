@@ -11,6 +11,7 @@ a fixed random projection.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import os
 import re
 
@@ -32,7 +33,7 @@ def hash_embed(text: str) -> np.ndarray:
     for t in toks:
         i, s = _h(t)
         v[i] += s
-    for a, b in zip(toks, toks[1:]):
+    for a, b in itertools.pairwise(toks):
         i, s = _h(a + " " + b)
         v[i] += 0.5 * s
     n = float(np.linalg.norm(v))
@@ -51,8 +52,9 @@ class _FastEmbed:
         self.proj = rng.standard_normal((384, DIM)).astype(np.float32) / np.sqrt(DIM)
 
     def __call__(self, text: str) -> np.ndarray:
-        v = next(iter(self.model.embed([text]))) @ self.proj
-        return v / np.linalg.norm(v)
+        v: np.ndarray = next(iter(self.model.embed([text]))) @ self.proj
+        unit: np.ndarray = v / np.linalg.norm(v)
+        return unit
 
 
 _impl = None

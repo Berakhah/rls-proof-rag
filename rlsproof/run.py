@@ -12,14 +12,16 @@ import argparse
 import datetime as dt
 import json
 import sys
+from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
+from app.corpus import DELETED_DOC
+from app.db import connect, create_database, scalar, variant_settings
 from rlsproof import probes, static_checks
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
-from app.corpus import DELETED_DOC
-from app.db import connect, create_database, variant_settings
 
 # Leak through the table path itself: the policy is wrong. Keyed by scenario.
 TABLE_FINDINGS = {
@@ -41,11 +43,11 @@ PATH_FINDINGS = {
 }
 
 
-def attribute(results: list[probes.ProbeResult]) -> list[dict]:
+def attribute(results: list[probes.ProbeResult]) -> list[dict[str, Any]]:
     table = {r.scenario: set(r.leaked) for r in results if r.path == "table"}
-    found: dict[str, dict] = {}
+    found: dict[str, dict[str, Any]] = {}
 
-    def add(fid, title, statics, r, ids):
+    def add(fid: str, title: str, statics: list[str], r: probes.ProbeResult, ids: Iterable[int]) -> None:
         f = found.setdefault(fid, {"id": fid, "title": title, "static_checks": statics, "evidence": []})
         f["evidence"].append({"scenario": r.scenario, "path": r.path, "leaked_section_ids": sorted(ids)})
 
@@ -63,7 +65,17 @@ def attribute(results: list[probes.ProbeResult]) -> list[dict]:
     return list(found.values())
 
 
-def run(variant: str, leak_probes: int, recall: bool, out_dir: Path) -> dict:
+def write_env(out_dir: Path, env: dict[str, Any], variant: str, leak_probes: int, recall: bool) -> None:
+    # Several variants share one folder: keep earlier runs, replace this variant's entry.
+    # Each entry carries its own git_dirty and lock hash; the top-level fields are the latest run's.
+    env_path = out_dir / "env.json"
+    runs = json.loads(env_path.read_text(encoding="utf-8")).get("runs", {}) if env_path.exists() else {}
+    runs[variant] = {"leak_probes": leak_probes, "recall": recall, "embedder": env["embedder"],
+                     "git_dirty": env["git_dirty"], "lockfile_sha256": env["lockfile_sha256"]}
+    env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
+
+
+def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
     db = f"rlsp_{variant}"
     settings = variant_settings(variant)
     create_database(variant, db)
@@ -77,7 +89,7 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path) -> dict:
     bound = probes.leak_bound(conn, truth, leak_probes) if leak_probes else None
     report = {
         "variant": variant,
-        "pgvector": conn.execute("select extversion from pg_extension where extname='vector'").fetchone()[0],
+        "pgvector": scalar(conn, "select extversion from pg_extension where extname='vector'"),
         "findings": findings,
         "static_findings": [asdict(s) for s in statics],
         "probe_matrix": [asdict(r) for r in results],
@@ -87,10 +99,11 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path) -> dict:
         from rlsproof.recall import run as recall_run
         report["recall"] = recall_run()
     out_dir.mkdir(parents=True, exist_ok=True)
-    postgres = conn.execute("show server_version").fetchone()[0]
-    (out_dir / "env.json").write_text(json.dumps(env_record(report["pgvector"], postgres, git_sha()), indent=2))
-    (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2))
-    (out_dir / f"{variant}.md").write_text(render(report))
+    postgres = scalar(conn, "show server_version")
+    env = env_record(report["pgvector"], postgres, sha or git_sha())
+    write_env(out_dir, env, variant, leak_probes, recall)
+    (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
     return report
 
 
@@ -98,10 +111,10 @@ def _pct(x: float) -> str:
     return f"{100 * x:.2f}%"
 
 
-def render(r: dict) -> str:
+def render(r: dict[str, Any]) -> str:
     L = [f"# RLS-Proof RAG report: `{r['variant']}`", "",
-         f"pgvector {r['pgvector']}. Decisions come from returned row ids checked against an oracle written "
-         "from the seed data, not from LLM output.", ""]
+         (f"pgvector {r['pgvector']}. Decisions come from returned row ids checked against an oracle written "
+         "from the seed data, not from LLM output."), ""]
     L.append(f"## Findings: {len(r['findings'])}")
     L.append("")
     if not r["findings"]:
@@ -151,8 +164,8 @@ def render(r: dict) -> str:
     rc = r.get("recall")
     if rc:
         L += ["", "## Recall under RLS (quality, not a leak)", "",
-              f"{rc['rows']:,} rows, {rc['queries_per_tenant']} queries per tenant, recall@10 of the RLS-filtered "
-              "HNSW query against an exact scan run as the same user. 95% Wilson intervals.", "",
+              (f"{rc['rows']:,} rows, {rc['queries_per_tenant']} queries per tenant, recall@10 of the RLS-filtered "
+              "HNSW query against an exact scan run as the same user. 95% Wilson intervals."), "",
               f"Unfiltered HNSW baseline (all rows, default ef_search): {_pct(rc['unfiltered_baseline']['recall_at_10'])}.", "",
               "| tenant | rows | mode | recall@10 | 95% CI | queries with < 10 results |", "|---|---|---|---|---|---|"]
         for label, t in rc["tenants"].items():
@@ -171,8 +184,9 @@ def main() -> None:
     ap.add_argument("--recall", action="store_true")
     ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/")
     a = ap.parse_args()
-    out = Path(a.out) if a.out else results_dir(ROOT, dt.date.today(), git_sha())
-    r = run(a.variant, a.leak_probes, a.recall, out)
+    sha = git_sha()
+    out = Path(a.out) if a.out else results_dir(ROOT, dt.date.today(), sha)
+    r = run(a.variant, a.leak_probes, a.recall, out, sha)
     print(f"wrote {out}")
     print(f"{a.variant}: {len(r['findings'])} finding(s), {len(r['static_findings'])} static finding(s)"
           + (f", leak bound {r['leak_bound']['leaks']}/{r['leak_bound']['probes']}" if r["leak_bound"] else ""))

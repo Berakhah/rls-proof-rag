@@ -13,10 +13,10 @@ import argparse
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
-from rlsproof.seed import claims_for, seed
 from app.answer import ask
 from app.corpus import USERS
 from app.db import connect, create_database
+from rlsproof.seed import claims_for, seed
 
 app = FastAPI(title="RLS-Proof RAG demo")
 _state: dict = {}

@@ -4,3 +4,8 @@ __pycache__/
 
 # local runs; commit a results folder on purpose with `git add -f`
 results/20*-*/
+
+.venv/
+
+# editor extension telemetry hook; holds a local path
+.github/modernize/
