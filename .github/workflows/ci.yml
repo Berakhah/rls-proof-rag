@@ -78,7 +78,7 @@ jobs:
         run: make bench && make recall
       - name: Job summary
         if: always()
-        run: cat results/20*-*/*.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat results/*-"$(git rev-parse --short HEAD)"/*.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
