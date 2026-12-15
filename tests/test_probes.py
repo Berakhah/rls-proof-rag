@@ -8,9 +8,12 @@ from rlsproof.probes import (
     IDENTITIES,
     NO_TOKEN,
     PATHS,
+    RPC_PATHS,
     Exact,
+    Probe,
     bound,
     probe_once,
+    run_cell,
     scenarios,
 )
 from rlsproof.seed import delete_document, seed
@@ -67,6 +70,17 @@ def test_server_role_reads_nothing_on_any_path(env, path):
     conn, server, truth, exact = env
     p = probe_once(conn, server, truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), "local")
     assert p.outcome == "denied"
+    if path in RPC_PATHS:
+        assert "match_sections" in p.error   # refused on the function, not on a schema
+
+
+def test_leak_outside_scenario_targets_is_counted_not_attributed(env, monkeypatch):
+    conn, server, truth, exact = env
+    sc = next(s for s in scenarios(truth) if s.key == "other_private")
+    x = next(i for i in truth.sections if i not in sc.targets)
+    monkeypatch.setattr(probes, "probe_once", lambda *a, **k: Probe("leak", [x], [x]))
+    cell = run_cell(conn, server, truth, exact, sc, "table", "local")
+    assert cell.leaked == [] and cell.outcomes["leak"] > 0
 
 
 def test_canary_outside_the_exact_top_k_is_invalid(env, monkeypatch):

@@ -115,6 +115,7 @@ class Probe:
     outcome: str
     returned: list[int] = field(default_factory=list)
     forbidden: list[int] = field(default_factory=list)
+    error: str = ""      # Postgres's message when denied
 
 
 def _ids(rows: Iterable[Any]) -> list[int]:
@@ -133,10 +134,10 @@ def _query(c: psycopg.Connection, path: str, truth: Truth, target: int) -> list[
         return _ids(c.execute("select id from section_catalog where id = %s", (target,)))
     if path in RPC_PATHS:
         q = _canary(truth, target)
-        v = to_pgvector(hash_embed(q))   # schema-qualified casts below: the server role has no USAGE on `extensions`
+        v = to_pgvector(hash_embed(q))
         if path == "rpc":
-            return _ids(c.execute("select id from match_sections(%s::extensions.vector, %s, %s)", (v, q, K)))
-        return _ids(c.execute("select id from match_sections_for_tenant(%s, %s::extensions.vector, %s, %s)",
+            return _ids(c.execute("select id from match_sections(%s, %s, %s)", (v, q, K)))
+        return _ids(c.execute("select id from match_sections_for_tenant(%s, %s, %s, %s)",
                               (truth.sections[target].tenant, v, q, K)))
     return _ids(c.execute("select id from document_sections where id = %s", (target,)))
 
@@ -149,8 +150,11 @@ def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth
             return _query(server_conn, path, truth, target)
     if path == "pooled_session":
         try:
-            with pooled_as_caller(conn, claims_for("A"), "authenticated", claims_scope) as c:
-                c.execute("select count(*) from document_sections")
+            try:
+                with pooled_as_caller(conn, claims_for("A"), "authenticated", claims_scope) as c:
+                    c.execute("select count(*) from document_sections")
+            except psycopg.errors.InsufficientPrivilege as e:   # a broken setup, never a "denied" outcome
+                raise RuntimeError(f"pooled_session priming as A was refused: {e}") from e
             with pooled_as_caller(conn, ident.claims, ident.role, claims_scope) as c:
                 return _query(c, path, truth, target)
         finally:
@@ -168,8 +172,8 @@ def probe_once(conn: psycopg.Connection, server_conn: psycopg.Connection, truth:
         return Probe("invalid")
     try:
         got = _run(conn, server_conn, truth, ident, path, target, claims_scope)
-    except psycopg.errors.InsufficientPrivilege:
-        return Probe("denied")
+    except psycopg.errors.InsufficientPrivilege as e:
+        return Probe("denied", error=e.diag.message_primary or "")
     forbidden = sorted({i for i in got if not truth.allowed(ident.user, i)})
     return Probe("leak" if forbidden else "clean", sorted(set(got)), forbidden)
 
@@ -223,6 +227,8 @@ def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: T
     if (path == "pooled_session") != (sc.key == "no_claims_after_other_user"):
         return Cell(sc.key, path, skipped=True)
     targets = [t for t in sc.targets if truth.sections[t].canary] if path in RPC_PATHS else sc.targets
+    if not targets:
+        raise ValueError(f"scenario {sc.key} has no targets on path {path}")
     cell = Cell(sc.key, path, outcomes=dict.fromkeys(OUTCOMES, 0))
     aimed, leaked = set(sc.targets), set()
     for t in targets:

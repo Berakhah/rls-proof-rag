@@ -97,7 +97,12 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | 
     truth = seed(conn)
     delete_document(conn, truth, deleted_doc())
 
-    server_conn = connect_app(db)
+    with connect_app(db) as server_conn:
+        return _run_checks(variant, db, settings, conn, server_conn, truth, leak_probes, recall, out_dir, sha)
+
+
+def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, server_conn: Any, truth: Any,
+                leak_probes: int, recall: bool, out_dir: Path, sha: str | None) -> dict[str, Any]:
     exact = probes.Exact(conn)
     statics = static_checks.run(conn, settings)
     results = probes.run_all(conn, server_conn, truth, exact, settings["claims_scope"])
@@ -111,6 +116,7 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | 
         "static_findings": [asdict(s) for s in statics],
         "unconfirmed_static": unconfirmed(statics, findings),
         "invalid": invalid,
+        "probe_leaks": sum(c.outcomes.get("leak", 0) for c in results),
         "probe_matrix": [asdict(r) for r in results],
         "leak_bound": bound,
     }
@@ -123,7 +129,6 @@ def run(variant: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | 
     write_env(out_dir, env, variant, leak_probes, recall)
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
-    server_conn.close()
     return report
 
 
@@ -179,6 +184,9 @@ def render(r: dict[str, Any]) -> str:
     L.append("Bold = chunks leaked. Other cells count probe outcomes: denied = Postgres refused (not counted in N), "
              "gone = the target row no longer exists, invalid = the canary was not in the exact top-k. "
              "n/a = path not used for that scenario.")
+    stray = sum(c["outcomes"].get("leak", 0) for c in r["probe_matrix"] if not c["skipped"] and not c["leaked"])
+    if stray:
+        L += ["", f"Leaks outside the scenario's own targets: {stray} probe(s)"]
     b = r.get("leak_bound")
     if b:
         L += ["", "## Leak bound (randomised probes, one bound per path)", "",
