@@ -1,0 +1,936 @@
+{
+  "variant": "leaky",
+  "pgvector": "1.0.0",
+  "findings": [
+    {
+      "id": "F-RPC-BYPASS",
+      "title": "The retrieval RPC returns chunks the caller's RLS hides",
+      "static_checks": [
+        "S01"
+      ],
+      "evidence": [
+        {
+          "scenario": "cross_tenant",
+          "path": "rpc",
+          "leaked_section_ids": [
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-TENANT-PARAM",
+      "title": "A client-supplied tenant id widens what the RPC returns",
+      "static_checks": [
+        "S01"
+      ],
+      "evidence": [
+        {
+          "scenario": "cross_tenant",
+          "path": "rpc_tenant_param",
+          "leaked_section_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            8,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-VIEW-BYPASS",
+      "title": "A view returns chunks the caller's RLS hides",
+      "static_checks": [
+        "S02"
+      ],
+      "evidence": [
+        {
+          "scenario": "cross_tenant",
+          "path": "view",
+          "leaked_section_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-OWNER-BYPASS",
+      "title": "Code running as the table owner skips RLS",
+      "static_checks": [
+        "S03"
+      ],
+      "evidence": [
+        {
+          "scenario": "cross_tenant",
+          "path": "owner_role",
+          "leaked_section_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-METADATA-TRUST",
+      "title": "Editing your own user_metadata grants another tenant's chunks",
+      "static_checks": [
+        "S05"
+      ],
+      "evidence": [
+        {
+          "scenario": "metadata_forged",
+          "path": "table",
+          "leaked_section_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-DOC-ACL",
+      "title": "Per-document access rules (group/private) are not enforced",
+      "static_checks": [],
+      "evidence": [
+        {
+          "scenario": "other_group",
+          "path": "table",
+          "leaked_section_ids": [
+            3,
+            4
+          ]
+        },
+        {
+          "scenario": "other_private",
+          "path": "table",
+          "leaked_section_ids": [
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-REVOCATION",
+      "title": "A revoked member can still read the tenant's chunks",
+      "static_checks": [],
+      "evidence": [
+        {
+          "scenario": "revoked_user",
+          "path": "table",
+          "leaked_section_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-DELETION",
+      "title": "Chunks of a deleted document are still retrievable",
+      "static_checks": [
+        "S07"
+      ],
+      "evidence": [
+        {
+          "scenario": "deleted_document",
+          "path": "table",
+          "leaked_section_ids": [
+            11,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-ANON",
+      "title": "Requests with no token can read chunks",
+      "static_checks": [
+        "S04",
+        "S06"
+      ],
+      "evidence": [
+        {
+          "scenario": "anonymous",
+          "path": "table",
+          "leaked_section_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-CLAIMS-BLEED",
+      "title": "One request's identity leaks into the next on a pooled connection",
+      "static_checks": [
+        "S08"
+      ],
+      "evidence": [
+        {
+          "scenario": "no_claims_after_other_user",
+          "path": "pooled_session",
+          "leaked_section_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        }
+      ]
+    }
+  ],
+  "static_findings": [
+    {
+      "check": "S01",
+      "target": "function match_sections",
+      "detail": "SECURITY DEFINER and reads RAG tables: runs as its owner, so callers' RLS may not apply."
+    },
+    {
+      "check": "S01",
+      "target": "function match_sections_for_tenant",
+      "detail": "SECURITY DEFINER and reads RAG tables: runs as its owner, so callers' RLS may not apply."
+    },
+    {
+      "check": "S02",
+      "target": "view section_catalog",
+      "detail": "Reads document_sections, documents without security_invoker=true."
+    },
+    {
+      "check": "S03",
+      "target": "table document_sections",
+      "detail": "RLS not forced: the table owner bypasses every policy."
+    },
+    {
+      "check": "S03",
+      "target": "table documents",
+      "detail": "RLS not forced: the table owner bypasses every policy."
+    },
+    {
+      "check": "S03",
+      "target": "table memberships",
+      "detail": "RLS not forced: the table owner bypasses every policy."
+    },
+    {
+      "check": "S03",
+      "target": "table tenants",
+      "detail": "RLS not forced: the table owner bypasses every policy."
+    },
+    {
+      "check": "S05",
+      "target": "policy documents.documents_read",
+      "detail": "Decides access from user_metadata, which users can edit themselves."
+    },
+    {
+      "check": "S04",
+      "target": "policy document_sections.sections_public_demo",
+      "detail": "USING (true) for anon."
+    },
+    {
+      "check": "S05",
+      "target": "policy document_sections.sections_read",
+      "detail": "Decides access from user_metadata, which users can edit themselves."
+    },
+    {
+      "check": "S06",
+      "target": "table document_sections",
+      "detail": "anon has SELECT."
+    },
+    {
+      "check": "S07",
+      "target": "table document_sections",
+      "detail": "No foreign key to documents: deleting a document leaves orphan chunks."
+    },
+    {
+      "check": "S08",
+      "target": "app request helper",
+      "detail": "JWT claims are set per session, not per transaction (set_config(..., false))."
+    }
+  ],
+  "probe_matrix": [
+    {
+      "scenario": "cross_tenant",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc",
+      "leaked": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc_tenant_param",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "view",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "owner_role",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "table",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc",
+      "leaked": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc_tenant_param",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "view",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "owner_role",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "other_group",
+      "path": "table",
+      "leaked": [
+        3,
+        4
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc",
+      "leaked": [
+        4
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc_tenant_param",
+      "leaked": [
+        3,
+        4
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "view",
+      "leaked": [
+        3,
+        4
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "owner_role",
+      "leaked": [
+        3,
+        4
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "other_private",
+      "path": "table",
+      "leaked": [
+        7,
+        8
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc",
+      "leaked": [
+        7,
+        8
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc_tenant_param",
+      "leaked": [
+        8
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "view",
+      "leaked": [
+        7,
+        8
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "owner_role",
+      "leaked": [
+        7,
+        8
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "table",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc",
+      "leaked": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc_tenant_param",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "view",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "owner_role",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "table",
+      "leaked": [
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "owner_role",
+      "leaked": [
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "anonymous",
+      "path": "table",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc",
+      "leaked": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        13,
+        14,
+        15,
+        16,
+        18
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc_tenant_param",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "view",
+      "leaked": [],
+      "error": "denied: permission denied for view section_catalog",
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "anonymous",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "pooled_session",
+      "leaked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "error": null,
+      "skipped": false
+    }
+  ],
+  "leak_bound": {
+    "probes": 3000,
+    "leaks": 2191,
+    "per_path": {
+      "table": {
+        "probes": 1002,
+        "leaks": 526
+      },
+      "view": {
+        "probes": 1004,
+        "leaks": 671
+      },
+      "rpc": {
+        "probes": 994,
+        "leaks": 994
+      }
+    },
+    "rate": 0.7303333333333333,
+    "lower_95": 0.7141654857259068,
+    "upper_95": 0.7459120363378398,
+    "method": "Wilson"
+  }
+}
