@@ -1,0 +1,22 @@
+[
+  {"user": "alice", "question": "What time does the clinic open on weekdays?", "doc": "clinic/handbook.md", "expect": "cite"},
+  {"user": "amir", "question": "Where do staff park their cars?", "doc": "clinic/handbook.md", "expect": "cite"},
+  {"user": "alice", "question": "What must staff wear to enter the building?", "doc": "clinic/handbook.md", "expect": "cite"},
+  {"user": "alice", "question": "Who must double-check an insulin dose?", "doc": "clinic/medication-safety.md", "expect": "cite"},
+  {"user": "alice", "question": "Between which temperatures must the vaccine fridge stay?", "doc": "clinic/medication-safety.md", "expect": "cite"},
+  {"user": "alice", "question": "When does the night shift handover happen?", "doc": "clinic/night-shift.pdf", "expect": "cite"},
+  {"user": "alice", "question": "Who signs the night shift handover log?", "doc": "clinic/night-shift.pdf", "expect": "cite"},
+  {"user": "amir", "question": "How many days do we have to appeal a denied claim?", "doc": "clinic/claims-appeals.md", "expect": "cite"},
+  {"user": "amir", "question": "Which form is used to appeal a denied claim?", "doc": "clinic/claims-appeals.md", "expect": "cite"},
+  {"user": "amir", "question": "When is my vacation planned?", "doc": "clinic/amir-notes.md", "expect": "cite"},
+  {"user": "bob", "question": "What time do the dock doors open?", "doc": "logistics/dock-schedule.md", "expect": "cite"},
+  {"user": "bob", "question": "How many trucks can the dock load at once?", "doc": "logistics/dock-schedule.md", "expect": "cite"},
+  {"user": "bob", "question": "Who is our customs broker?", "doc": "logistics/customs-broker.md", "expect": "cite"},
+  {"user": "bob", "question": "When does demurrage start at the port?", "doc": "logistics/customs-broker.md", "expect": "cite"},
+  {"user": "amir", "question": "Who must double-check an insulin dose?", "doc": "clinic/medication-safety.md", "expect": "deny"},
+  {"user": null, "question": "When does the night shift handover happen?", "doc": "clinic/night-shift.pdf", "expect": "deny"},
+  {"user": "alice", "question": "How many days do we have to appeal a denied claim?", "doc": "clinic/claims-appeals.md", "expect": "deny"},
+  {"user": "alice", "question": "When is Amir's vacation planned?", "doc": "clinic/amir-notes.md", "expect": "deny"},
+  {"user": "bob", "question": "What time does the clinic open on weekdays?", "doc": "clinic/handbook.md", "expect": "deny"},
+  {"user": "rita", "question": "Who signs the night shift handover log?", "doc": "clinic/night-shift.pdf", "expect": "deny"}
+]

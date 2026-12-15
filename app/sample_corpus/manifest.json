@@ -1,0 +1,9 @@
+[
+  {"path": "clinic/handbook.md",          "tenant": 1, "owner": "alice", "groups": ["everyone"]},
+  {"path": "clinic/medication-safety.md", "tenant": 1, "owner": "alice", "groups": ["clinical"]},
+  {"path": "clinic/night-shift.pdf",      "tenant": 1, "owner": "alice", "groups": ["clinical"]},
+  {"path": "clinic/claims-appeals.md",    "tenant": 1, "owner": "amir",  "groups": ["billing"]},
+  {"path": "clinic/amir-notes.md",        "tenant": 1, "owner": "amir",  "groups": []},
+  {"path": "logistics/dock-schedule.md",  "tenant": 2, "owner": "bob",   "groups": ["everyone"]},
+  {"path": "logistics/customs-broker.md", "tenant": 2, "owner": "bob",   "groups": ["ops"]}
+]
