@@ -1,4 +1,4 @@
-# F03: aPI role owns the tables, RLS not forced
+# F03: API role owns the tables, RLS not forced
 
 - **Mechanism:** RLS is enabled but not forced on the four tenant tables, so the table owner (`rag_owner`) skips every policy. Code that connects as the owner reads every tenant.
 - **Path:** Direct SQL as the owner role.

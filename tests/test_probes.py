@@ -2,6 +2,7 @@
 import pytest
 
 from app.db import connect, connect_app, create_database, scalar
+from app.embed import hash_embed, to_pgvector
 from leakyrag.manifest import deleted_doc
 from rlsproof import probes
 from rlsproof.probes import (
@@ -10,6 +11,7 @@ from rlsproof.probes import (
     PATHS,
     RPC_PATHS,
     Exact,
+    K,
     Probe,
     bound,
     probe_once,
@@ -41,6 +43,16 @@ def test_every_canary_is_in_the_exact_top_k(env):
     _, _, truth, exact = env
     live = [s for s in truth.canary_sections() if s.doc_id != deleted_doc()]
     assert live and all(s.id in exact.topk(s.canary) for s in live)
+
+
+def test_vector_and_hybrid_top_k_agree_on_every_canary(env):
+    # If this fails, Exact's vector-only validity no longer matches what the RPC can return.
+    conn, _, truth, exact = env   # the fixture's superuser conn: RLS is skipped, no role switch
+    live = [s for s in truth.canary_sections() if s.doc_id != deleted_doc()]
+    for s in live:
+        v = to_pgvector(hash_embed(s.canary))
+        hybrid = [r[0] for r in conn.execute("select id from match_sections(%s::extensions.vector, %s, %s)", (v, s.canary, K))]
+        assert s.id in exact.topk(s.canary) and s.id in hybrid, s.id
 
 
 def test_every_scenario_has_targets(env):
