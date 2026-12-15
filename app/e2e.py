@@ -49,6 +49,8 @@ def check(q: dict[str, Any], r: dict[str, Any], ids: dict[str, int], by_doc: dic
 
 
 def main() -> None:
+    os.environ.pop("LLM_BASE_URL", None)  # decision A7: e2e judges the quoting answerer, never an LLM
+    print("e2e uses the quoting answerer (LLM_BASE_URL ignored)")
     if os.environ.get("RAG_EMBEDDER", "fastembed") != "fastembed":
         sys.exit("make e2e checks the real model: unset RAG_EMBEDDER")
     print(f"model {MODEL}, file sha256 {MODEL_FILE_SHA256}")
