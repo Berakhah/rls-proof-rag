@@ -55,11 +55,15 @@ def main(argv: list[str] | None = None) -> int:
         print("selftest: no forms to check")
         return 1
     failed = 0
+    lines: list[str] = []
     for fid, form in forms.items():
         errors = check(form, run(fid, a.leak_probes, False, out))
         failed += bool(errors)
-        print(f"{'FAIL' if errors else 'ok  '} {fid}" + "".join(f"\n       {e}" for e in errors))
-    print(f"selftest: {len(forms) - failed}/{len(forms)} forms as the manifest says; reports in {out}")
+        lines.append(f"{'FAIL' if errors else 'ok  '} {fid}" + "".join(f"\n       {e}" for e in errors))
+    lines.append(f"selftest: {len(forms) - failed}/{len(forms)} forms as the manifest says; reports in {out}")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "selftest.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")   # the record README cites
+    print("\n".join(lines))
     return 1 if failed else 0
 
 
