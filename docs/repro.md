@@ -211,4 +211,6 @@ The week 2 migration therefore selects a vector literal before it creates `match
 
 `tests/test_api.py::test_overlapping_requests_keep_their_own_identity`. v0.1's `app/app.py` kept one
 psycopg connection for every request, and FastAPI runs sync routes in a thread pool.
-With Bob's whole request run while Alice's transaction was open, Alice's answer listed chunks of Bob's tenant (the test fails without its xfail marker). The likely cause, not tested here, is that psycopg runs the second transaction block as a savepoint inside the first, so Bob's transaction-local claims were still set when Alice's query ran. Week 2 opens one connection per request.
+With Bob's whole request run while Alice's transaction was open, Alice's answer listed chunks of Bob's tenant. The likely cause, not tested here, is that psycopg runs the second transaction block as a savepoint inside the first, so Bob's transaction-local claims were still set when Alice's query ran. Week 2 opens one connection per request.
+
+To reproduce, check out commit `b28e7b3` and run `uv run python -m pytest tests/test_api.py -k overlapping`. There the test is a strict xfail, so it records the leak. Today's test passes, because `app/api.py` opens one connection per request.
