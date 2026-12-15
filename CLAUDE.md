@@ -108,7 +108,7 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 
 ## 5. Repo layout: now vs target
 
-| Part | Now (after Phase 0.5) | Target | Moved in |
+| Part | Now (after week 3) | Target | Moved in |
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
@@ -237,7 +237,7 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 3 — LeakyRAG and valid probes. Exit: make leakyrag-selftest passes for all 10 flaws and their twins; a probe whose canary is not in the exact top-k gives exit 3; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI; grep -rn "rlsproof" app/ prints nothing.`
+`PHASE: 3 — LeakyRAG and valid probes. Exit: make leakyrag-selftest passes for all 10 flaws and their twins; a probe whose canary is not in the exact top-k gives exit 3; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI; git grep -n rlsproof -- app/ prints nothing.`
 
 Next: week 4 — F04 and F07–F12 + twins, F05 on Supavisor; see the roadmap week 4 row.
 

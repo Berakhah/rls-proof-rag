@@ -118,7 +118,7 @@ Demo API users: `alice` (clinic, clinical group), `amir` (clinic, billing group)
 1. Run against a local Supabase stack (`supabase start`) over PostgREST and Edge Functions.
 2. "Scan your repo" mode: point it at a project's `supabase/migrations`, generate the identities and canaries from its schema, and output SARIF.
 3. Revocation and deletion latency for synced sources (Drive, Storage), with time-to-unretrievable percentiles.
-4. More planted flaws: claims read from `raw_user_meta_data` in a helper function, `BYPASSRLS` service connections, policies on the wrong command.
+4. More planted flaws: `BYPASSRLS` service connections, policies on the wrong command.
 
 ## How this was built
 

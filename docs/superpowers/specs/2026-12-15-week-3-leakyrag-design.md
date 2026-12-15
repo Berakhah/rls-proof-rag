@@ -153,6 +153,6 @@ F04, F08–F12, the Supavisor harness, SARIF, the recall study.
 - `make leakyrag-selftest` passes for all 10 flaws (11 flaw forms) and their twins.
 - A test shows a probe whose canary is not in the exact top-k gives exit 3.
 - `make lint`, `make test`, `make bench`, `make probe TARGET=fixed`, `make e2e`, `make pgtap` pass.
-- `grep -rn "rlsproof" app/` prints nothing.
+- `git grep -n rlsproof -- app/` prints nothing.
 
 Branch: `feat/week-3-leakyrag`.
