@@ -31,6 +31,21 @@ jobs:
       - name: gitleaks
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
 
+  pgtap:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.6.0
+      - run: supabase db start
+      - name: Record the Postgres image
+        run: docker inspect -f '{{.Config.Image}}' supabase_db_rls-proof-rag >> "$GITHUB_STEP_SUMMARY"
+      - run: make pgtap
+
   rls-proof:
     needs: lint
     runs-on: ubuntu-latest
