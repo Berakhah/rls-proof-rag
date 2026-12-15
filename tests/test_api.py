@@ -91,3 +91,13 @@ def test_request_connection_reads_nothing_without_as_caller(ids):
 def test_api_claims_carry_no_user_metadata():
     from app.corpus import USERS, claims
     assert claims("bob") == {"sub": str(USERS["bob"][0]), "role": "authenticated"}
+
+
+def test_get_conn_connects_as_authenticator(ids, monkeypatch):
+    monkeypatch.setattr(api, "DB", DB)
+    gen = api.get_conn()
+    conn = next(gen)
+    try:
+        assert scalar(conn, "select current_user") == "authenticator"
+    finally:
+        gen.close()
