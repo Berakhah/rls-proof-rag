@@ -101,17 +101,17 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 
 ## 5. Repo layout: now vs target
 
-| Part | Now (after Phase 0, commit `d399988`) | Target | Moved in |
+| Part | Now (after Phase 0.5) | Target | Moved in |
 |---|---|---|---|
 | RAG app | `app/` (answer, app, corpus, db, demo, embed) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
 | Fixed schema | `db/00_supabase_shim.sql` + `variants/fixed/schema.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.toml` | week 1 |
 | Flaws | `variants/leaky/schema.sql` + `settings.json` (one file, 10 flaws) | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
-| Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}`; v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
+| Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
 | Docs | `docs/flaws.md` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
-| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py` | + pgTAP | Phase 0 on |
+| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py` | + pgTAP | Phase 0 on |
 
 When a phase lands, update the "Now" column in the same commit.
 
