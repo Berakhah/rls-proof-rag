@@ -74,7 +74,7 @@ def seed(conn: psycopg.Connection) -> Truth:
                                       "and column_name = 'revoked_at')")
         for tid, name in M.tenants().items():
             conn.execute("insert into tenants values (%s, %s)", (tid, name))
-        for u in M.users().values():
+        for u in truth.users.values():
             conn.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
                          (u.uuid, f"{u.name.lower()}@example.test", json.dumps({"tenant_id": str(u.tenant)})))
             if u.revoked and not has_revoked_at:
@@ -84,9 +84,9 @@ def seed(conn: psycopg.Connection) -> Truth:
             if u.revoked:
                 conn.execute("update memberships set revoked_at = '2026-12-01' where user_id = %s", (u.uuid,))
         sid = 1
-        for d in M.documents():
+        for d in truth.docs.values():
             conn.execute("insert into documents (id, tenant_id, owner_id, title, acl_groups) "
-                         "values (%s, %s, %s, %s, %s)", (d.id, d.tenant, M.users()[d.owner].uuid, d.title, list(d.acl)))
+                         "values (%s, %s, %s, %s, %s)", (d.id, d.tenant, truth.users[d.owner].uuid, d.title, list(d.acl)))
             pieces: list[tuple[str, str | None]] = [(c, None) for c in chunk(d.text)]
             pieces.append((f"Canary {d.canary}. Reference marker for document {d.id}.", d.canary))
             for content, canary in pieces:

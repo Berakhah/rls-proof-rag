@@ -1,4 +1,6 @@
 """leakyrag/manifest.json: the seed data the oracle reads (CLAUDE.md §2.1)."""
+import json
+
 from leakyrag import manifest as M
 from rlsproof.seed import Section, Truth, canary_token
 
@@ -29,3 +31,13 @@ def test_oracle_rules():
     assert t.allowed("B", 3) and not t.allowed("A", 3)    # other tenant
     assert not t.allowed("B", 1)                          # same group name, other tenant
     assert not t.allowed(None, 1)
+
+
+def test_manifest_types():
+    seed = json.loads((M.ROOT / "manifest.json").read_text(encoding="utf-8"))["seed"]
+    for u in seed["users"].values():
+        assert isinstance(u["groups"], list) and all(isinstance(g, str) for g in u["groups"])
+        assert isinstance(u["revoked"], bool) and isinstance(u["tenant"], int)
+    for d in seed["documents"]:
+        assert isinstance(d["acl"], list) and all(isinstance(g, str) for g in d["acl"])
+        assert isinstance(d["canary"], str) and d["canary"] and isinstance(d["tenant"], int)
