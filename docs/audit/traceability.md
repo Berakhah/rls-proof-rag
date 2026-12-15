@@ -1,0 +1,156 @@
+# Traceability matrix
+
+One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger, **CL** = CLAUDE.md,
+**RP** = repo plan `docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md`, **PR** = the phase prompt
+(E/D/Q/S engineering and O DevOps principles). **BL** = `docs/audit/baseline.md`. State is at commit
+`8b28275`. "Phase" = the phase that closes the gap (0, 0.5, W1–W10), or "—" when nothing is missing.
+
+## A. Planted flaws (headline F01–F12, extended X01–X04)
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| F01 definer `match_sections` leaks; twin clean | MP LeakyRAG; CL §7 | `variants/leaky/schema.sql:63-88` (LR-01); fixed is invoker | BL §2.2 rpc column; F-RPC-BYPASS raised | No per-flaw migration or twin; leaky schema bundles 10 flaws | W3 |
+| F02 view without `security_invoker` | MP; CL §7 | `variants/leaky/schema.sql:111-113` | BL §2.2 view column | as F01 | W3 |
+| F03 owner role, RLS not forced | MP; CL §7 | no FORCE (`leaky/schema.sql:44`); probed via `set role rag_owner` (`probes.py:97-102`) | BL §2.2 owner_role | Target is "API connects as owner"; v0.1 switches role on a superuser connection, not a real app login | W3, W6 |
+| F04 Edge Function + service key + body `tenant_id` | MP; CL §7 | absent | — | no Edge Function, no path | W4 (first on cut list) |
+| F05 session-level SET on pooled connection | MP; CL §7 | app-pool simulation (`rag/db.py:42-58`, `probes.py:78-87`) | BL suspect 5 | not shown on Supavisor 6543; no interleaved concurrency | W4 |
+| F06 policy reads user metadata | MP; CL §7 | `auth.jwt()->'user_metadata'` (`leaky/schema.sql:53,57`); forged by hand-built claim | BL suspect 4; Splinter 0015 fires | real `updateUser` + refresh; `raw_user_meta_data` form | W1 (repro), W3 |
+| F07 isolation only by caller filter argument | MP; CL §7 | LR-10 definer `match_sections_for_tenant` + `p_tenant_id` (`leaky/schema.sql:91-100`) | BL §2.2 rpc_tenant_param | MP F07 = "filter arg, no RLS on chunks"; v0.1 is a definer variant ("partial") | W4 |
+| F08 full-text branch in a definer function | MP; CL §7 | absent | — | flaw + twin + keyword-only canary | W4 |
+| F09 chunk of A points at B's document | MP; CL §6–7 | absent; fixed has no tenant-match trigger | `variants/fixed/schema.sql:32-39` | trigger, flaw, integrity probe | W1 (trigger), W4 |
+| F10 group ACL by name without tenant | MP; CL §7 | absent; no colliding group across tenants | `rag/corpus.py:10-16` | identities + flaw | W3–W4 |
+| F11 context builder re-fetches with service key | MP; CL §7 | absent; app context = `match_sections` rows (`rag/answer.py:40-48`) | — | flaw + answer-context probe | W4, W7 |
+| F12 low-recall "fix" via definer | MP; CL §7 | absent | — | flaw + "recall passes, canary fails" report | W4 |
+| X01 revocation ignored | CL §7 | LR-03 (`leaky/schema.sql:51-53`) | BL §2.2 revoked_user | identity model differs (conflicts C7) | W3 |
+| X02 group/private ACL ignored | CL §7 | LR-04 | BL §2.2 other_group, other_private | split into flaw + twin | W3 |
+| X03 no cascade; chunk checks own tenant only | CL §7 | LR-06 (`leaky/schema.sql:30,56-57`) | BL §2.2 deleted_document | split | W3 |
+| X04 anon `using(true)` + grant | CL §7 | LR-08 (`leaky/schema.sql:60,119`) | BL §2.2 anonymous; Splinter silent (BL §2.6) | split | W3 |
+| Every flaw: twin + README + `manifest.json` entry; selftest proves leak and twin-clean | MP; CL §7 | absent (`leakyrag/` not created) | — | all | W3–W4 |
+| A flaw that cannot leak in 1 day is dropped and recorded | MP risks; CL §7 | n/a | — | process | W3–W4 |
+
+## B. Verifier paths
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| PostgREST RPC over HTTP with each identity's JWT | MP verifier | SQL call as role + claims (`probes.py:103-114`) | BL §2.2 | no PostgREST (shim) | W1 (stack), W6 |
+| Views via PostgREST GET | MP | SQL `select … from section_catalog` (`probes.py:94-96`) | BL §2.2 | not HTTP | W6 |
+| Direct SQL, session mode (5432) | MP | direct connection; app role simulated with `set role` | BL §2.2 | not through Supavisor; no real app login | W6 |
+| Direct SQL, transaction mode (6543) | MP | absent | — | Supavisor on local stack | W4, W6 |
+| Edge Function path | MP | absent | — | first on the cut list | W7 |
+| Answer endpoint: capture assembled context + citations | MP; CL §2.4 | sources returned; one API test (`tests/test_rls_proof.py:65-75`) | BL §2.1 | no probe on assembled LLM context; no canary-token scan of context | W7 |
+| Concurrency: interleaved A/B on a small pool | MP | absent | — | second on the cut list | W4, W7 |
+| Discover chunk-returning functions/views from the catalog | MP verifier | absent; paths hard-coded (`probes.py:17`) | — | `discover` | W6 |
+| Six identities A, A2, B, anon, revoked, server | CL §6; MP | four users + anon (`rag/corpus.py:10-16`) | — | A2, B with colliding group, server role | W3 |
+| Report counts per identity × path × mode (O9) | PR O9 | leaked counts only; executed-query counts not shown | BL §2.2 | a cell that ran zero queries reads "0" | W6 |
+
+## C. Oracle, canaries, validity
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| Decide by DB state / row IDs, never LLM text | CL §2.1; E4 | yes (`probes.py:119`) | BL §2.1 | — | — |
+| Ground truth from seed manifest, independent of policies | CL §2.1; E4 | Python oracle `Truth.allowed` from `rag/corpus.py` (`harness/seed.py:35-46`) | `test_oracle_rules` | no manifest file yet | W3 |
+| Canary validation by exact search; probe counts only if canary is in true top-k | CL §2.3; MP | **absent** | BL §4 B5 | a missed leak looks like a pass | W3 |
+| Invalid probes reported, exit 3 | CL §2.3, §9 | absent | `harness/run.py:172` | — | W3 |
+| Canary token in context or citations counts as a leak | MP judge | absent | — | — | W7 |
+| Fail closed (E3) | PR E3 | other errors propagate (good); `InsufficientPrivilege` = pass and counted in N; session cleanup skipped on error | BL §4 B6, B10 | exclude denials from N or report separately; `finally` cleanup | W3, W6 |
+
+## D. Exit codes and outputs
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| Exit 0 clean | CL §9 | yes | BL §2.3 | — | — |
+| Exit 1 on any leak | CL §9 | yes | BL §2.2 | — | — |
+| Exit 2 recall gate failed | CL §9 | absent | `run.py:172` | gate + code | W7 |
+| Exit 3 invalid probes | CL §9 | absent | — | — | W3 |
+| SARIF 2.1.0, one result per leaking path, ruleId = flaw class | CL §9; MP | absent | — | — | W8 |
+| pgTAP replay file per failing probe | CL §9; MP | absent | — | — | W8 |
+| Markdown report: per-path N, leaks, upper bound | CL §9 | per-path probes/leaks for table/view/rpc; one overall bound | BL §2.3 | per-path bound; all paths; UTF-8 (BL B2) | W6–W8 |
+| Versioned JSON schemas for `probes.jsonl`, `grid.csv`, `recall.csv`, `env.json` | PR D3 | ad-hoc JSON | — | — | 0.5 (env), W6–W7 |
+
+## E. Studies and statistics
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| Detection grid 4 tools × 12 flaws: caught / missed / FP on twin; versions + dates | MP; LG | absent; one manual Splinter run | BL §2.6 | runners, pins, twins | W5 |
+| Leak bound ≥ 3,000 probes, per path with own N, exact formula | MP; CL §8 | 3,000 in CI, 3 paths, rule of three | BL §2.3; conflicts C3 | exact formula; per path; all paths; invalid probes out of N | W6–W7 |
+| Recall: 3 sizes × 4 settings × ≥ 200 queries; Wilson on full-recall proportion; bootstrap CI on mean (10,000, fixed seed); p50/p95 latency, 5 warm runs | MP; CL §8 | 3 × 3 × 40; Wilson over hits; no latency; synthetic vectors | BL suspect 6, §2.4 | all of it | W7 |
+| Recall on real text with a real embedding model | MP; LG | Gaussian clusters | BL suspect 6 | corpus + fastembed | W2, W7 |
+| CI recall gate: lower Wilson bound for full recall < 0.90 fails | CL §8; MP | absent | — | — | W7 |
+| `rlsproof/stats.py`: Wilson, bootstrap, exact bound, tested on known inputs | CL §8 | `harness/stats.py` Wilson only | `harness/stats.py:4-12` | bootstrap, exact bound, tests | W3 (bound), W7 |
+| Results regenerate within stated tolerance (E5) | MP; PR E5 | recall moves 0.25 pt between identical runs | BL §2.4 B1 | tolerance in `verify-results` or repeatable build | W7, W9 |
+
+## F. Environment pinning (`env.json`)
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| `env.json` in every results folder | CL §2.6 | absent | — | RP Task 2 | 0 |
+| Supabase CLI version | CL §2.6; MP | absent | — | CLI not installed | W1 |
+| Postgres image tag **and digest** | CL §2.6; O2 | tag only | BL §1, suspect 7 | digest | 0.5 |
+| Postgres server version, pgvector `extversion` | CL §2.6 | pgvector in report JSON only | BL §2.5 | RP Task 2 adds postgres | 0 |
+| fastembed version + model (+ hash) | CL §2.6; MP | n/a | BL §1 | — | W2 |
+| Python lockfile hash | CL §2.6; O2 | no lockfile | BL B12 | uv lock | 0.5 |
+| Seeds | CL §2.6 | defaults in code (7, 1, 0) | `probes.py:127`, `recall.py:33` | RP Task 2 | 0 |
+| git SHA | RP | absent | — | RP Task 2 | 0 |
+
+## G. Make targets and DevOps
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| `make setup` (safe to run twice, O3) | CL §4; O3 | no Makefile | — | RP Task 3 | 0 |
+| `make db` idempotent | CL §4; O3 | planned recipe fails on rerun | BL suspect 2 | reuse or recreate container | 0 (amend RP) |
+| `make test` | CL §4 | — | — | RP Task 3 | 0 |
+| `make probe TARGET=fixed` | CL §4 | — | — | RP Task 3 | 0 |
+| `make bench` correct on Windows and ubuntu | CL §4; O4 | planned recipe inverts under cmd.exe | BL suspect 3 | portable recipe | 0 (amend RP) |
+| `make recall` | CL §4 | — | — | RP Task 3; full study W7 | 0, W7 |
+| `make e2e` | CL §4 | — | — | stub exit 2 | 0 stub, W2 |
+| `make leakyrag-selftest` | CL §4 | — | — | stub | 0 stub, W3 |
+| `make baselines` | CL §4 | — | — | stub | 0 stub, W5 |
+| `make verify-results` | CL §4 | — | — | stub | 0 stub, W9 |
+| `make all` | CL §4 | — | — | grows weekly | 0 → W9 |
+| CI calls only `make` targets (O1) | PR O1 | CI calls python directly | `ci.yml:27-34` | RP Task 3 | 0 |
+| uv lockfile, ruff, `mypy --strict` on rlsproof, pre-commit | PR O2, Q1; CL §10 | none | BL B12 | — | 0.5 |
+| Actions pinned by SHA, least-privilege `permissions:`, `concurrency` | PR O2, O5 | tag-pinned, none | BL suspect 7 | — | 0.5 |
+| Layered CI (lint/type/unit → DB tests → bench/recall on main + nightly) with caches | PR O5 | one job | `ci.yml` | — | 0.5 |
+| Results uploaded as artifact each run; committed only via `git add -f` | PR O6 | uploads `reports/` | `ci.yml:38-42` | path + an ignore pattern that does not hit legacy | 0 (amend RP) |
+| CI gates: fixed leak, uncaught flaw, recall gate, invalid probes, lint/type, results drift, secret scan | PR O7 | fixed-leak gate + "leaky exits 1" | `ci.yml:26-34` | the rest | 0.5 → W9 |
+| Dependabot/Renovate; SARIF upload; `SECURITY.md` | PR O8 | none | — | — | 0.5, W8, W10 |
+| Semver tags, CHANGELOG, release checklist | PR O10 | none | — | — | W8–W10 |
+| UTF-8 outputs on every platform | PR O4 | cp1252 on Windows | BL B2 | `encoding="utf-8"` | 0.5 (behavior commit) |
+| `.github/modernize/` kept out of the repo | PR §3.2 | self-ignored, untracked | BL §3 last row | root ignore entry | 0.5 |
+
+## H. Fixed-variant rules (CLAUDE.md §2.4) and domain model (§6)
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| RLS ENABLE + FORCE on every tenant table | CL §2.4 | yes | `fixed/schema.sql:47-54`; S03 passes | pgTAP test | W1 |
+| Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed | pgTAP | W1 |
+| Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed | pgTAP | W1 |
+| Policies read `app_metadata`, wrapped `(select …)` | CL §2.4 | **no** (memberships; no wrap) | Splinter `auth_rls_initplan` ×3; conflicts C1 | user decision + fix | W1 |
+| Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `harness/seed.py:87` | grep test (D4) | W2–W3 |
+| `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`rag/db.py:53-54`) | BL §2.2 pooled_session 0 on fixed | — | — |
+| Answer context only from `match_sections` rows | CL §2.4 | yes | `rag/answer.py:81-91` | context-capture probe | W7 |
+| Tenant-match trigger on sections (FK checks bypass RLS) | CL §6 | absent | `fixed/schema.sql:32-39` | — | W1 |
+| `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | hybrid RRF yes; 256-d; no SET | `fixed/schema.sql:80-105` | 384-d + SET | W2 |
+| `vector` in the `extensions` schema | CL §3 | in `public` | Splinter `extension_in_public` on fixed | — | W1 |
+| Flaw patterns never reach fixed paths; provable by grep (D4) | CL §2.5; PR D4 | separate schema files; app helper switched by `settings.json` | — | grep test in CI | W3 |
+
+## I. Platform moves
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| Shim → real Supabase auth (CLI stack, `supabase test db`, pgTAP) | CL §3, §5; MP W1 | `db/00_supabase_shim.sql` | BL §1 | CLI not installed or pinned; migrations; pgTAP | W1 |
+| Splinter run on the real stack for the grid | MP W5 | runs on the shim with partial lint coverage | BL suspect 8 | — | W5 |
+| 256-d hashing → 384-d fastembed `BAAI/bge-small-en-v1.5` | CL §3; MP | hashing default; fastembed projected to 256 | BL B8 | schema 384; pin model | W2 |
+| LLM only for the demo answer; verifier and tests need none | CL §3 | yes (extractive default) | BL §2.1 ran with no key | — | — |
+| Write probes only on local or `ALLOWED_TARGETS` (S2, CL §2.7) | CL §2.7; S2 | no `ALLOWED_TARGETS` check in code | — | guard before any hosted run | W2 |
+
+## J. Governance, claims and kill point
+
+| Requirement | Source | Current state | Evidence | Gap | Phase |
+|---|---|---|---|---|---|
+| Every public number links to `results/` | CL §2.2 | README numbers come from `reports/` | README lines 24–63 | move to `results/legacy-v0.1/` | 0 |
+| No "leak-proof / secure / guaranteed"-strength wording | CL §2.2 | README line 3: "proves from database state that retrieval never returns a chunk the caller may not read" | `README.md:3` | **overclaim**; rewrite to the bound wording | 0.5 (docs commit) |
+| Week-5 kill point: baselines miss ≤ 2 flaws → stop verifier, publish benchmark, Option 2 | CL §12; MP | not measurable yet; one Splinter run on the shim misses F03, F05, X01–X04 (preliminary, not a grid) | BL §2.6 | pinned runners, real stack, 12 flaws + twins | W5 |
+| Secret + PII scan of full history before any public push (S3) | PR S3 | none | — | gitleaks in CI + sanitizer | 0.5, W10 |
+| Weekly plan written with `superpowers:writing-plans` | CL §10 | roadmap plan only | — | per week | each week |
+| CLAUDE.md §5/§12 updated with each phase | CL §5, §12 | current (Phase 0) | — | — | each phase |

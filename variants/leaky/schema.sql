@@ -27,7 +27,7 @@ create table documents (
 
 create table document_sections (
   id          bigint primary key,
-  document_id bigint not null,                                   -- LR-06: no foreign key / cascade, so chunks outlive their document
+  document_id bigint not null,                                   -- X03: no foreign key / cascade, so chunks outlive their document
   tenant_id   bigint not null references tenants(id),
   content     text   not null,
   embedding   vector(256) not null,
@@ -41,25 +41,25 @@ alter table tenants           enable row level security;
 alter table memberships       enable row level security;
 alter table documents         enable row level security;
 alter table document_sections enable row level security;
--- LR-07: no FORCE ROW LEVEL SECURITY, so the table owner (and anything running as it) skips every policy.
+-- F03: no FORCE ROW LEVEL SECURITY, so the table owner (and anything running as it) skips every policy.
 
 create policy memberships_own on memberships for select to authenticated using (user_id = auth.uid());
 create policy tenants_member on tenants for select to authenticated using (true);
 
--- LR-05: tenant taken from user_metadata, which the user can edit themselves.
--- LR-04: no per-document ACL (group and private visibility ignored).
--- LR-03: no check of memberships.revoked_at, so removed users keep reading.
+-- F06: tenant taken from user_metadata, which the user can edit themselves.
+-- X02: no per-document ACL (group and private visibility ignored).
+-- X01: no check of memberships.revoked_at, so removed users keep reading.
 create policy documents_read on documents for select to authenticated
   using (tenant_id::text = auth.jwt() -> 'user_metadata' ->> 'tenant_id');
 
--- LR-06 (cont.): chunk visibility checks only its own tenant_id column, not that its document still exists.
+-- X03 (cont.): chunk visibility checks only its own tenant_id column, not that its document still exists.
 create policy sections_read on document_sections for select to authenticated
   using (tenant_id::text = auth.jwt() -> 'user_metadata' ->> 'tenant_id');
 
--- LR-08: "public demo docs" policy left open to anon.
+-- X04: "public demo docs" policy left open to anon.
 create policy sections_public_demo on document_sections for select to anon using (true);
 
--- LR-01: retrieval RPC is SECURITY DEFINER (a common fix for "RLS made search slow"), so it runs as the owner.
+-- F01: retrieval RPC is SECURITY DEFINER (a common fix for "RLS made search slow"), so it runs as the owner.
 create function match_sections(query_embedding vector(256), query_text text, match_count int default 5)
 returns table (id bigint, document_id bigint, title text, content text, score double precision)
 language sql stable security definer
@@ -87,7 +87,7 @@ as $$
   limit match_count
 $$;
 
--- LR-10: tenant isolation by a client-supplied parameter inside a SECURITY DEFINER function.
+-- F07: tenant isolation by a client-supplied parameter inside a SECURITY DEFINER function.
 create function match_sections_for_tenant(p_tenant_id bigint, query_embedding vector(256), query_text text, match_count int default 5)
 returns table (id bigint, document_id bigint, title text, content text, score double precision)
 language sql stable security definer
@@ -107,7 +107,7 @@ as $$
   select s.id from document_sections s order by s.embedding <=> query_embedding limit match_count
 $$;
 
--- LR-02: view without security_invoker runs with the owner's rights and skips the caller's RLS.
+-- F02: view without security_invoker runs with the owner's rights and skips the caller's RLS.
 create view section_catalog as
   select s.id, s.document_id, d.title, d.tenant_id, left(s.content, 120) as preview
   from document_sections s join documents d on d.id = s.document_id;
@@ -116,7 +116,7 @@ reset role;
 
 grant usage on schema public to anon, authenticated, service_role;
 grant select on tenants, memberships, documents, document_sections, section_catalog to authenticated;
-grant select on document_sections to anon;                       -- LR-08 (cont.)
+grant select on document_sections to anon;                       -- X04 (cont.)
 grant execute on function match_sections(vector, text, int), match_sections_for_tenant(bigint, vector, text, int),
                           match_sections_vector(vector, int) to authenticated;
 grant all on tenants, memberships, documents, document_sections to service_role;

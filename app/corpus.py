@@ -1,7 +1,7 @@
 """Demo corpus: two tenants, four users, nine documents with every visibility type.
 
 All text is invented for this demo. Each document also gets one canary chunk (added by
-harness.seed) whose unique token makes it the top hit for a known probe query.
+rlsproof.seed) whose unique token makes it the top hit for a known probe query.
 """
 from uuid import UUID
 

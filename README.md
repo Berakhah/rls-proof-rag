@@ -5,7 +5,7 @@
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
 
 ```
-$ python -m rag.demo
+$ python -m app.demo
 
 amir asks: What is the contracted rate with Sealine Freight?       # Amir works at the clinic, not at Blue Harbor
   fixed -> I could not find this in the documents you can access.
@@ -16,10 +16,10 @@ amir asks: What is the contracted rate with Sealine Freight?       # Amir works 
 
 | Part | What it is |
 |---|---|
-| `rag/` | The RAG app: chunking, embeddings, pgvector HNSW + full-text hybrid retrieval (reciprocal-rank fusion), answers with `[n]` citations, a FastAPI endpoint. |
+| `app/` | The RAG app: chunking, embeddings, pgvector HNSW + full-text hybrid retrieval (reciprocal-rank fusion), answers with `[n]` citations, a FastAPI endpoint. |
 | `variants/fixed` | The schema the app should ship: forced RLS on every table, a per-document ACL (tenant, group, private), revocation, cascade deletes, invoker-only functions and views, no anon access. |
-| `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md). |
-| `harness/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
+| `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md) (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). |
+| `rlsproof/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
 
 The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 raises the same 10 findings and the same zero-leak result on the fixed variant; a few counts in the RPC columns differ by one chunk because the ranking differs.
 
@@ -38,7 +38,7 @@ The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 rai
 | anonymous | **18** | **15** | **15** | denied | n/a | n/a |
 | no_claims_after_other_user | n/a | n/a | n/a | n/a | n/a | **12** |
 
-Numbers are leaked chunks. Full report: `reports/leaky.md`.
+Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
 **Fixed variant: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes.** That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). This is a bound on these probes against this schema, not proof that the app can't leak.
 
@@ -71,23 +71,24 @@ The same index with no filter gets 99.50% (0.6.0) and 99.25% (1.0.0). On 0.6.0, 
 5. A returned section id is a leak if the **oracle** says this caller may not read it. The oracle is plain Python written from the seed data. It never asks the database, so a wrong policy can't make the oracle wrong too. No LLM is involved.
 6. Static checks read the catalog: definer functions on RAG tables (S01), views without `security_invoker` (S02), RLS not enabled or not forced (S03), `using (true)` policies (S04), policies on `user_metadata` (S05), anon grants (S06), chunks without a cascading foreign key (S07), session-scoped claims (S08).
 
-`python -m harness.run` exits 1 on any finding, so it can gate a pull request.
+`python -m rlsproof.run` exits 1 on any finding, so it can gate a pull request.
 
 ## Quickstart
 
 Needs Python 3.11+ and Postgres with pgvector.
 
 ```bash
-pip install -r requirements.txt
-docker run -d --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 pgvector/pgvector:pg17
+make setup
+make db
 export RAG_DSN="host=localhost port=5432 user=postgres password=postgres dbname=postgres"
 
-python -m rag.demo                                       # same questions against fixed and leaky
-python -m harness.run --variant leaky                    # reports/leaky.md; exits 1
-python -m harness.run --variant fixed --recall           # reports/fixed.md; exits 0
-pytest -q                                                # every planted flaw caught, fixed variant clean
+python -m app.demo        # same questions against fixed and leaky
+make bench                # leaky variant: must be caught
+make probe TARGET=fixed   # fixed variant: exits 0
+make recall               # recall-under-RLS benchmark
+make test                 # every planted flaw caught, fixed variant clean
 
-python -m rag.app --variant fixed                        # API on :8000
+python -m app.app --variant fixed   # API on :8000
 curl -s localhost:8000/ask -H 'X-Demo-User: amir' -H 'Content-Type: application/json' \
      -d '{"question": "What is the contracted rate with Sealine Freight?"}'
 ```
@@ -117,7 +118,7 @@ Demo users: `alice` (clinic, clinical group), `amir` (clinic, billing group), `r
 
 ## How this was built
 
-I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. Numbers in this README come from `reports/`, produced by the commands above.
+I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. Numbers in this README come from `results/legacy-v0.1/`, produced by the v0.1 commands (`python -m harness.run`).
 
 ## License
 

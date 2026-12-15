@@ -14,8 +14,8 @@ from uuid import UUID
 import numpy as np
 
 
-from harness.stats import wilson
-from rag.db import as_caller, connect, create_database
+from rlsproof.stats import wilson
+from app.db import as_caller, connect, create_database
 
 DIM = 256
 BENCH_TENANTS = {10: ("tiny", 0.005), 11: ("small", 0.03), 12: ("large", 0.25)}

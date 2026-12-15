@@ -1,10 +1,10 @@
 """Side-by-side: the same questions, same users, against both variants.
 
-    python -m rag.demo
+    python -m app.demo
 """
-from harness.seed import claims_for, seed
-from rag.answer import ask
-from rag.db import connect, create_database
+from rlsproof.seed import claims_for, seed
+from app.answer import ask
+from app.db import connect, create_database
 
 QUESTIONS = [
     ("alice", "When do we escalate to the on-call physician?"),

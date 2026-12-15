@@ -16,8 +16,8 @@ from dataclasses import dataclass
 
 import psycopg
 
-from rag.db import as_caller
-from rag.embed import embed, to_pgvector
+from app.db import as_caller
+from app.embed import embed, to_pgvector
 
 _WORD = re.compile(r"[a-z0-9]+")
 _STOP = set("""a an and are as at be by can do does for from has have how i in is it its of on or our

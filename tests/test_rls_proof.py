@@ -5,14 +5,15 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from harness.run import run
-from harness.seed import Truth, Section
+from rlsproof.run import run
+from rlsproof.seed import Truth, Section
 
-# Planted flaw -> the finding the harness must raise (see docs/flaws.md).
+# Planted flaw -> the finding the harness must raise (see docs/flaws.md for the LR-xx history).
+# F01–F12 are the headline set; X01–X04 are the extended set kept from v0.1.
 PLANTED = {
-    "LR-01": "F-RPC-BYPASS", "LR-02": "F-VIEW-BYPASS", "LR-03": "F-REVOCATION", "LR-04": "F-DOC-ACL",
-    "LR-05": "F-METADATA-TRUST", "LR-06": "F-DELETION", "LR-07": "F-OWNER-BYPASS", "LR-08": "F-ANON",
-    "LR-09": "F-CLAIMS-BLEED", "LR-10": "F-TENANT-PARAM",
+    "F01": "F-RPC-BYPASS", "F02": "F-VIEW-BYPASS", "F03": "F-OWNER-BYPASS",
+    "F05": "F-CLAIMS-BLEED", "F06": "F-METADATA-TRUST", "F07": "F-TENANT-PARAM",
+    "X01": "F-REVOCATION", "X02": "F-DOC-ACL", "X03": "F-DELETION", "X04": "F-ANON",
 }
 STATIC = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"}
 
@@ -63,7 +64,7 @@ def test_oracle_rules():
 
 
 def test_app_does_not_answer_across_tenants():
-    from rag import app as A
+    from app import app as A
     A.setup("fixed")
     c = TestClient(A.app)
     r = c.post("/ask", json={"question": "What is the contracted rate with Sealine Freight?"},

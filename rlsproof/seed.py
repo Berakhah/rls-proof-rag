@@ -11,8 +11,8 @@ from dataclasses import dataclass, field
 
 import psycopg
 
-from rag.corpus import DOCUMENTS, TENANTS, USERS, chunk
-from rag.embed import embed, to_pgvector
+from app.corpus import DOCUMENTS, TENANTS, USERS, chunk
+from app.embed import embed, to_pgvector
 
 
 def canary_token(doc_id: int) -> str:
