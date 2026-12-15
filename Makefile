@@ -1,11 +1,12 @@
 # Command surface from CLAUDE.md §4. Targets marked "not built yet" exit 2 until their week lands.
 PY     ?= uv run python
 TARGET ?= fixed
+SUPABASE ?= supabase
 PROBES ?= 3000
 PG_IMAGE ?= pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
 
-.PHONY: setup lint db test probe bench recall all e2e leakyrag-selftest baselines verify-results
+.PHONY: setup lint db test pgtap probe bench recall all e2e leakyrag-selftest baselines verify-results
 
 setup:
 	uv sync --locked
@@ -22,6 +23,10 @@ lint:
 
 test:
 	$(PY) -m pytest -q
+
+# Needs the Supabase stack: run `supabase db start` first. Kept out of `make test`, which needs only Postgres.
+pgtap:
+	"$(SUPABASE)" test db
 
 probe:
 	$(PY) -m rlsproof.run --variant $(TARGET) --leak-probes $(PROBES)
