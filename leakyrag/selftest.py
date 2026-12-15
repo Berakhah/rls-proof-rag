@@ -47,7 +47,13 @@ def main(argv: list[str] | None = None) -> int:
         out = results_dir(ROOT, dt.date.today(), git_sha())
     else:
         out = Path(tempfile.mkdtemp(prefix="leakyrag-"))
-    forms = {k: v for k, v in M.forms().items() if a.only is None or k in a.only}
+    known = M.forms()
+    if a.only and (bad := set(a.only) - set(known)):
+        ap.error(f"unknown form id(s): {sorted(bad)}")
+    forms = {k: v for k, v in known.items() if a.only is None or k in a.only}
+    if not forms:
+        print("selftest: no forms to check")
+        return 1
     failed = 0
     for fid, form in forms.items():
         errors = check(form, run(fid, a.leak_probes, False, out))
