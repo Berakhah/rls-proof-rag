@@ -239,9 +239,9 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 2 — RAG app. Exit: make e2e, make lint, make test, make pgtap, make bench and make probe TARGET=fixed pass locally and in CI, and grep -n "claims_scope" app/*.py returns nothing.`
+`PHASE: 3 — LeakyRAG and valid probes. Exit: make leakyrag-selftest passes for all 10 flaws and their twins; a probe whose canary is not in the exact top-k gives exit 3; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI; grep -rn "rlsproof" app/ prints nothing.`
 
-Next: week 3 — canary generator + exact-search validator (exit 3 on invalid); identities A, A2, B, anon, revoked, server; split `variants/leaky` into `leakyrag/flaws/` F01–F03, F05, F06 (F04 is week 4) + twins + `manifest.json` + `selftest.py`; exact zero-leak bound; denied probes kept out of N. Exit: `make leakyrag-selftest` passes for F01–F03, F05 and F06; a probe whose canary is not in the exact top-k gives exit 3. Details: roadmap week 3 row.
+Next: week 4 — F04 and F07–F12 + twins, F05 on Supavisor; see the roadmap week 4 row.
 
 Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

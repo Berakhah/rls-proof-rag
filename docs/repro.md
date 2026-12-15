@@ -214,3 +214,16 @@ psycopg connection for every request, and FastAPI runs sync routes in a thread p
 With Bob's whole request run while Alice's transaction was open, Alice's answer listed chunks of Bob's tenant. The likely cause, not tested here, is that psycopg runs the second transaction block as a savepoint inside the first, so Bob's transaction-local claims were still set when Alice's query ran. Week 2 opens one connection per request.
 
 To reproduce, check out commit `b28e7b3` and run `uv run python -m pytest tests/test_api.py -k overlapping`. There the test is a strict xfail, so it records the leak. Today's test passes, because `app/api.py` opens one connection per request.
+
+## The authenticator role (week 3)
+
+The API's request path connects as `authenticator`, the role PostgREST uses on Supabase. Checked on
+the local stack (CLI 3.6.0) on 2026-12-15:
+
+    ('authenticator', False, False, False, ['anon', 'authenticated', 'service_role'])
+    (0,)
+
+So it logs in with the local password `postgres`, does not inherit its roles' rights (`rolinherit`
+false), and can SELECT no table in `public` until it switches role. The shim
+(`db/00_supabase_shim.sql`) creates the same role on plain Postgres with one difference: it is not
+a member of `service_role`, because nothing on the request path may use it (CLAUDE.md §2.4).
