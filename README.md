@@ -1,6 +1,6 @@
 # RLS-Proof RAG
 
-**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 1,791 probes that Postgres answered, across 6 paths; 95% upper bound 0.93% to 1.08% per path for this probe set ([report](results/2026-12-15-999704d/fixed.md)).**
+**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 1,791 probes that Postgres answered, across 6 paths; 95% upper bound 0.93% to 1.08% per path for this probe set ([report](results/2026-12-15-9e4154f/fixed.md)).**
 
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
 
@@ -21,7 +21,7 @@ A2 asks: What is the contracted rate with Sealine Freight?       # A2 works at t
 | `leakyrag/` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md), each in `leakyrag/flaws/<ID>_<name>/` with a fixed twin (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). `manifest.json` lists the seed and each flaw's expected findings; `selftest.py` checks every form. |
 | `rlsproof/` | The checker: executed probes over 6 retrieval paths × 9 scenarios (6 identities), 8 static catalog checks, a randomised leak bound with one bound per path, and a recall-under-RLS benchmark. |
 
-The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The week 3 run is at commit 999704d on pgvector 1.0.0 ([env](results/2026-12-15-999704d/env.json)): it probes all 10 flaws and their twins (21 forms), one report per form, e.g. [F01](results/2026-12-15-999704d/F01.md) and [F01-twin](results/2026-12-15-999704d/F01-twin.md); `leakyrag/selftest.py` confirmed that all 21 forms behave as `leakyrag/manifest.json` says. Its numbers use the new identities and canaries, so they do not match the v0.1 table below.
+The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The week 3 run is at commit 9e4154f on pgvector 1.0.0 ([env](results/2026-12-15-9e4154f/env.json); `postgres_image` is not recorded yet, see [NOTE.md](results/2026-12-15-9e4154f/NOTE.md)): it probes all 10 flaws and their twins (21 forms), one report per form, e.g. [F01](results/2026-12-15-9e4154f/F01.md) and [F01-twin](results/2026-12-15-9e4154f/F01-twin.md); `leakyrag/selftest.py` confirmed that all 21 forms behave as `leakyrag/manifest.json` says ([selftest.txt](results/2026-12-15-9e4154f/selftest.txt)). Its numbers use the new identities and canaries, so they do not match the v0.1 table below.
 
 ## Results
 
@@ -40,7 +40,7 @@ The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgve
 
 Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
-**Fixed schema: 0 findings, 0 static findings, 0 invalid probes** ([report](results/2026-12-15-999704d/fixed.md)). Leak bound, one per path, counting only valid probes that Postgres answered (denied and gone probes are listed apart and are not in N): table 0 leaks in 310 probes, 95% upper bound 0.96%; view 0 in 277, 1.08%; rpc 0 in 306, 0.97%; rpc_tenant_param 0 in 283, 1.05%; owner_role 0 in 319, 0.93%; pooled_session 0 in 296, 1.01% (exact bound `1 - 0.05^(1/N)`). Splinter at its pinned commit on the fixed schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-c164719/splinter-fixed.csv), a run at commit c164719). This is a bound on these probes against this schema, not proof that the app can't leak.
+**Fixed schema: 0 findings, 0 static findings, 0 invalid probes** ([report](results/2026-12-15-9e4154f/fixed.md)). Leak bound, one per path, counting only valid probes that Postgres answered (denied and gone probes are listed apart and are not in N): table 0 leaks in 310 probes, 95% upper bound 0.96%; view 0 in 277, 1.08%; rpc 0 in 306, 0.97%; rpc_tenant_param 0 in 283, 1.05%; owner_role 0 in 319, 0.93%; pooled_session 0 in 296, 1.01% (exact bound `1 - 0.05^(1/N)`). Splinter at its pinned commit on the fixed schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-c164719/splinter-fixed.csv), a run at commit c164719). This is a bound on these probes against this schema, not proof that the app can't leak.
 
 **Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
 
@@ -122,7 +122,7 @@ Demo API users: `alice` (clinic, clinical group), `amir` (clinic, billing group)
 
 ## How this was built
 
-I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. The LeakyRAG numbers come from `results/legacy-v0.1/` (v0.1 commands, `python -m harness.run`). The fixed-schema and per-flaw numbers come from `results/2026-12-15-999704d/`; the recall tables come from `results/2026-12-15-c164719/`.
+I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. The LeakyRAG numbers come from `results/legacy-v0.1/` (v0.1 commands, `python -m harness.run`). The fixed-schema and per-flaw numbers come from `results/2026-12-15-9e4154f/`; the recall tables come from `results/2026-12-15-c164719/`.
 
 ## License
 
