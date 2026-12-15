@@ -1,0 +1,8 @@
+form,rows_read
+jwt form,{2}
+form,rows_read
+definer helper form,{2}
+form,rows_read
+"sql form, with grant on auth.users",
+ERROR:  permission denied for table users
+HINT:  Grant the required privileges to the current role with: GRANT SELECT ON auth.users TO authenticated;
