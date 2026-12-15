@@ -15,10 +15,9 @@ from typing import Any
 
 from app.answer import ask
 from app.api import CORPUS, reset
-from app.corpus import USERS
-from app.db import connect
+from app.corpus import USERS, claims
+from app.db import connect_app
 from app.embed import MODEL, MODEL_FILE_SHA256
-from rlsproof.seed import claims_for
 
 DB = "rlsp_e2e"
 
@@ -59,9 +58,9 @@ def main() -> None:
     by_doc = {ids[e["path"]]: e for e in manifest}
     questions = json.loads((CORPUS / "questions.json").read_text(encoding="utf-8"))
     failed = 0
-    with connect(DB) as conn:
+    with connect_app(DB) as conn:
         for i, q in enumerate(questions, 1):
-            r = ask(conn, claims_for(q["user"]) if q["user"] else None, q["question"])
+            r = ask(conn, claims(q["user"]) if q["user"] else None, q["question"])
             errors = check(q, r, ids, by_doc)
             failed += bool(errors)
             print(f"{'FAIL' if errors else 'ok  '} {i:2d} {q['user'] or 'anon':5s} {q['expect']:4s} "

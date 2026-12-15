@@ -60,3 +60,10 @@ def test_connect_raises_before_it_opens_a_connection(monkeypatch):
         db.connect()
     with pytest.raises(RuntimeError, match="refusing"):
         db.connect("rlsp_fixed")
+
+
+def test_app_dsn_is_guarded_too(monkeypatch):
+    from app import db
+    monkeypatch.setenv("RAG_APP_DSN", "host=db.example.com user=authenticator password=x")
+    with pytest.raises(RuntimeError, match="refusing non-local"):
+        db.connect_app("rlsp_app")

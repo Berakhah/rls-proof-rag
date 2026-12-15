@@ -10,7 +10,14 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin noinherit bypassrls; end if;
   -- Owns the app tables. Not a superuser, so FORCE ROW LEVEL SECURITY applies to it.
   if not exists (select 1 from pg_roles where rolname = 'rag_owner') then create role rag_owner nologin; end if;
+  -- The API's login role, as on Supabase (docs/repro.md, "The authenticator role"). It reads
+  -- nothing itself; each request switches to anon or authenticated inside its transaction.
+  if not exists (select 1 from pg_roles where rolname = 'authenticator') then
+    create role authenticator login noinherit password 'postgres';
+  end if;
 end $$;
+
+grant anon, authenticated to authenticator;
 
 create schema if not exists auth;
 grant usage on schema auth to anon, authenticated, service_role, rag_owner;

@@ -2,13 +2,14 @@
 import threading
 from contextlib import contextmanager
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from app import api
 from app import retrieve as R
 from app.corpus import USERS
-from app.db import connect, scalar
+from app.db import connect, connect_app, scalar
 
 DB = "rlsp_api_test"
 
@@ -77,3 +78,16 @@ def test_app_database_has_no_verifier_overlay(ids):
     # db/01_verifier_owner.sql moves table ownership to rag_owner; the app database must not have it.
     with connect(DB) as conn:
         assert scalar(conn, "select tableowner from pg_tables where tablename = 'documents'") != "rag_owner"
+
+
+def test_request_connection_reads_nothing_without_as_caller(ids):
+    # The API's own login role: a query that skips as_caller must fail, not read every tenant.
+    with connect_app(DB) as conn:
+        assert conn.execute("select current_user").fetchone() == ("authenticator",)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("select id from document_sections").fetchall()
+
+
+def test_api_claims_carry_no_user_metadata():
+    from app.corpus import USERS, claims
+    assert claims("bob") == {"sub": str(USERS["bob"][0]), "role": "authenticated"}

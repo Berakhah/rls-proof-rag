@@ -21,10 +21,9 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from app.answer import ask
-from app.corpus import USERS
-from app.db import connect, create_database
+from app.corpus import USERS, claims
+from app.db import connect, connect_app, create_database
 from app.ingest import add_people, load_corpus
-from rlsproof.seed import claims_for
 
 DB = os.environ.get("RAG_APP_DB", "rlsp_app")
 CORPUS = Path(__file__).resolve().parent / "sample_corpus"
@@ -36,9 +35,10 @@ class Question(BaseModel):
 
 
 def get_conn() -> Iterator[psycopg.Connection]:
-    # One connection per request. Sync routes run in parallel threads; on a shared connection one
-    # request's claims can apply to another's query (docs/repro.md, "One connection shared ...").
-    with connect(DB) as conn:
+    # One connection per request, as `authenticator`: a query outside as_caller is refused.
+    # Sync routes run in parallel threads; on a shared connection one request's claims can apply
+    # to another's query (docs/repro.md, "One connection shared ...").
+    with connect_app(DB) as conn:
         yield conn
 
 
@@ -47,7 +47,7 @@ def ask_route(q: Question, conn: Annotated[psycopg.Connection, Depends(get_conn)
               x_demo_user: Annotated[str | None, Header()] = None) -> dict[str, Any]:
     if x_demo_user and x_demo_user not in USERS:
         raise HTTPException(400, f"unknown demo user; pick one of {sorted(USERS)}")
-    return ask(conn, claims_for(x_demo_user) if x_demo_user else None, q.question)
+    return ask(conn, claims(x_demo_user) if x_demo_user else None, q.question)
 
 
 def reset(db: str = DB) -> dict[str, int]:

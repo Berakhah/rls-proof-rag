@@ -2,7 +2,7 @@
 -- The runner connects as postgres, which has BYPASSRLS, so every check switches role first.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(43);
 
 -- Call only after `reset role`.
 create function pg_temp.act_as(p_role text, p_user uuid default null) returns void language sql as $$
@@ -148,6 +148,12 @@ select is_empty('select id from documents', 'FORCE: the owner reads nothing with
 alter table documents no force row level security;
 select isnt_empty('select id from documents', 'control: without FORCE the owner reads everything');
 reset role;
+
+-- The API's login role reads nothing by itself (docs/repro.md, "The authenticator role").
+select is((select rolinherit from pg_roles where rolname = 'authenticator'), false,
+          'authenticator does not inherit the API roles');
+select is(has_table_privilege('authenticator', 'public.document_sections', 'SELECT'), false,
+          'authenticator cannot read sections without switching role');
 
 select * from finish();
 rollback;

@@ -31,13 +31,23 @@ def test_supabase_folder_never_names_the_verifier_role():
 def test_api_roles_hold_only_the_intended_grants(fixed_db):
     # The shim grants ALL by default, as older Supabase projects do, so this fails if a revoke is missing.
     got = set(fixed_db.execute("""
-        select r, c.relname::text, p from unnest(array['anon', 'authenticated', 'service_role']) r,
+        select r, c.relname::text, p from unnest(array['anon', 'authenticated', 'service_role', 'authenticator']) r,
           pg_class c, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
         where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')
           and has_table_privilege(r, c.oid, p)""").fetchall())
     want = {("authenticated", t, "SELECT") for t in (*TABLES, "section_catalog")}
     want |= {("service_role", t, p) for t in TABLES for p in ("SELECT", "INSERT", "UPDATE", "DELETE")}
     assert got == want
+
+
+def test_authenticator_logs_in_without_inheriting(fixed_db):
+    row = fixed_db.execute("select rolcanlogin, rolinherit, rolsuper, rolbypassrls from pg_roles "
+                           "where rolname = 'authenticator'").fetchone()
+    assert row == (True, False, False, False)
+    members = {r[0] for r in fixed_db.execute(
+        "select b.rolname::text from pg_auth_members m join pg_roles b on b.oid = m.roleid "
+        "join pg_roles a on a.oid = m.member where a.rolname = 'authenticator'")}
+    assert members == {"anon", "authenticated"}
 
 
 def test_only_authenticated_may_call_retrieval(fixed_db):

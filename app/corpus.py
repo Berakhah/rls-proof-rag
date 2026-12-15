@@ -3,6 +3,7 @@
 All text is invented for this demo. Each document also gets one canary chunk (added by
 rlsproof.seed) whose unique token makes it the top hit for a known probe query.
 """
+from typing import Any
 from uuid import UUID
 
 TENANTS = {1: "Northwind Clinic", 2: "Blue Harbor Logistics"}
@@ -14,6 +15,11 @@ USERS = {
     "rita":  (UUID("00000000-0000-4000-8000-0000000041fa"), 1, ["everyone", "clinical"], True),   # access revoked
     "bob":   (UUID("00000000-0000-4000-8000-000000000b0b"), 2, ["everyone", "ops"], False),
 }
+
+def claims(user: str) -> dict[str, Any]:
+    """JWT claims the demo API sends for a demo user. No metadata claims: access comes from memberships."""
+    return {"sub": str(USERS[user][0]), "role": "authenticated"}
+
 
 # id, tenant, owner, title, acl_groups, text. [] means owner only; "everyone" is the whole tenant.
 DOCUMENTS = [
