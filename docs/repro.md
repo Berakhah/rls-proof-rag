@@ -223,6 +223,8 @@ the local stack (CLI 3.6.0) on 2026-12-15:
     ('authenticator', False, False, False, ['anon', 'authenticated', 'service_role'])
     (0,)
 
+The roles are ordered by name (`array_agg(b.rolname::text order by b.rolname::text)`).
+
 So it logs in with the local password `postgres`, does not inherit its roles' rights (`rolinherit`
 false), and can SELECT no table in `public` until it switches role. The shim
 (`db/00_supabase_shim.sql`) creates the same role on plain Postgres with one difference: it is not
