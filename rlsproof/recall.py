@@ -39,8 +39,9 @@ def build(dbname: str, n_rows: int, seed: int = 1) -> np.random.Generator:
         for t in [*BENCH_TENANTS, FILLER_TENANT]:
             c.execute("insert into tenants values (%s, %s)", (t, f"bench-{t}"))
             c.execute("insert into auth.users (id) values (%s)", (_uid(t),))
-            c.execute("insert into memberships (user_id, tenant_id) values (%s, %s)", (_uid(t), t))
-            c.execute("insert into documents values (%s, %s, %s, 'bench', 'tenant', null)", (t, t, _uid(t)))
+            c.execute("insert into memberships (user_id, tenant_id, group_ids) values (%s, %s, '{everyone}')", (_uid(t), t))
+            c.execute("insert into documents (id, tenant_id, owner_id, title, acl_groups) "
+                      "values (%s, %s, %s, 'bench', '{everyone}')", (t, t, _uid(t)))
         shares = [s for _, s in BENCH_TENANTS.values()]
         tenants = rng.choice([*BENCH_TENANTS, FILLER_TENANT], size=n_rows, p=[*shares, 1 - sum(shares)])
         vecs = centers[rng.integers(0, len(centers), n_rows)] + 0.35 * rng.standard_normal((n_rows, DIM)).astype(np.float32)

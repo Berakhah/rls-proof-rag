@@ -1,0 +1,3 @@
+after signup:           1
+old token after update: 1
+token after refresh:    2

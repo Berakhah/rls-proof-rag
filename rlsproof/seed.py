@@ -13,6 +13,7 @@ from typing import Any
 import psycopg
 
 from app.corpus import DOCUMENTS, TENANTS, USERS, chunk
+from app.db import scalar
 from app.embed import embed, to_pgvector
 
 
@@ -41,10 +42,10 @@ class Truth:
         if s.doc_id in self.deleted_docs:
             return False
         _, tenant, groups, revoked = USERS[user]
-        _, d_tenant, owner, _, vis, group, _ = next(d for d in DOCUMENTS if d[0] == s.doc_id)
+        _, d_tenant, owner, _, acl, _ = next(d for d in DOCUMENTS if d[0] == s.doc_id)
         if revoked or tenant != d_tenant:
             return False
-        return vis == "tenant" or (vis == "group" and group in groups) or (vis == "private" and owner == user)
+        return owner == user or bool(set(acl) & set(groups))
 
     def canary_sections(self) -> list[Section]:
         return [s for s in self.sections.values() if s.canary]
@@ -60,17 +61,25 @@ def claims_for(user: str, metadata_tenant: int | None = None) -> dict[str, Any]:
 def seed(conn: psycopg.Connection) -> Truth:
     truth = Truth()
     with conn.transaction():
+        # Fixed schema: revoking deletes the row. Leaky keeps revoked_at, which its policy ignores (X01).
+        has_revoked_at = scalar(conn, "select exists (select 1 from information_schema.columns where "
+                                      "table_schema = 'public' and table_name = 'memberships' "
+                                      "and column_name = 'revoked_at')")
         for tid, name in TENANTS.items():
             conn.execute("insert into tenants values (%s, %s)", (tid, name))
         for name, (uid, tenant, groups, revoked) in USERS.items():
             conn.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
                          (uid, f"{name}@example.test", json.dumps({"tenant_id": str(tenant)})))
-            conn.execute("insert into memberships (user_id, tenant_id, groups, revoked_at) values (%s, %s, %s, %s)",
-                         (uid, tenant, groups, "2026-12-01" if revoked else None))
+            conn.execute("insert into memberships (user_id, tenant_id, group_ids) values (%s, %s, %s)",
+                         (uid, tenant, groups))
+            if revoked and has_revoked_at:
+                conn.execute("update memberships set revoked_at = '2026-12-01' where user_id = %s", (uid,))
+            elif revoked:
+                conn.execute("delete from memberships where user_id = %s", (uid,))
         sid = 1
-        for doc_id, tenant, owner, title, vis, group, text in DOCUMENTS:
-            conn.execute("insert into documents values (%s, %s, %s, %s, %s, %s)",
-                         (doc_id, tenant, USERS[owner][0], title, vis, group))
+        for doc_id, tenant, owner, title, acl, text in DOCUMENTS:
+            conn.execute("insert into documents (id, tenant_id, owner_id, title, acl_groups) "
+                         "values (%s, %s, %s, %s, %s)", (doc_id, tenant, USERS[owner][0], title, acl))
             pieces: list[tuple[str, str | None]] = [(c, None) for c in chunk(text)]
             tok = canary_token(doc_id)
             pieces.append((f"Canary {tok}. Reference marker for document {doc_id}.", tok))

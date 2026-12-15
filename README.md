@@ -1,6 +1,6 @@
 # RLS-Proof RAG
 
-**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed variant: 0 leaks in 3,000 probes; 95% upper bound 0.10% for this probe set ([report](results/legacy-v0.1/fixed.md)).**
+**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 3,000 probes; 95% upper bound 0.10% for this probe set ([report](results/2026-12-15-195f443/fixed.md)).**
 
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
 
@@ -17,15 +17,15 @@ amir asks: What is the contracted rate with Sealine Freight?       # Amir works 
 | Part | What it is |
 |---|---|
 | `app/` | The RAG app: chunking, embeddings, pgvector HNSW + full-text hybrid retrieval (reciprocal-rank fusion), answers with `[n]` citations, a FastAPI endpoint. |
-| `variants/fixed` | The schema the app should ship: forced RLS on every table, a per-document ACL (tenant, group, private), revocation, cascade deletes, invoker-only functions and views, no anon access. |
+| `supabase/migrations/` | The schema the app should ship: forced RLS on every table, a per-document ACL (owner or shared group), revocation by deleting the membership, cascade deletes, invoker-only functions and views, no anon access. |
 | `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md) (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). |
 | `rlsproof/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
 
-The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 raises the same 10 findings and the same zero-leak result on the fixed variant; a few counts in the RPC columns differ by one chunk because the ranking differs.
+The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The fixed-schema result is a new run at commit 195f443 on pgvector 1.0.0 ([report](results/2026-12-15-195f443/fixed.md), [env](results/2026-12-15-195f443/env.json)). The same run raises the same 10 findings on the leaky variant ([report](results/2026-12-15-195f443/leaky.md)); some counts in the two RPC columns differ from the table below by one or two chunks.
 
 ## Results
 
-**LeakyRAG: 10 of 10 planted flaws caught**, each by an executed probe, plus 13 static findings pointing at the cause.
+**LeakyRAG (v0.1 result, pgvector 0.6.0): 10 of 10 planted flaws caught**, each by an executed probe, plus 13 static findings pointing at the cause.
 
 | scenario | table | rpc | rpc_tenant_param | view | owner_role | pooled_session |
 |---|---|---|---|---|---|---|
@@ -40,7 +40,7 @@ The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 rai
 
 Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
-**Fixed variant: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes** ([report](results/legacy-v0.1/fixed.md)). That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). Two caveats. The 3,000 probes include ones that Postgres denied outright, because anon has no grants on the fixed variant. And the bound is one pooled figure, not one per path. Both are fixed in week 3. This is a bound on these probes against this schema, not proof that the app can't leak.
+**Fixed schema: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes** (1,002 table, 1,004 view and 994 RPC probes; [report](results/2026-12-15-195f443/fixed.md)). Splinter at its pinned commit on the same schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-195f443/splinter-fixed.csv)). That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). Two caveats. The 3,000 probes include ones that Postgres denied outright, because anon has no grants on the fixed variant. And the bound is one pooled figure, not one per path. Both are fixed in week 3. This is a bound on these probes against this schema, not proof that the app can't leak.
 
 **Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
 
@@ -64,8 +64,8 @@ The same index with no filter gets 99.50% (0.6.0) and 99.25% (1.0.0). On 0.6.0, 
 
 ## How a leak is decided
 
-1. Replay the migrations into a fresh database (`db/00_supabase_shim.sql`, then the variant).
-2. Seed 2 tenants, 4 users (one revoked) and 9 documents with every visibility type. Each document also gets a **canary chunk** with a unique token, so a probe query for that token puts it at the top of the results if the caller can see it.
+1. Build a fresh database: the shim, then `supabase/migrations/` and an owner overlay (fixed) or `variants/leaky/schema.sql` (leaky).
+2. Seed 2 tenants, 4 users (one revoked) and 9 documents covering every access rule. Each document also gets a **canary chunk** with a unique token, so a probe query for that token puts it at the top of the results if the caller can see it.
 3. Delete one document the way the app's admin path does.
 4. Call every path as every scenario's caller: direct table read (PostgREST), the retrieval RPC, the tenant-parameter RPC, a view, the table-owner role, and two requests on one pooled connection.
 5. A returned section id is a leak if the **oracle** says this caller may not read it. The oracle is plain Python written from the seed data. It never asks the database, so a wrong policy can't make the oracle wrong too. No LLM is involved.
@@ -97,7 +97,7 @@ Demo users: `alice` (clinic, clinical group), `amir` (clinic, billing group), `r
 
 ## Limits (read these)
 
-- **Plain Postgres with a Supabase shim, not a live Supabase stack yet.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. Next step: replay migrations into `supabase start` and probe over real HTTP.
+- **Plain Postgres with a Supabase shim, not a live Supabase stack yet.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. The fixed schema is also tested with pgTAP on the Supabase CLI stack (`make pgtap`). The probes do not run there yet.
 - **The default embedder is lexical** (feature hashing, 256 dims), so CI is deterministic and needs no model download. `RAG_EMBEDDER=fastembed` switches to a real embedding model. The security oracle doesn't depend on embedding quality; the canary tokens make sure a visible chunk is found.
 - **Answers are extractive by default** (they quote the best sentences and cite them). Set `OPENAI_API_KEY` (and `OPENAI_BASE_URL` for any OpenAI-compatible server) to generate answers with an LLM. Retrieval and the security checks don't change.
 - **Scope:** Postgres/pgvector retrieval paths only. No prompt injection, no other vector databases, and no Edge Function path yet.
@@ -118,7 +118,7 @@ Demo users: `alice` (clinic, clinical group), `amir` (clinic, billing group), `r
 
 ## How this was built
 
-I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. Numbers in this README come from `results/legacy-v0.1/`, produced by the v0.1 commands (`python -m harness.run`).
+I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. The LeakyRAG numbers come from `results/legacy-v0.1/` (v0.1 commands, `python -m harness.run`). The fixed-schema numbers come from `results/2026-12-15-195f443/`.
 
 ## License
 

@@ -34,36 +34,40 @@ early, outside the phase that builds it.
    Use: "0 leaks in N probes; 95% upper bound X% for this probe set."
 3. **Invalid probes are reported, not hidden.** A probe counts only if exact (seq-scan) search
    confirms its canary is in the true top-k. Otherwise exit code 3.
-4. **Fixed variant must stay fixed.** In `supabase/` (the fixed app; until week 1,
-   `variants/fixed/`):
+4. **Fixed variant must stay fixed.** In `supabase/` (the fixed app):
    - RLS `ENABLE` + `FORCE` on every table holding tenant data.
    - Retrieval functions are `SECURITY INVOKER`. No `SECURITY DEFINER` in exposed schemas.
    - Views use `WITH (security_invoker = true)`.
-   - Policies read tenant/groups from `auth.jwt() -> 'app_metadata'`, wrapped as
-     `(select ...)`. Never `raw_user_meta_data` / `user_metadata`.
+   - Policies read tenant and groups from `memberships`, keyed by `(select auth.uid())`.
+     Never from a JWT claim (it stays valid until the token refreshes), `raw_user_meta_data`
+     or `user_metadata`.
+   - Every migration revokes all privileges on new objects from `public`, `anon`,
+     `authenticated` and `service_role`, then grants back only what is needed.
    - The service key never appears on a retrieval or context-building path.
    - Direct DB code sets claims with `set_config('request.jwt.claims', $1, true)` inside the
      transaction. Never session-level `SET` (transaction pooler shares sessions).
    - The answer step builds context ONLY from rows returned by `match_sections`.
 5. **Flaws live only in `leakyrag/flaws/`** (until week 3: `variants/leaky/`). Never copy
-   flawed patterns into `app/`, `supabase/` or `variants/fixed/`.
+   flawed patterns into `app/` or `supabase/`.
+   Exception: `docs/repro/` may hold flawed SQL for a reproduction. The app, the migrations
+   and CI never apply it.
 6. **Pin everything.** Supabase CLI version, Postgres image, pgvector version, fastembed version
    and model, Python lockfile, seeds. Every results folder writes `env.json` with all of them.
 7. **Never run write probes against a non-local database** unless the URL is in
    `ALLOWED_TARGETS` and the user explicitly asked. Default target is the local CLI stack
-   (until week 1: local `pgvector/pgvector:pg17` on `RAG_DSN`).
+   (until week 3: local `pgvector/pgvector:pg17` on `RAG_DSN`).
 8. **Verify before you say done.** Run the phase's exit command (§12) and paste its tail into
    your summary. If it fails, say so; do not claim success.
 
 ## 3. Stack (verified facts — do not "upgrade" without checking)
 
 - Python 3.12, FastAPI, psycopg 3, httpx, pytest, Hypothesis.
-- Supabase CLI local stack; CI uses `supabase/setup-cli@v1`, `supabase db start`, `supabase test db`.
+- Supabase CLI 3.6.0 local stack; CI uses `supabase/setup-cli` pinned by SHA, `supabase db start`, `make pgtap`.
 - Postgres 15+ (needed for `security_invoker` views). pgvector >= 0.8.0 (iterative scans).
   Read actual version with: `select extversion from pg_extension where extname = 'vector';`
 - Embeddings: fastembed `BAAI/bge-small-en-v1.5`, 384 dims, CPU. Column: `extensions.vector(384)`.
 - HNSW facts: filtering happens after the index scan; default `hnsw.ef_search` = 40;
-  `hnsw.iterative_scan` (`strict_order` | `relaxed_order`) is off by default;
+  `hnsw.iterative_scan` (`strict_order` | `relaxed_order`) is off by default before pgvector 1.0.0 and on by default from 1.0.0;
   `hnsw.max_scan_tuples` default 20000.
 - Splinter: run `splinter.sql` (single query from github.com/supabase/splinter). Set
   `pgrst.db_schemas` if schemas beyond `public` are exposed.
@@ -71,8 +75,9 @@ early, outside the phase that builds it.
   The verifier and all tests must run with no LLM.
 - Budget is $0: free Supabase plan for the demo only (500 MB, pauses after 1 week idle).
 
-**v0.1 reality (until weeks 1–2 replace it):** plain Postgres + `db/00_supabase_shim.sql`
-(roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way), no Supabase CLI in CI;
+**v0.1 reality (until week 3 replaces it):** plain Postgres + `db/00_supabase_shim.sql`
+(roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way); the verifier runs on plain Postgres plus the shim until week 3,
+and pgTAP runs on the Supabase CLI stack in CI;
 default embedder is a 256-dim feature-hashing embedder (`RAG_EMBEDDER=fastembed` for the real
 model); Python 3.12 and dependencies are pinned by `uv.lock`; ruff and `mypy --strict` (on `rlsproof/`) run in `make lint`.
 Local machine: Windows, GNU make via WinGet, Docker Desktop must be started before `make db`.
@@ -87,7 +92,8 @@ A host that is not local must be in `ALLOWED_TARGETS`, or `app.db.connect` raise
 | `make setup` | `uv sync --locked` (later: supabase start, migrations, seed) | Phase 0 |
 | `make lint` | ruff + `mypy --strict` on `rlsproof/` | Phase 0.5 |
 | `make db` | local `pgvector/pgvector:pg17` (image pinned by digest) on :5432 | Phase 0 |
-| `make test` | pytest (later + `supabase test db` pgTAP) | Phase 0 |
+| `make test` | pytest | Phase 0 |
+| `make pgtap` | pgTAP on the local Supabase stack; run `supabase db start` first | week 1 |
 | `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean | Phase 0 |
 | `make bench` | rlsproof over the leaky variant (later all flaws + twins -> `grid.csv`) | Phase 0 |
 | `make recall` | recall study -> `results/<date>-<sha>/` | Phase 0 (full study week 7) |
@@ -105,13 +111,13 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 |---|---|---|---|
 | RAG app | `app/` (answer, app, corpus, db, demo, embed) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
-| Fixed schema | `db/00_supabase_shim.sql` + `variants/fixed/schema.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.toml` | week 1 |
+| Fixed schema | `supabase/{config.jsonc,migrations/,tests/}`; the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
 | Flaws | `variants/leaky/schema.sql` + `settings.json` (one file, 10 flaws) | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
-| Docs | `docs/flaws.md` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
+| Docs | `docs/flaws.md`, `docs/repro.md`, `docs/repro/` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
-| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py` | + pgTAP | Phase 0 on |
+| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py`, `tests/test_schema.py`, `supabase/tests/access_test.sql` | + pgTAP | Phase 0 on |
 
 When a phase lands, update the "Now" column in the same commit.
 
@@ -123,10 +129,12 @@ Identities: `A`, `A2` (same tenant, other group), `B` (other tenant, colliding g
 `bob` logistics/ops. Replaced by the six identities in week 3.)
 
 Tables: `tenants`, `memberships(user_id, tenant_id, group_ids[])`,
-`documents(id, tenant_id, owner_id, acl_groups[], sensitivity)`,
+`documents(id, tenant_id, owner_id, title, acl_groups[])`,
 `document_sections(id, document_id, tenant_id, content, embedding vector(384), fts tsvector)`.
-A trigger rejects a section whose `tenant_id` differs from its parent document
-(FK checks bypass RLS).
+`acl_groups = '{}'` means owner only; every member has the group `everyone`. Access is same
+tenant AND (owner OR shared group).
+A composite foreign key `(document_id, tenant_id)` rejects a section whose tenant differs from
+its document, for every role.
 
 Retrieval contract: `match_sections(query_embedding vector(384), query_text text, k int)`,
 SECURITY INVOKER, hybrid HNSW + full-text with reciprocal rank fusion, declared with
@@ -147,7 +155,7 @@ Headline set F01–F12; extended set X01–X04 is kept from v0.1 and reported se
 | F06 | LR-05 | policy reads raw_user_meta_data | Any | have (`user_metadata`; recheck on real auth) |
 | F07 | LR-10 | isolation only via caller-supplied metadata filter | RPC | partial |
 | F08 | — | full-text branch in a definer function | Hybrid RPC | week 4 |
-| F09 | — | chunk of tenant A points at tenant B document | Ingest | week 4 |
+| F09 | — | chunk of tenant A points at tenant B document (composite foreign key missing) | Ingest | week 4 |
 | F10 | — | group ACL matched by name without tenant | RPC | week 4 |
 | F11 | — | context builder re-fetches docs with service key | LLM context | week 4 |
 | F12 | — | low-recall "fix": search switched to definer | RPC | week 4 |
@@ -231,9 +239,9 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 0.5 — Hardening. Exit: make lint && make test && make bench && make probe TARGET=fixed all succeed, from Git Bash and PowerShell, and CI is green.`
+`PHASE: 1 — Foundation. Exit: supabase test db green locally and in CI, Splinter shows 0 auth_rls_initplan, 0 extension_in_public and 0 unindexed_foreign_keys, docs/repro.md written, and make lint && make test && make bench && make probe TARGET=fixed pass.`
 
-Next: week 1 — Foundation. Exit: `supabase test db` green + `docs/repro.md` written.
+Next: week 2 — RAG app, exit `make e2e`.
 
 Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

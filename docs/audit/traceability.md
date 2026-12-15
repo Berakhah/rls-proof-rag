@@ -14,10 +14,10 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | F03 owner role, RLS not forced | MP; CL §7 | no FORCE (`leaky/schema.sql:44`); probed via `set role rag_owner` (`probes.py:97-102`) | BL §2.2 owner_role | Target is "API connects as owner"; v0.1 switches role on a superuser connection, not a real app login | W3, W6 |
 | F04 Edge Function + service key + body `tenant_id` | MP; CL §7 | absent | — | no Edge Function, no path | W4 (first on cut list) |
 | F05 session-level SET on pooled connection | MP; CL §7 | app-pool simulation (`rag/db.py:42-58`, `probes.py:78-87`) | BL suspect 5 | not shown on Supavisor 6543; no interleaved concurrency | W4 |
-| F06 policy reads user metadata | MP; CL §7 | `auth.jwt()->'user_metadata'` (`leaky/schema.sql:53,57`); forged by hand-built claim | BL suspect 4; Splinter 0015 fires | real `updateUser` + refresh; `raw_user_meta_data` form | W1 (repro), W3 |
+| F06 policy reads user metadata | MP; CL §7 | `auth.jwt()->'user_metadata'` (`leaky/schema.sql:53,57`); forged by hand-built claim | BL suspect 4; Splinter 0015 fires; `docs/repro.md` (JWT, SQL, definer helper and real-token sections) | per-flaw migration and twin | W3 |
 | F07 isolation only by caller filter argument | MP; CL §7 | LR-10 definer `match_sections_for_tenant` + `p_tenant_id` (`leaky/schema.sql:91-100`) | BL §2.2 rpc_tenant_param | MP F07 = "filter arg, no RLS on chunks"; v0.1 is a definer variant ("partial") | W4 |
 | F08 full-text branch in a definer function | MP; CL §7 | absent | — | flaw + twin + keyword-only canary | W4 |
-| F09 chunk of A points at B's document | MP; CL §6–7 | absent; fixed has no tenant-match trigger | `variants/fixed/schema.sql:32-39` | trigger, flaw, integrity probe | W1 (trigger), W4 |
+| F09 chunk of A points at B's document | MP; CL §6–7 | absent; the fixed schema has the composite key, the flaw does not | composite foreign key `(document_id, tenant_id)` in `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` (service_role insert rejected) | flaw, integrity probe | W4 |
 | F10 group ACL by name without tenant | MP; CL §7 | absent; no colliding group across tenants | `rag/corpus.py:10-16` | identities + flaw | W3–W4 |
 | F11 context builder re-fetches with service key | MP; CL §7 | absent; app context = `match_sections` rows (`rag/answer.py:40-48`) | — | flaw + answer-context probe | W4, W7 |
 | F12 low-recall "fix" via definer | MP; CL §7 | absent | — | flaw + "recall passes, canary fails" report | W4 |
@@ -84,7 +84,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
 | `env.json` in every results folder | CL §2.6 | absent | — | RP Task 2 | 0 |
-| Supabase CLI version | CL §2.6; MP | absent | — | CLI not installed | W1 |
+| Supabase CLI version | CL §2.6; MP | CLI 3.6.0 (`docs/repro.md`, Versions) | — | — | W1 (done) |
 | Postgres image tag **and digest** | CL §2.6; O2 | tag only | BL §1, suspect 7 | digest | 0.5 |
 | Postgres server version, pgvector `extversion` | CL §2.6 | pgvector in report JSON only | BL §2.5 | RP Task 2 adds postgres | 0 |
 | fastembed version + model (+ hash) | CL §2.6; MP | n/a | BL §1 | — | W2 |
@@ -122,23 +122,23 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| RLS ENABLE + FORCE on every tenant table | CL §2.4 | yes | `fixed/schema.sql:47-54`; S03 passes | pgTAP test | W1 |
-| Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed | pgTAP | W1 |
-| Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed | pgTAP | W1 |
-| Policies read `app_metadata`, wrapped `(select …)` | CL §2.4 | **no** (memberships; no wrap) | Splinter `auth_rls_initplan` ×3; conflicts C1 | user decision + fix | W1 |
+| RLS ENABLE + FORCE on every tenant table | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; S03 passes; `supabase/tests/access_test.sql`, `tests/test_schema.py` | — | W1 (done) |
+| Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (service_role refused on every function) | — | W1 (done) |
+| Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed (`results/2026-12-15-195f443/splinter-fixed.csv`); `supabase/tests/access_test.sql` (`section_catalog` follows RLS) | — | W1 (done) |
+| Policies read `memberships` keyed by `(select auth.uid())` | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; conflicts C1 (closed) | — | W1 (done) |
 | Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `harness/seed.py:87` | grep test (D4) | W2–W3 |
 | `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`rag/db.py:53-54`) | BL §2.2 pooled_session 0 on fixed | — | — |
 | Answer context only from `match_sections` rows | CL §2.4 | yes | `rag/answer.py:81-91` | context-capture probe | W7 |
-| Tenant-match trigger on sections (FK checks bypass RLS) | CL §6 | absent | `fixed/schema.sql:32-39` | — | W1 |
-| `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | hybrid RRF yes; 256-d; no SET | `fixed/schema.sql:80-105` | 384-d + SET | W2 |
-| `vector` in the `extensions` schema | CL §3 | in `public` | Splinter `extension_in_public` on fixed | — | W1 |
+| Section tenant must match its document's tenant (composite foreign key; FK checks bypass RLS) | CL §6 | composite foreign key | `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` | — | W1 (done) |
+| `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | hybrid RRF yes; 256-d; no SET | `supabase/migrations/20261215000000_foundation.sql:80-105` (`match_sections`, 256-d, no SET) | 384-d + SET | W2 |
+| `vector` in the `extensions` schema | CL §3 | in `extensions` | `supabase/migrations/20261215000000_foundation.sql` | — | W1 (done) |
 | Flaw patterns never reach fixed paths; provable by grep (D4) | CL §2.5; PR D4 | separate schema files; app helper switched by `settings.json` | — | grep test in CI | W3 |
 
 ## I. Platform moves
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| Shim → real Supabase auth (CLI stack, `supabase test db`, pgTAP) | CL §3, §5; MP W1 | `db/00_supabase_shim.sql` | BL §1 | CLI not installed or pinned; migrations; pgTAP | W1 |
+| Shim → real Supabase auth (CLI stack, `supabase test db`, pgTAP) | CL §3, §5; MP W1 | `supabase/migrations/`, `supabase/tests/access_test.sql`, `make pgtap`, CI `pgtap` job; the verifier still uses `db/00_supabase_shim.sql` | BL §1 | probes do not run on the CLI stack | W1 (pgTAP done), W6 |
 | Splinter run on the real stack for the grid | MP W5 | runs on the shim with partial lint coverage | BL suspect 8 | — | W5 |
 | 256-d hashing → 384-d fastembed `BAAI/bge-small-en-v1.5` | CL §3; MP | hashing default; fastembed projected to 256 | BL B8 | schema 384; pin model | W2 |
 | LLM only for the demo answer; verifier and tests need none | CL §3 | yes (extractive default) | BL §2.1 ran with no key | — | — |
