@@ -1,7 +1,8 @@
 """The fixed schema as the verifier builds it: real migrations plus the owner overlay."""
+import psycopg
 import pytest
 
-from app.db import ROOT, connect, create_database, schema_files
+from app.db import ROOT, connect, create_database, scalar, schema_files
 from rlsproof import seed as seed_module
 from rlsproof.seed import Section, Truth
 
@@ -53,3 +54,49 @@ def test_oracle_owner_reads_outside_the_group_unless_revoked(monkeypatch):
     t = Truth(sections={1: Section(1, 99, 1, None), 2: Section(2, 98, 1, None)})
     assert t.allowed("amir", 1) and t.allowed("alice", 1)
     assert not t.allowed("rita", 2) and not t.allowed("bob", 2)
+
+
+def test_embedding_has_384_dimensions(fixed_db):
+    assert scalar(fixed_db, "select atttypmod from pg_attribute where attrelid = "
+                            "'document_sections'::regclass and attname = 'embedding'") == 384
+
+
+def test_search_runs_with_relaxed_iterative_scan(fixed_db):
+    conf = dict(fixed_db.execute(
+        "select proname::text, coalesce(proconfig, '{}') from pg_proc "
+        "where pronamespace = 'public'::regnamespace and proname like 'match_sections%'").fetchall())
+    assert "hnsw.iterative_scan=relaxed_order" in conf["match_sections"]
+    assert not any(c.startswith("hnsw.") for c in conf["match_sections_vector"])  # recall study sets its own
+
+
+def test_no_definer_functions_in_public(fixed_db):
+    assert fixed_db.execute("select proname from pg_proc where pronamespace = 'public'::regnamespace "
+                            "and prosecdef").fetchall() == []
+
+
+def test_api_roles_have_no_sequence_privileges(fixed_db):
+    seqs = {r[0] for r in fixed_db.execute(
+        "select relname::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'S'")}
+    assert seqs == {"documents_id_seq", "document_sections_id_seq"}
+    assert fixed_db.execute("""
+        select r, c.relname from unnest(array['anon', 'authenticated', 'service_role']) r, pg_class c
+        where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
+          and (has_sequence_privilege(r, c.oid, 'usage') or has_sequence_privilege(r, c.oid, 'select')
+               or has_sequence_privilege(r, c.oid, 'update'))""").fetchall() == []
+
+
+def test_dimension_migration_refuses_stored_vectors():
+    shim, week1, week2 = schema_files("fixed")[:3]
+    with connect() as c:
+        c.execute('drop database if exists "rlsp_migration_test" with (force)')
+        c.execute('create database "rlsp_migration_test"')
+    with connect("rlsp_migration_test") as c:
+        c.execute(shim.read_text(encoding="utf-8"))
+        c.execute(week1.read_text(encoding="utf-8"))
+        c.execute("insert into tenants values (1, 't')")
+        c.execute("insert into documents (id, tenant_id, title) values (1, 1, 'd')")
+        c.execute("insert into document_sections (id, document_id, tenant_id, content, embedding) "
+                  "values (1, 1, 1, 'x', array_fill(0.1::real, array[256])::vector)")
+        with pytest.raises(psycopg.errors.RaiseException, match="re-embed"):
+            c.execute(week2.read_text(encoding="utf-8"))
+        assert scalar(c, "select count(*) from document_sections") == 1   # nothing deleted

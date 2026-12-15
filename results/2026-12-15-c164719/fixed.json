@@ -1,0 +1,470 @@
+{
+  "variant": "fixed",
+  "pgvector": "1.0.0",
+  "findings": [],
+  "static_findings": [],
+  "probe_matrix": [
+    {
+      "scenario": "cross_tenant",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "other_group",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_group",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "other_private",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "other_private",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "anonymous",
+      "path": "table",
+      "leaked": [],
+      "error": "denied: permission denied for table document_sections",
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc",
+      "leaked": [],
+      "error": "denied: permission denied for function match_sections",
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": "denied: permission denied for function match_sections_for_tenant",
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "view",
+      "leaked": [],
+      "error": "denied: permission denied for view section_catalog",
+      "skipped": false
+    },
+    {
+      "scenario": "anonymous",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "anonymous",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "table",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc_tenant_param",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "view",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "owner_role",
+      "leaked": [],
+      "error": null,
+      "skipped": true
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "pooled_session",
+      "leaked": [],
+      "error": null,
+      "skipped": false
+    }
+  ],
+  "leak_bound": {
+    "probes": 3000,
+    "leaks": 0,
+    "per_path": {
+      "table": {
+        "probes": 1002,
+        "leaks": 0
+      },
+      "view": {
+        "probes": 1004,
+        "leaks": 0
+      },
+      "rpc": {
+        "probes": 994,
+        "leaks": 0
+      }
+    },
+    "rate": 0.0,
+    "upper_95": 0.001,
+    "method": "rule of three"
+  },
+  "recall": {
+    "pgvector": "1.0.0",
+    "rows": 20000,
+    "queries_per_tenant": 40,
+    "plan_default": "Function Scan on match_sections_vector  (cost=12.25..22.25 rows=1000 width=8)\n  InitPlan 11\n    ->  Limit  (cost=0.00..12.00 rows=1 width=1544)\n          ->  Seq Scan on document_sections  (cost=0.00..120008.00 rows=10000 width=1544)\n                Filter: (ANY (document_id = (hashed SubPlan 10).col1))\n                SubPlan 10\n                  ->  Seq Scan on documents d  (cost=0.00..5.73 rows=2 width=8)\n                        Filter: EXISTS(SubPlan 9)\n                        SubPlan 9\n                          ->  Result  (cost=0.09..1.17 rows=1 width=0)\n                                One-Time Filter: ((InitPlan 8).col1 = (InitPlan 6).col1)\n                                InitPlan 6\n                                  ->  Result  (cost=0.00..0.03 rows=1 width=16)\n                                InitPlan 7\n                                  ->  Result  (cost=0.00..0.03 rows=1 width=16)\n                                InitPlan 8\n                                  ->  Result  (cost=0.00..0.03 rows=1 width=16)\n                                ->  Seq Scan on memberships m  (cost=0.09..1.17 rows=1 width=0)\n                                      Filter: ((user_id = (InitPlan 6).col1) AND (tenant_id = d.tenant_id) AND ((d.owner_id = (InitPlan 7).col1) OR (d.acl_groups && group_ids)))",
+    "tenants": {
+      "tiny": {
+        "share_target": 0.005,
+        "rows": 113,
+        "modes": {
+          "hnsw ef_search=40 (default)": {
+            "recall_at_10": 0.8325,
+            "ci95": [
+              0.7927791128508475,
+              0.8658949811503649
+            ],
+            "short_result_queries": 0
+          },
+          "hnsw ef_search=400": {
+            "recall_at_10": 0.8975,
+            "ci95": [
+              0.8638958898314886,
+              0.9235415608917652
+            ],
+            "short_result_queries": 0
+          },
+          "hnsw iterative_scan=relaxed_order": {
+            "recall_at_10": 0.96,
+            "ci95": [
+              0.9360172183709143,
+              0.9752311522773793
+            ],
+            "short_result_queries": 0
+          }
+        }
+      },
+      "small": {
+        "share_target": 0.03,
+        "rows": 596,
+        "modes": {
+          "hnsw ef_search=40 (default)": {
+            "recall_at_10": 0.97,
+            "ci95": [
+              0.9483009668703324,
+              0.9827571509659678
+            ],
+            "short_result_queries": 0
+          },
+          "hnsw ef_search=400": {
+            "recall_at_10": 0.9875,
+            "ci95": [
+              0.9710758472688621,
+              0.9946493281464495
+            ],
+            "short_result_queries": 0
+          },
+          "hnsw iterative_scan=relaxed_order": {
+            "recall_at_10": 0.9875,
+            "ci95": [
+              0.9710758472688621,
+              0.9946493281464495
+            ],
+            "short_result_queries": 0
+          }
+        }
+      },
+      "large": {
+        "share_target": 0.25,
+        "rows": 4884,
+        "modes": {
+          "hnsw ef_search=40 (default)": {
+            "recall_at_10": 0.995,
+            "ci95": [
+              0.9819547100278873,
+              0.9986277757784289
+            ],
+            "short_result_queries": 0
+          },
+          "hnsw ef_search=400": {
+            "recall_at_10": 1.0,
+            "ci95": [
+              0.9904873594003194,
+              1.0
+            ],
+            "short_result_queries": 0
+          },
+          "hnsw iterative_scan=relaxed_order": {
+            "recall_at_10": 1.0,
+            "ci95": [
+              0.9904873594003194,
+              1.0
+            ],
+            "short_result_queries": 0
+          }
+        }
+      }
+    },
+    "unfiltered_baseline": {
+      "recall_at_10": 0.9975,
+      "ci95": [
+        0.9859763590327523,
+        0.9995585635705656
+      ]
+    }
+  }
+}

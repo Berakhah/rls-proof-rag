@@ -1,0 +1,26 @@
+CREATE SCHEMA
+CREATE EXTENSION
+DO
+  run_date  |                                    version                                    | pgvector | superuser 
+------------+-------------------------------------------------------------------------------+----------+-----------
+ 2026-12-15 | PostgreSQL 17.12 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit | 0.8.2    | f
+(1 row)
+
+You are now connected to database "zz_repro" as user "postgres".
+ERROR:  access to library "vector" is not allowed
+ERROR:  permission denied to set parameter "hnsw.iterative_scan"
+You are now connected to database "zz_repro" as user "postgres".
+ vector  
+---------
+ [1,2,3]
+(1 row)
+
+CREATE FUNCTION
+GRANT
+You are now connected to database "zz_repro" as user "postgres".
+SET
+    inside     | outside 
+---------------+---------
+ relaxed_order | 
+(1 row)
+

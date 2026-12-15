@@ -2,7 +2,6 @@
 Needs a Postgres with pgvector; point RAG_DSN at it (see README)."""
 
 import pytest
-from fastapi.testclient import TestClient
 
 from rlsproof.run import run
 from rlsproof.seed import Section, Truth
@@ -62,14 +61,3 @@ def test_oracle_rules():
     assert not t.allowed(None, 1)
 
 
-def test_app_does_not_answer_across_tenants():
-    from app import app as A
-    A.setup("fixed")
-    c = TestClient(A.app)
-    r = c.post("/ask", json={"question": "What is the contracted rate with Sealine Freight?"},
-               headers={"X-Demo-User": "amir"}).json()
-    assert "1,850" not in r["answer"]
-    assert all(s["document_id"] in {1, 3, 5, 6} for s in r["sources"])
-    r = c.post("/ask", json={"question": "What is the contracted rate with Sealine Freight?"},
-               headers={"X-Demo-User": "bob"}).json()
-    assert "1,850" in r["answer"] and "[" in r["answer"]

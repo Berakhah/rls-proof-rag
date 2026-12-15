@@ -9,6 +9,7 @@ def test_every_read_text_and_write_text_names_utf8():
     for folder in ("app", "rlsproof"):
         for path in sorted((ROOT / folder).glob("*.py")):
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if ("read_text(" in line or "write_text(" in line) and 'encoding="utf-8"' not in line:
+                # Method calls only: a bare read_text(...) is this package's own helper, which names the encoding itself.
+                if (".read_text(" in line or ".write_text(" in line) and 'encoding="utf-8"' not in line:
                     missing.append(f"{path.relative_to(ROOT)}:{number}")
     assert missing == []

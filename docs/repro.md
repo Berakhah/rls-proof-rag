@@ -189,4 +189,28 @@ Result: on this stack (gotrue v2.199.0) the old token keeps `1` and the refreshe
 
 ## pgvector 1.0.0 (C2)
 
-The pgvector 1.0.0 changelog (2026-12-08) reads "Enabled iterative index scans by default for HNSW" ([CHANGELOG.md](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)). Recall measured at "default" settings is therefore not comparable across 1.0.0. This stack's `extversion` is 0.8.2 (see Versions).
+The pgvector 1.0.0 changelog (2026-12-08) reads "Enabled iterative index scans by default for HNSW" ([CHANGELOG.md](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)). Recall measured at "default" settings is therefore not comparable across 1.0.0. This stack's `extversion` is 0.8.2 (see Versions); the verifier runs on plain Postgres with pgvector 1.0.0.
+
+## Function-level hnsw.iterative_scan (week 2)
+
+`docs/repro/04_iterative_scan_set.sql`, run on two images. Output: `docs/repro/04_iterative_scan_set.supabase.out`
+and `docs/repro/04_iterative_scan_set.pg.out`.
+
+- Supabase image (PostgreSQL 17.12, pgvector 0.8.2, `postgres` is not a superuser): `load 'vector'` fails with
+  `access to library "vector" is not allowed`; `create function ... set hnsw.iterative_scan` in a fresh
+  session fails with `permission denied to set parameter "hnsw.iterative_scan"`. After a session has
+  selected a vector value, the same `create function` succeeds, and called as `authenticated` it returns
+  `relaxed_order` inside while the setting is empty outside.
+- Plain Postgres image (PostgreSQL 17.12, pgvector 1.0.0, `postgres` is a superuser): `load 'vector'` and the
+  first `create function` both succeed, and the function returns `relaxed_order` inside, empty outside.
+
+The week 2 migration therefore selects a vector literal before it creates `match_sections`. Likely reason
+(an explanation, not observed here): the vector value makes the session load pgvector, which registers the parameter.
+
+## One connection shared by concurrent requests (week 2)
+
+`tests/test_api.py::test_overlapping_requests_keep_their_own_identity`. v0.1's `app/app.py` kept one
+psycopg connection for every request, and FastAPI runs sync routes in a thread pool.
+With Bob's whole request run while Alice's transaction was open, Alice's answer listed chunks of Bob's tenant. The likely cause, not tested here, is that psycopg runs the second transaction block as a savepoint inside the first, so Bob's transaction-local claims were still set when Alice's query ran. Week 2 opens one connection per request.
+
+To reproduce, check out commit `b28e7b3` and run `uv run python -m pytest tests/test_api.py -k overlapping`. There the test is a strict xfail, so it records the leak. Today's test passes, because `app/api.py` opens one connection per request.

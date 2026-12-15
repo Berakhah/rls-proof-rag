@@ -56,9 +56,26 @@ DOCUMENTS = [
 DELETED_DOC = 6   # deleted mid-run to test that its chunks stop being retrievable
 
 
+def _split_long(para: str, max_chars: int) -> list[str]:
+    """Greedy split on whitespace. The model truncates long input silently, so nothing may exceed max_chars."""
+    out: list[str] = []
+    cur = ""
+    for word in para.split():
+        if cur and len(cur) + 1 + len(word) > max_chars:
+            out.append(cur)
+            cur = word
+        else:
+            cur = f"{cur} {word}" if cur else word
+    if cur:
+        out.append(cur)
+    return out
+
+
 def chunk(text: str, max_chars: int = 600) -> list[str]:
-    out, cur = [], ""
-    for para in [p.strip() for p in text.split("\n\n") if p.strip()]:
+    out: list[str] = []
+    cur = ""
+    paras = [p.strip() for p in text.split("\n\n") if p.strip()]
+    for para in (piece for p in paras for piece in ([p] if len(p) <= max_chars else _split_long(p, max_chars))):
         if cur and len(cur) + len(para) + 2 > max_chars:
             out.append(cur)
             cur = para
