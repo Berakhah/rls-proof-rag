@@ -27,5 +27,7 @@ def retrieve(conn: psycopg.Connection, claims: dict[str, Any] | None, question: 
             rows = c.execute("select id, document_id, title, content from match_sections(%s::vector, %s, %s)",
                              (vec, question, k)).fetchall()
     except psycopg.errors.InsufficientPrivilege:
+        if role != "anon":
+            raise   # a signed-in caller without the grant is a bug: surface it, don't answer NOT_FOUND
         return []   # anon has no execute right: no rows, not an error page
     return [Source(i + 1, *r) for i, r in enumerate(rows)]
