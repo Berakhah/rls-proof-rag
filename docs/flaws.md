@@ -1,6 +1,6 @@
 # LeakyRAG: planted flaws (12 headline + 4 extended)
 
-Each flaw lives in `leakyrag/flaws/<ID>_<name>/` as `flaw.sql` (or `settings.json` for the app-layer F05), a fixed `twin.sql` and a README with mechanism, path and source. `leakyrag/manifest.json` is the source of truth for the seed and for every flaw's expected findings and static checks. A flaw form is applied on top of the fixed schema in `supabase/migrations/`; `make leakyrag-selftest` checks that every form raises exactly its listed findings and every twin raises nothing (`tests/test_manifest.py`, `tests/test_selftest.py` guard the same). Per-form reports of the week 3 run: [results/2026-12-15-9e4154f](../results/2026-12-15-9e4154f/).
+Each flaw lives in `leakyrag/flaws/<ID>_<name>/` as `flaw.sql` (or `settings.json` for the app-layer F05), a fixed `twin.sql` and a README with mechanism, path and source. `leakyrag/manifest.json` is the source of truth for the seed and for every flaw's expected findings and static checks. A flaw form is applied on top of the fixed schema in `supabase/migrations/`; `make leakyrag-selftest` checks that every form raises exactly its listed findings and every twin raises nothing (`tests/test_manifest.py`, `tests/test_selftest.py` guard the same). Per-form reports of the week 3 run: [results/2026-12-15-5f739b8](../results/2026-12-15-5f739b8/).
 
 | Target ID | v0.1 ID | Flaw | Where (flaw folder) | Finding | Static check | Fix in `supabase/migrations/` |
 |---|---|---|---|---|---|---|
