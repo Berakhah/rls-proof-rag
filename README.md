@@ -1,6 +1,6 @@
 # RLS-Proof RAG
 
-**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that proves from database state that retrieval never returns a chunk the caller may not read.**
+**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed variant: 0 leaks in 3,000 probes; 95% upper bound 0.10% for this probe set ([report](results/legacy-v0.1/fixed.md)).**
 
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
 
@@ -40,7 +40,7 @@ The leak results below are from pgvector 0.6.0 (local). CI on pgvector 1.0.0 rai
 
 Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
-**Fixed variant: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes.** That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). This is a bound on these probes against this schema, not proof that the app can't leak.
+**Fixed variant: 0 findings, 0 static findings, 0 leaks in 3,000 randomised cross-boundary probes** ([report](results/legacy-v0.1/fixed.md)). That gives a 95% upper bound of 0.10% on the per-probe leak rate (rule of three). Two caveats. The 3,000 probes include ones that Postgres denied outright, because anon has no grants on the fixed variant. And the bound is one pooled figure, not one per path. Both are fixed in week 3. This is a bound on these probes against this schema, not proof that the app can't leak.
 
 **Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
 
