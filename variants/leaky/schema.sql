@@ -29,7 +29,7 @@ create table document_sections (
   document_id bigint not null,                                   -- X03: no foreign key / cascade, so chunks outlive their document
   tenant_id   bigint not null references tenants(id),
   content     text   not null,
-  embedding   vector(256) not null,
+  embedding   vector(384) not null,
   fts         tsvector generated always as (to_tsvector('english', content)) stored
 );
 
@@ -59,7 +59,7 @@ create policy sections_read on document_sections for select to authenticated
 create policy sections_public_demo on document_sections for select to anon using (true);
 
 -- F01: retrieval RPC is SECURITY DEFINER (a common fix for "RLS made search slow"), so it runs as the owner.
-create function match_sections(query_embedding vector(256), query_text text, match_count int default 5)
+create function match_sections(query_embedding vector(384), query_text text, match_count int default 5)
 returns table (id bigint, document_id bigint, title text, content text, score double precision)
 language sql stable security definer
 set search_path = public, extensions
@@ -87,7 +87,7 @@ as $$
 $$;
 
 -- F07: tenant isolation by a client-supplied parameter inside a SECURITY DEFINER function.
-create function match_sections_for_tenant(p_tenant_id bigint, query_embedding vector(256), query_text text, match_count int default 5)
+create function match_sections_for_tenant(p_tenant_id bigint, query_embedding vector(384), query_text text, match_count int default 5)
 returns table (id bigint, document_id bigint, title text, content text, score double precision)
 language sql stable security definer
 set search_path = public, extensions
@@ -98,7 +98,7 @@ as $$
   order by s.embedding <=> query_embedding limit match_count
 $$;
 
-create function match_sections_vector(query_embedding vector(256), match_count int default 10)
+create function match_sections_vector(query_embedding vector(384), match_count int default 10)
 returns table (id bigint)
 language sql stable security invoker
 set search_path = public, extensions

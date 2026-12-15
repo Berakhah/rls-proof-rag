@@ -16,9 +16,9 @@ import numpy as np
 import psycopg
 
 from app.db import as_caller, connect, create_database, scalar
+from app.embed import DIM
 from rlsproof.stats import wilson
 
-DIM = 256
 BENCH_TENANTS = {10: ("tiny", 0.005), 11: ("small", 0.03), 12: ("large", 0.25)}
 FILLER_TENANT = 13
 

@@ -2,7 +2,7 @@
 -- The runner connects as postgres, which has BYPASSRLS, so every check switches role first.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(41);
 
 -- Call only after `reset role`.
 create function pg_temp.act_as(p_role text, p_user uuid default null) returns void language sql as $$
@@ -32,7 +32,7 @@ insert into documents (id, tenant_id, owner_id, title, acl_groups) values
   (6, 2, '00000000-0000-4000-8000-000000000b0b', 'other tenant, same group',  '{clinical}'),
   (7, 1, '00000000-0000-4000-8000-0000000a2a2a', 'billing, alice not in it',  '{billing}');
 insert into document_sections (id, document_id, tenant_id, content, embedding)
-  select id * 10, id, tenant_id, 'canary text', array_fill(0.1::real, array[256])::extensions.vector from documents;
+  select id * 10, id, tenant_id, 'canary text', array_fill(0.1::real, array[384])::extensions.vector from documents;
 -- Revoke rita the way the app does.
 delete from memberships where user_id = '00000000-0000-4000-8000-0000000041fa';
 
@@ -41,11 +41,11 @@ select pg_temp.act_as('authenticated', '00000000-0000-4000-8000-00000000a11c');
 select results_eq('select id from documents order by id', array[1,2,3,4]::bigint[], 'alice: own, tenant-wide and clinical documents');
 select results_eq('select id from document_sections order by id', array[10,20,30,40]::bigint[], 'alice: chunks of those documents only');
 select results_eq('select id from section_catalog order by id', array[10,20,30,40]::bigint[], 'alice: the view follows her RLS');
-select results_eq($$select id from match_sections(array_fill(0.1::real, array[256])::extensions.vector, 'canary', 50) order by id$$,
+select results_eq($$select id from match_sections(array_fill(0.1::real, array[384])::extensions.vector, 'canary', 50) order by id$$,
                   array[10,20,30,40]::bigint[], 'alice: match_sections follows her RLS');
-select is_empty($$select id from match_sections_for_tenant(2, array_fill(0.1::real, array[256])::extensions.vector, 'canary', 50)$$,
+select is_empty($$select id from match_sections_for_tenant(2, array_fill(0.1::real, array[384])::extensions.vector, 'canary', 50)$$,
                 'alice: asking for tenant 2 widens nothing');
-select results_eq($$select id from match_sections_for_tenant(1, array_fill(0.1::real, array[256])::extensions.vector, 'canary', 50) order by id$$,
+select results_eq($$select id from match_sections_for_tenant(1, array_fill(0.1::real, array[384])::extensions.vector, 'canary', 50) order by id$$,
                   array[10,20,30,40]::bigint[], 'alice: asking for her own tenant returns her chunks');
 select results_eq('select id from tenants', array[1]::bigint[], 'alice: her tenant only');
 select results_eq('select user_id from memberships', array['00000000-0000-4000-8000-00000000a11c']::uuid[], 'alice: her membership only');
@@ -75,11 +75,11 @@ select throws_ok('select * from memberships',       '42501', null, 'anon: member
 select throws_ok('select * from documents',         '42501', null, 'anon: documents refused');
 select throws_ok('select * from document_sections', '42501', null, 'anon: document_sections refused');
 select throws_ok('select * from section_catalog',   '42501', null, 'anon: view refused');
-select throws_ok($$select * from match_sections(array_fill(0.1::real, array[256])::extensions.vector, 'x')$$,
+select throws_ok($$select * from match_sections(array_fill(0.1::real, array[384])::extensions.vector, 'x')$$,
                  '42501', null, 'anon: match_sections refused');
-select throws_ok($$select * from match_sections_for_tenant(1, array_fill(0.1::real, array[256])::extensions.vector, 'x')$$,
+select throws_ok($$select * from match_sections_for_tenant(1, array_fill(0.1::real, array[384])::extensions.vector, 'x')$$,
                  '42501', null, 'anon: match_sections_for_tenant refused');
-select throws_ok($$select * from match_sections_vector(array_fill(0.1::real, array[256])::extensions.vector)$$,
+select throws_ok($$select * from match_sections_vector(array_fill(0.1::real, array[384])::extensions.vector)$$,
                  '42501', null, 'anon: match_sections_vector refused');
 reset role;
 
@@ -101,23 +101,36 @@ select throws_ok($$insert into memberships values ('00000000-0000-4000-8000-0000
 select throws_ok($$insert into documents (id, tenant_id, title) values (9, 1, 'x')$$,
                  '42501', null, 'authenticated: insert into documents refused');
 select throws_ok($$insert into document_sections (id, document_id, tenant_id, content, embedding)
-  values (99, 1, 1, 'x', array_fill(0.1::real, array[256])::extensions.vector)$$,
+  values (99, 1, 1, 'x', array_fill(0.1::real, array[384])::extensions.vector)$$,
                  '42501', null, 'authenticated: insert into document_sections refused');
 reset role;
 
 -- 5 and 6. Tenant match holds even for service_role, which bypasses RLS.
 select pg_temp.act_as('service_role');
 select throws_ok($$insert into document_sections (id, document_id, tenant_id, content, embedding)
-  values (99, 6, 1, 'x', array_fill(0.1::real, array[256])::extensions.vector)$$,
+  values (99, 6, 1, 'x', array_fill(0.1::real, array[384])::extensions.vector)$$,
                  '23503', null, 'a chunk cannot name another tenant''s document');
 select throws_ok('update documents set tenant_id = 2 where id = 1', '23503', null, 'a document with chunks cannot change tenant');
-select throws_ok($$select * from match_sections(array_fill(0.1::real, array[256])::extensions.vector, 'x')$$,
+select throws_ok($$select * from match_sections(array_fill(0.1::real, array[384])::extensions.vector, 'x')$$,
                  '42501', null, 'service_role: match_sections refused');
-select throws_ok($$select * from match_sections_for_tenant(1, array_fill(0.1::real, array[256])::extensions.vector, 'x')$$,
+select throws_ok($$select * from match_sections_for_tenant(1, array_fill(0.1::real, array[384])::extensions.vector, 'x')$$,
                  '42501', null, 'service_role: match_sections_for_tenant refused');
-select throws_ok($$select * from match_sections_vector(array_fill(0.1::real, array[256])::extensions.vector)$$,
+select throws_ok($$select * from match_sections_vector(array_fill(0.1::real, array[384])::extensions.vector)$$,
                  '42501', null, 'service_role: match_sections_vector refused');
 reset role;
+
+-- 9. Week 2 migration.
+select ok((select 'hnsw.iterative_scan=relaxed_order' = any(proconfig) from pg_proc
+           where oid = 'public.match_sections(extensions.vector, text, int)'::regprocedure),
+          'match_sections runs with relaxed_order iterative scans');
+select ok((select not exists (select 1 from unnest(coalesce(proconfig, '{}')) c where c like 'hnsw.%') from pg_proc
+           where oid = 'public.match_sections_vector(extensions.vector, int)'::regprocedure),
+          'match_sections_vector sets no hnsw option');
+select is_empty($$select r, c.relname from unnest(array['anon', 'authenticated', 'service_role']) r, pg_class c
+                  where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
+                    and (has_sequence_privilege(r, c.oid, 'usage') or has_sequence_privilege(r, c.oid, 'select')
+                         or has_sequence_privilege(r, c.oid, 'update'))$$,
+                'API roles hold no privilege on the id sequences');
 
 -- 8. Deleting a user removes the membership, keeps the document and clears its owner.
 delete from auth.users where id = '00000000-0000-4000-8000-00000000a11c';

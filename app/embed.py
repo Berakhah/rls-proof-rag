@@ -17,7 +17,7 @@ import re
 
 import numpy as np
 
-DIM = 256
+DIM = 384
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9\-]*")
 
 
