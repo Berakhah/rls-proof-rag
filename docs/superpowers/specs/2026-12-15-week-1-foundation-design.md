@@ -51,8 +51,8 @@ Other rules:
   `authenticated`, row reads and writes on the tables to `service_role`, and execute on the
   functions to `authenticated`. Reasons: older Supabase projects grant everything on new objects
   to the API roles, RLS does not stop `TRUNCATE`, and a function stays callable through `public`
-  when only `anon` is revoked. CLI 3.6.0 no longer grants these by default, so the migration must
-  also grant to `service_role` explicitly.
+  when only `anon` is revoked. CLI 3.6.0 still grants them by default (see `docs/repro.md`), which is why the migration
+  revokes them. It grants to `service_role` explicitly because the revoke removes those grants too.
 - `service_role` cannot execute the retrieval functions (CLAUDE.md §2 rule 4).
 - The index for the composite key is `(document_id, tenant_id)`, in that order. Splinter flags the
   reverse order.
@@ -75,8 +75,8 @@ from the seed data and not from the policies.
   puts it on the database's `search_path`, as on Supabase. Without that, the verifier's `::vector`
   casts fail. `leaky` also gets `vector` from the shim. Migrations do not create the schema.
 - The shim copies the older Supabase default privileges for objects that `postgres` creates. A
-  pytest then compares the exact grants on `fixed`, so a missing revoke fails. pgTAP on CLI 3.6.0
-  cannot show this. `leaky` objects are created by `rag_owner`, so they are not affected.
+  pytest then compares the exact grants on `fixed`, so a missing revoke fails. pgTAP on the CLI stack also
+  checks every relation in `public` (`supabase/tests/access_test.sql`). `leaky` objects are created by `rag_owner`, so they are not affected.
 - The leaky schema takes the new column names but keeps `revoked_at`, which X01 needs. The seed
   revokes by deleting the membership on `fixed`, and by setting `revoked_at` on `leaky`.
 - The recall benchmark's inserts move to the new columns.
@@ -159,5 +159,6 @@ plan moves to the image CLI 3.6.0 uses, and the plan repeats these checks there.
 - Splinter (commit `cc529aa`) accepts the composite index as ordered above.
 - The bare Postgres image has an old `auth.uid()` that ignores `request.jwt.claims`. Auth's own
   migrations replace it, so pgTAP needs the CLI stack and not the bare image.
+- Correction (2026-12-15): the expectation that CLI 3.6.0 stops granting default privileges to the API roles was wrong. It still grants them; evidence is the "Default privileges in public" section of `docs/repro.md`.
 - C2: pgvector 1.0.0 (2026-12-08) enables iterative index scans by default for HNSW. CLAUDE.md §3
   says they are off by default, which holds only before 1.0.0. The Supabase image has 0.8.2.

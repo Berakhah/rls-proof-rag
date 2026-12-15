@@ -17,7 +17,7 @@ amir asks: What is the contracted rate with Sealine Freight?       # Amir works 
 | Part | What it is |
 |---|---|
 | `app/` | The RAG app: chunking, embeddings, pgvector HNSW + full-text hybrid retrieval (reciprocal-rank fusion), answers with `[n]` citations, a FastAPI endpoint. |
-| `variants/fixed` | The schema the app should ship: forced RLS on every table, a per-document ACL (tenant, group, private), revocation, cascade deletes, invoker-only functions and views, no anon access. |
+| `supabase/migrations/` | The schema the app should ship: forced RLS on every table, a per-document ACL (owner or shared group), revocation by deleting the membership, cascade deletes, invoker-only functions and views, no anon access. |
 | `variants/leaky` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md) (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). |
 | `rlsproof/` | The checker: executed probes over 6 retrieval paths × 8 scenarios, 8 static catalog checks, a randomised leak bound, and a recall-under-RLS benchmark. |
 
@@ -64,8 +64,8 @@ The same index with no filter gets 99.50% (0.6.0) and 99.25% (1.0.0). On 0.6.0, 
 
 ## How a leak is decided
 
-1. Replay the migrations into a fresh database (`db/00_supabase_shim.sql`, then the variant).
-2. Seed 2 tenants, 4 users (one revoked) and 9 documents with every visibility type. Each document also gets a **canary chunk** with a unique token, so a probe query for that token puts it at the top of the results if the caller can see it.
+1. Build a fresh database: the shim, then `supabase/migrations/` and an owner overlay (fixed) or `variants/leaky/schema.sql` (leaky).
+2. Seed 2 tenants, 4 users (one revoked) and 9 documents covering every access rule. Each document also gets a **canary chunk** with a unique token, so a probe query for that token puts it at the top of the results if the caller can see it.
 3. Delete one document the way the app's admin path does.
 4. Call every path as every scenario's caller: direct table read (PostgREST), the retrieval RPC, the tenant-parameter RPC, a view, the table-owner role, and two requests on one pooled connection.
 5. A returned section id is a leak if the **oracle** says this caller may not read it. The oracle is plain Python written from the seed data. It never asks the database, so a wrong policy can't make the oracle wrong too. No LLM is involved.
@@ -97,7 +97,7 @@ Demo users: `alice` (clinic, clinical group), `amir` (clinic, billing group), `r
 
 ## Limits (read these)
 
-- **Plain Postgres with a Supabase shim, not a live Supabase stack yet.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. Next step: replay migrations into `supabase start` and probe over real HTTP.
+- **Plain Postgres with a Supabase shim, not a live Supabase stack yet.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. The fixed schema is also tested with pgTAP on the Supabase CLI stack (`make pgtap`). The probes do not run there yet.
 - **The default embedder is lexical** (feature hashing, 256 dims), so CI is deterministic and needs no model download. `RAG_EMBEDDER=fastembed` switches to a real embedding model. The security oracle doesn't depend on embedding quality; the canary tokens make sure a visible chunk is found.
 - **Answers are extractive by default** (they quote the best sentences and cite them). Set `OPENAI_API_KEY` (and `OPENAI_BASE_URL` for any OpenAI-compatible server) to generate answers with an LLM. Retrieval and the security checks don't change.
 - **Scope:** Postgres/pgvector retrieval paths only. No prompt injection, no other vector databases, and no Edge Function path yet.
