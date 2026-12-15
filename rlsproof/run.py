@@ -192,6 +192,7 @@ def render(r: dict[str, Any]) -> str:
         for p, v in b["per_path"].items():
             up = "n/a" if v["upper_95"] is None else _pct(v["upper_95"])
             L.append(f"| {p} | {v['n']} | {v['leak']} | {v['denied']} | {v['invalid']} | {v['gone']} | {up} |")
+        L += ["", f"Valid probes in N: {sum(v['n'] for v in b['per_path'].values())}"]
         L += ["", ("With 0 leaks the bound is exact: 1 - 0.05^(1/N). It bounds these probes on this schema; "
                    "it does not prove the app can't leak.")]
     rc = r.get("recall")
