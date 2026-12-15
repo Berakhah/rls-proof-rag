@@ -13,12 +13,12 @@ BOB_DOCS = {7, 8, 9}
 
 @pytest.mark.xfail(strict=True, reason="app/app.py shares one connection across requests; fixed in Task 8")
 def test_overlapping_requests_keep_their_own_identity(monkeypatch):
-    from app import answer
     from app import app as A
+    from app import retrieve as R
 
     A.setup("fixed")
     client = TestClient(A.app)
-    real = answer.as_caller
+    real = R.as_caller
     alice_in, bob_done = threading.Event(), threading.Event()
     alice_sub = str(USERS["alice"][0])
 
@@ -30,7 +30,7 @@ def test_overlapping_requests_keep_their_own_identity(monkeypatch):
                 bob_done.wait(10)   # bob's whole request runs while alice's transaction is open
             yield c
 
-    monkeypatch.setattr(answer, "as_caller", paused)
+    monkeypatch.setattr(R, "as_caller", paused)
     out = {}
     t = threading.Thread(target=lambda: out.update(alice=client.post(
         "/ask", json={"question": QUESTION}, headers={"X-Demo-User": "alice"}).json()))
