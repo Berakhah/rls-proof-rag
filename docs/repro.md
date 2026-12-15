@@ -8,38 +8,56 @@ Every block below is pasted from a run on 2026-12-15. Nothing is retyped. Keys a
 |---|---|
 | Supabase CLI | 3.6.0 |
 | Postgres image | `public.ecr.aws/supabase/postgres:17.12.0.006` (`select version()`: PostgreSQL 17.12) |
-| pgvector (`default_version`) | 0.8.2 |
+| pgvector (`extversion`, queried below) | 0.8.2 |
 | Auth image | `public.ecr.aws/supabase/gotrue:v2.199.0` |
 | Splinter | commit `cc529aa9d3eeffd2e64576c7591e60b22abd205c`, sha256 `e652eb2be316eaf44ad523e8b0e6e76bb4952942be86692811064d0b72402b46` |
 | Date | 2026-12-15 |
 
-`auth.uid()` on this image (read after `db start` finished):
+`auth.uid()` on this image (after `db start` finished), and the installed pgvector:
+
+```bash
+docker exec -i supabase_db_rls-proof-rag psql -U postgres -X -q -c "select prosrc from pg_proc where oid = 'auth.uid()'::regprocedure"
+```
 
 ```
-  select 
-  coalesce(
-    nullif(current_setting('request.jwt.claim.sub', true), ''),
-    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
-  )::uuid
+                                     prosrc                                     
+--------------------------------------------------------------------------------
+                                                                               +
+   select                                                                      +
+   coalesce(                                                                   +
+     nullif(current_setting('request.jwt.claim.sub', true), ''),               +
+     (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')+
+   )::uuid                                                                     +
+ 
+(1 row)
+```
+
+```bash
+docker exec -i supabase_db_rls-proof-rag psql -U postgres -X -q -c "select extversion from pg_extension where extname = 'vector'"
+```
+
+```
+ extversion 
+------------
+ 0.8.2
+(1 row)
 ```
 
 ## How to run
 
-The stack is started with CLI 3.6.0, not the `supabase` on PATH:
-`export SUPABASE="$HOME/AppData/Local/supabase-cli-3.6.0/supabase.exe"`.
-For the real-token run, the stack was started with `start -x edge-runtime,logflare,vector,studio,imgproxy,realtime,storage-api,mailpit` (only Postgres, Auth, PostgREST, Kong and postgres-meta run), because the image pulls for the other services kept timing out. Auth is the same image either way.
+The stack is started with CLI 3.6.0, not the `supabase` on PATH: `export SUPABASE="$HOME/AppData/Local/supabase-cli-3.6.0/supabase.exe"`. Start it before any `docker exec`, with the services below left out because their image pulls kept timing out (Auth is the same image either way):
 
 ```bash
+"$SUPABASE" start -x edge-runtime,logflare,vector,studio,imgproxy,realtime,storage-api,mailpit
 P="docker exec -i supabase_db_rls-proof-rag psql -U postgres -X -q"
 $P < docs/repro/01_rls_bypass.sql
 # splinter.sql: download from the commit above, check the sha256, then
-(cat docs/repro/02_user_metadata.sql splinter.sql; echo '; rollback;') | $P --csv
-"$SUPABASE" start
+(cat docs/repro/02_user_metadata.sql splinter.sql; echo '; rollback;') | $P --csv > 02.csv
 "$SUPABASE" status -o env      # prints keys; do not paste them anywhere
 uv run python docs/repro/03_f06_real_token.py http://127.0.0.1:54321/auth/v1 "<publishable or anon key>"
 ```
 
-The SQL scripts run in a transaction that is rolled back. They are flawed on purpose and must not be applied anywhere else.
+The SQL scripts run in a transaction that is rolled back. They are flawed on purpose and must not be applied anywhere else. Script 03 signs up a real user in the local `auth.users`; that user persists in the local volume until `supabase db reset`.
 
 ## Which roles bypass RLS
 
@@ -55,7 +73,7 @@ Question: which roles skip RLS on this image?
 (4 rows)
 ```
 
-Result: `postgres` and `service_role` have `rolbypassrls` true; `anon` and `authenticated` do not. The `service_role` count in the next section confirms it reads every row.
+Result: `postgres` and `service_role` have `rolbypassrls` = `t`, `anon` and `authenticated` do not.
 
 ## Which paths skip RLS
 
@@ -79,7 +97,7 @@ Question: for a user who owns 1 of 2 rows, how many rows does each path return? 
 
 ```
 
-Result: the table (1), the `SECURITY INVOKER` function (1) and the `security_invoker` view (1) respect the policy. The `SECURITY DEFINER` function (2) and the plain view (2) leak: both run as the table owner. `service_role` (2) and `postgres` (2) read everything, with `FORCE` on.
+Result: the `SECURITY DEFINER` function and the plain view return both rows, while the table, invoker function and invoker view return one; `service_role` and `postgres` read both rows because the table owner here is `postgres`, which has `rolbypassrls` = `t`, so `FORCE` does not bind it (the pgTAP FORCE test in `supabase/tests/access_test.sql` covers an owner without BYPASSRLS).
 
 ## auth.uid() and request.jwt.claims
 
@@ -93,7 +111,7 @@ Question: does `auth.uid()` read the `sub` set through `set_config('request.jwt.
 
 ```
 
-Result: yes, it returns the `sub` that was set. Direct DB code can therefore set claims with `set_config(..., true)` inside the transaction.
+Result: it returns the `sub` that was set.
 
 ## Default privileges in public
 
@@ -111,57 +129,49 @@ Question: do new objects in `public` get grants for the API roles by default?
 (6 rows)
 ```
 
-Result: they do. On CLI 3.6.0 with this image, new tables, sequences and functions created by `postgres` or `supabase_admin` in `public` are granted to `anon`, `authenticated` and `service_role`. The trial on the older 17.11 image did the same, so the expectation that CLI 3.6.0 would stop doing it did not hold. Every table in `public` needs RLS, or an explicit revoke.
+Result: on CLI 3.6.0 with this image, default ACLs for `postgres` and `supabase_admin` in `public` grant `anon`, `authenticated` and `service_role` on new tables, sequences and functions, which differs from the expectation that 3.6.0 would stop doing so.
 
 ## F06: user_metadata in the JWT
 
 Question: can a user read tenant 2's row through a policy that reads `auth.jwt() -> 'user_metadata'`?
 
+Rows come from `grep -E '^(form,|jwt form|definer helper form|"sql form|ERROR)' 02.csv`; the same output is used in the next two sections. It removes the Splinter rows and the other result sets, and psql prints the header again for each `select`; the `ERROR` line is the no-grant SQL-form query (psql prints no header for it).
+
 ```
 form,rows_read
 jwt form,{2}
-```
-
-Splinter 0015 on the same transaction:
-
-```
-rls_references_user_metadata,RLS references user metadata,ERROR,EXTERNAL,{SECURITY},Detects when Supabase Auth user_metadata is referenced insecurely in a row level security (RLS) policy.,Table \`public.f06_jwt\` has a row level security policy \`f06_jwt_read\` that references Supabase Auth \`user_metadata\`. \`user_metadata\` is editable by end users and should never be used in a security context.,https://supabase.com/docs/guides/database/database-linter?lint=0015_rls_references_user_metadata,"{""name"": ""f06_jwt"", ""type"": ""table"", ""schema"": ""public""}",rls_references_user_metadata_public_f06_jwt_f06_jwt_read
-```
-
-Result: the user reads row 2, which belongs to tenant 2. Splinter 0015 (`rls_references_user_metadata`) flags this policy, and only this one (1 match across the three tables).
-
-## F06: user_metadata through SQL
-
-Question: does a policy that reads `auth.users.raw_user_meta_data` leak the same way?
-
-```
-auth_users_has_rls
-t
 form,rows_read
-form,rows_read
+definer helper form,{2}
 ERROR:  permission denied for table users
 form,rows_read
 "sql form, with grant on auth.users",
 ```
 
-Result: without a grant on `auth.users` the query fails with `permission denied for table users`. With the grant, the policy returns no rows (empty result), because `auth.users` has RLS on (`auth_users_has_rls` is `t`) and the user cannot see the row. The direct SQL form is not a leak on this stack.
+Splinter rows, from `grep -E '^(rls_references_user_metadata|[a-z_]*security_definer_function_executable),' 02.csv`:
+
+```
+rls_references_user_metadata,RLS references user metadata,ERROR,EXTERNAL,{SECURITY},Detects when Supabase Auth user_metadata is referenced insecurely in a row level security (RLS) policy.,Table \`public.f06_jwt\` has a row level security policy \`f06_jwt_read\` that references Supabase Auth \`user_metadata\`. \`user_metadata\` is editable by end users and should never be used in a security context.,https://supabase.com/docs/guides/database/database-linter?lint=0015_rls_references_user_metadata,"{""name"": ""f06_jwt"", ""type"": ""table"", ""schema"": ""public""}",rls_references_user_metadata_public_f06_jwt_f06_jwt_read
+anon_security_definer_function_executable,Public Can Execute SECURITY DEFINER Function,WARN,EXTERNAL,{SECURITY},"Detects `SECURITY DEFINER` functions that are callable without signing in. Revoke `EXECUTE`, switch the function to `SECURITY INVOKER`, or move it out of your exposed API schema if it is not meant to be public.",Function `public.f06_tenant()` can be executed by the `anon` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/f06_tenant`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.,https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable,"{""name"": ""f06_tenant"", ""schema"": ""public"", ""language"": ""sql"", ""arguments"": """", ""security_definer"": true}",anon_security_definer_function_executable_public_f06_tenant_
+authenticated_security_definer_function_executable,Signed-In Users Can Execute SECURITY DEFINER Function,WARN,EXTERNAL,{SECURITY},"Detects `SECURITY DEFINER` functions that are callable by signed-in users. Revoke `EXECUTE`, switch the function to `SECURITY INVOKER`, or move it out of your exposed API schema if signed-in users should not call it.",Function `public.f06_tenant()` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/f06_tenant`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.,https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable,"{""name"": ""f06_tenant"", ""schema"": ""public"", ""language"": ""sql"", ""arguments"": """", ""security_definer"": true}",authenticated_security_definer_function_executable_public_f06_tenant_
+```
+
+Result: the `jwt form` row reads `{2}` (tenant 2's row), and the `rls_references_user_metadata` row names only `public.f06_jwt` (see the Splinter rows above).
+
+## F06: user_metadata through SQL
+
+Question: does a policy that reads `auth.users.raw_user_meta_data` leak the same way?
+
+The output is the filtered block in the previous section: the query without a grant on `auth.users` fails with `ERROR:  permission denied for table users`, and the query with the grant (last row, `"sql form, with grant on auth.users"`) returns an empty `rows_read`.
+
+Result: in this configuration (this user, this grant) the SQL form reads no tenant 2 row.
 
 ## F06: user_metadata in a definer helper
 
 Question: does the same read leak when it goes through a `SECURITY DEFINER` helper?
 
-```
-definer helper form,{2}
-```
+The output is the filtered block and Splinter rows in the "F06: user_metadata in the JWT" section: the `definer helper form` row reads `{2}`, and `anon_security_definer_function_executable` and `authenticated_security_definer_function_executable` name `public.f06_tenant()`; the only `rls_references_user_metadata` row is for `public.f06_jwt`.
 
-Splinter on the helper:
-
-```
-anon_security_definer_function_executable -> Function `public.f06_tenant()`
-authenticated_security_definer_function_executable -> Function `public.f06_tenant()`
-```
-
-Result: the user reads row 2. Lint 0015 does not match it (only `f06_jwt_read` matched above). The definer-function lints (`anon_security_definer_function_executable`, `authenticated_security_definer_function_executable`) do match `public.f06_tenant()`. This is confirmed.
+Result: the helper form reads tenant 2's row, lint 0015 does not match it, and the definer-function lints do.
 
 ## F06 with a real token
 
@@ -173,8 +183,8 @@ old token after update: 1
 token after refresh:    2
 ```
 
-Result: the old token keeps `1`; the refreshed token carries `2`. A user can set their own tenant claim through the Auth API, so `user_metadata` must never decide access.
+Result: on this stack (gotrue v2.199.0) the old token keeps `1` and the refreshed token carries `2`.
 
 ## pgvector 1.0.0 (C2)
 
-The pgvector 1.0.0 changelog (2026-12-08) reads "Enabled iterative index scans by default for HNSW". Recall measured at "default" settings is therefore not comparable across 1.0.0. This stack runs pgvector 0.8.2, where iterative scans are off by default.
+The pgvector 1.0.0 changelog (2026-12-08) reads "Enabled iterative index scans by default for HNSW" ([CHANGELOG.md](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)). Recall measured at "default" settings is therefore not comparable across 1.0.0. This stack's `extversion` is 0.8.2 (see Versions).
