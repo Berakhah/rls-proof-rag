@@ -39,6 +39,8 @@ def test_git_dirty_is_none_outside_a_repo(tmp_path):
 def test_env_record_takes_the_postgres_image_from_the_environment(monkeypatch):
     monkeypatch.setenv("RLSPROOF_PG_IMAGE", "pgvector/pgvector@sha256:abc")
     assert env_record("0.8.0", "17.2", "abc1234")["postgres_image"] == "pgvector/pgvector@sha256:abc"
+    monkeypatch.setenv("RLSPROOF_PG_IMAGE", "")  # what make passes when there is no rlsp-pg container
+    assert env_record("0.8.0", "17.2", "abc1234")["postgres_image"] is None
     monkeypatch.delenv("RLSPROOF_PG_IMAGE")
     assert env_record("0.8.0", "17.2", "abc1234")["postgres_image"] is None
 
