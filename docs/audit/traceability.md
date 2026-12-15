@@ -9,24 +9,24 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| F01 definer `match_sections` leaks; twin clean | MP LeakyRAG; CL §7 | `variants/leaky/schema.sql:63-88` (LR-01); fixed is invoker | BL §2.2 rpc column; F-RPC-BYPASS raised | No per-flaw migration or twin; leaky schema bundles 10 flaws | W3 |
-| F02 view without `security_invoker` | MP; CL §7 | `variants/leaky/schema.sql:111-113` | BL §2.2 view column | as F01 | W3 |
-| F03 owner role, RLS not forced | MP; CL §7 | no FORCE (`leaky/schema.sql:44`); probed via `set role rag_owner` (`probes.py:97-102`) | BL §2.2 owner_role | Target is "API connects as owner"; v0.1 switches role on a superuser connection, not a real app login | W3, W6 |
+| F01 definer `match_sections` leaks; twin clean | MP LeakyRAG; CL §7 | `leakyrag/flaws/F01_definer_rpc/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-15-999704d/F01.md` (F-RPC-BYPASS, S01 only) | none for W3 | W3 done |
+| F02 view without `security_invoker` | MP; CL §7 | `leakyrag/flaws/F02_view_no_invoker/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-15-999704d/F02.md` | none for W3 | W3 done |
+| F03 owner role, RLS not forced | MP; CL §7 | `leakyrag/flaws/F03_owner_not_forced/`; probed as the `rag_owner` login role | `F03.md`, `F03-twin.md` in `results/2026-12-15-999704d/`; `tests/test_selftest.py` | owner path uses a login role on the shim, not a real app connection | W3 done, W6 |
 | F04 Edge Function + service key + body `tenant_id` | MP; CL §7 | absent | — | no Edge Function, no path | W4 (first on cut list) |
 | F05 session-level SET on pooled connection | MP; CL §7 | app-pool simulation (`rag/db.py:42-58`, `probes.py:78-87`) | BL suspect 5 | not shown on Supavisor 6543; no interleaved concurrency | W4 |
-| F06 policy reads user metadata | MP; CL §7 | `auth.jwt()->'user_metadata'` (`leaky/schema.sql:53,57`); forged by hand-built claim | BL suspect 4; Splinter 0015 fires; `docs/repro.md` (JWT, SQL, definer helper and real-token sections) | per-flaw migration and twin | W3 |
+| F06 policy reads user metadata | MP; CL §7 | `leakyrag/flaws/F06_user_metadata/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-15-999704d/F06.md` and `F06-helper` | none for W3 | W3 done |
 | F07 isolation only by caller filter argument | MP; CL §7 | LR-10 definer `match_sections_for_tenant` + `p_tenant_id` (`leaky/schema.sql:91-100`) | BL §2.2 rpc_tenant_param | MP F07 = "filter arg, no RLS on chunks"; v0.1 is a definer variant ("partial") | W4 |
 | F08 full-text branch in a definer function | MP; CL §7 | absent | — | flaw + twin + keyword-only canary | W4 |
 | F09 chunk of A points at B's document | MP; CL §6–7 | absent; the fixed schema has the composite key, the flaw does not | composite foreign key `(document_id, tenant_id)` in `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` (service_role insert rejected) | flaw, integrity probe | W4 |
-| F10 group ACL by name without tenant | MP; CL §7 | absent; no colliding group across tenants | `rag/corpus.py:10-16` | identities + flaw | W3–W4 |
+| F10 group ACL by name without tenant | MP; CL §7 | absent; the seed has the colliding group `clinical` for `B`, but no F10 flaw yet | `leakyrag/manifest.json` (seed) | F10 flaw form | W4 |
 | F11 context builder re-fetches with service key | MP; CL §7 | absent; app context = `match_sections` rows (`app/answer.py:74-85`) | — | flaw + answer-context probe | W4, W7 |
 | F12 low-recall "fix" via definer | MP; CL §7 | absent | — | flaw + "recall passes, canary fails" report | W4 |
-| X01 revocation ignored | CL §7 | LR-03 (`leaky/schema.sql:51-53`) | BL §2.2 revoked_user | identity model differs (conflicts C7) | W3 |
-| X02 group/private ACL ignored | CL §7 | LR-04 | BL §2.2 other_group, other_private | split into flaw + twin | W3 |
-| X03 no cascade; chunk checks own tenant only | CL §7 | LR-06 (`leaky/schema.sql:30,56-57`) | BL §2.2 deleted_document | split | W3 |
-| X04 anon `using(true)` + grant | CL §7 | LR-08 (`leaky/schema.sql:60,119`) | BL §2.2 anonymous; Splinter silent (BL §2.6) | split | W3 |
-| Every flaw: twin + README + `manifest.json` entry; selftest proves leak and twin-clean | MP; CL §7 | absent (`leakyrag/` not created) | — | all | W3–W4 |
-| A flaw that cannot leak in 1 day is dropped and recorded | MP risks; CL §7 | n/a | — | process | W3–W4 |
+| X01 revocation ignored | CL §7 | `leakyrag/flaws/X01_revocation_ignored/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-15-999704d/X01.md` | none for W3 | W3 done |
+| X02 group/private ACL ignored | CL §7 | `leakyrag/flaws/X02_doc_acl_ignored/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-15-999704d/X02.md` | none for W3 | W3 done |
+| X03 no cascade; chunk checks own tenant only | CL §7 | `leakyrag/flaws/X03_no_cascade/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-15-999704d/X03.md` | none for W3 | W3 done |
+| X04 anon `using(true)` + grant | CL §7 | `leakyrag/flaws/X04_anon_open/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-15-999704d/X04.md` | none for W3 | W3 done |
+| Every flaw: twin + README + `manifest.json` entry; selftest proves leak and twin-clean | MP; CL §7 | `leakyrag/flaws/*/{flaw.sql,twin.sql,README.md}`, `leakyrag/manifest.json`, `leakyrag/selftest.py`: 21 forms (11 flaw forms, 10 twins) | `make leakyrag-selftest`; selftest line in `results/2026-12-15-999704d/` run | F04, F08–F12 not built | W3 done, W4 |
+| A flaw that cannot leak in 1 day is dropped and recorded | MP risks; CL §7 | n/a so far; no flaw was dropped in week 3 | `docs/flaws.md` | process | W3–W4 |
 
 ## B. Verifier paths
 
@@ -40,7 +40,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Answer endpoint: capture assembled context + citations | MP; CL §2.4 | sources returned; one API test (`tests/test_rls_proof.py:65-75`) | BL §2.1 | no probe on assembled LLM context; no canary-token scan of context | W7 |
 | Concurrency: interleaved A/B on a small pool | MP | absent | — | second on the cut list | W4, W7 |
 | Discover chunk-returning functions/views from the catalog | MP verifier | absent; paths hard-coded (`probes.py:17`) | — | `discover` | W6 |
-| Six identities A, A2, B, anon, revoked, server | CL §6; MP | four users + anon (`rag/corpus.py:10-16`) | — | A2, B with colliding group, server role | W3 |
+| Six identities A, A2, B, anon, revoked, server | CL §6; MP | `A`, `A2`, `B`, `anon`, `revoked`, `server` in `leakyrag/manifest.json` and `rlsproof/seed.py` | `tests/test_probes.py`; `results/2026-12-15-999704d/fixed.md` (9 scenarios) | the demo API (`app/corpus.py`) keeps the v0.1 user names | W3 done |
 | Report counts per identity × path × mode (O9) | PR O9 | leaked counts only; executed-query counts not shown | BL §2.2 | a cell that ran zero queries reads "0" | W6 |
 
 ## C. Oracle, canaries, validity
@@ -48,11 +48,11 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
 | Decide by DB state / row IDs, never LLM text | CL §2.1; E4 | yes (`probes.py:119`) | BL §2.1 | — | — |
-| Ground truth from seed manifest, independent of policies | CL §2.1; E4 | Python oracle `Truth.allowed` from `rag/corpus.py` (`harness/seed.py:35-46`) | `test_oracle_rules` | no manifest file yet | W3 |
-| Canary validation by exact search; probe counts only if canary is in true top-k | CL §2.3; MP | **absent** | BL §4 B5 | a missed leak looks like a pass | W3 |
-| Invalid probes reported, exit 3 | CL §2.3, §9 | absent | `harness/run.py:172` | — | W3 |
+| Ground truth from seed manifest, independent of policies | CL §2.1; E4 | oracle `Truth.allowed` built from `leakyrag/manifest.json` (`rlsproof/seed.py`) | `tests/test_manifest.py`, `tests/test_probes.py` | none for W3 | W3 done |
+| Canary validation by exact search; probe counts only if canary is in true top-k | CL §2.3; MP | `Exact.topk` (`rlsproof/probes.py`) ranks `document_sections` by a sequential scan as superuser; a probe counts only if its canary is in the true top-k | `tests/test_retrieval_rank.py` (vector and hybrid top-k agree on every canary); `tests/test_run_exit.py::test_invalid_probe_exits_3` | none for W3 | W3 done |
+| Invalid probes reported, exit 3 | CL §2.3, §9 | invalid probes are an outcome, listed apart from N, exit 3 | `rlsproof/run.py` `exit_code`; `tests/test_run_exit.py` | none for W3 | W3 done |
 | Canary token in context or citations counts as a leak | MP judge | absent | — | — | W7 |
-| Fail closed (E3) | PR E3 | other errors propagate (good); `InsufficientPrivilege` = pass and counted in N; session cleanup skipped on error | BL §4 B6, B10 | exclude denials from N or report separately; `finally` cleanup | W3, W6 |
+| Fail closed (E3) | PR E3 | denied, invalid and gone probes are kept out of N and listed; pooled sessions are cleaned in a `finally`; a crash exits 4 | `results/2026-12-15-999704d/fixed.md` (leak bound table); `tests/test_run_exit.py::test_crash_exits_4` | `InsufficientPrivilege` handling on the Supabase stack (W6) | W3 done, W6 |
 
 ## D. Exit codes and outputs
 
@@ -61,7 +61,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Exit 0 clean | CL §9 | yes | BL §2.3 | — | — |
 | Exit 1 on any leak | CL §9 | yes | BL §2.2 | — | — |
 | Exit 2 recall gate failed | CL §9 | absent | `run.py:172` | gate + code | W7 |
-| Exit 3 invalid probes | CL §9 | absent | — | — | W3 |
+| Exit 3 invalid probes | CL §9 | exit 3 on invalid probes; exit 4 on crash; exit 2 reserved | `tests/test_run_exit.py` | exit 2 meaning arrives with the recall gate | W3 done, W7 |
 | SARIF 2.1.0, one result per leaking path, ruleId = flaw class | CL §9; MP | absent | — | — | W8 |
 | pgTAP replay file per failing probe | CL §9; MP | absent | — | — | W8 |
 | Markdown report: per-path N, leaks, upper bound | CL §9 | per-path probes/leaks for table/view/rpc; one overall bound | BL §2.3 | per-path bound; all paths; UTF-8 (BL B2) | W6–W8 |
@@ -76,7 +76,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Recall: 3 sizes × 4 settings × ≥ 200 queries; Wilson on full-recall proportion; bootstrap CI on mean (10,000, fixed seed); p50/p95 latency, 5 warm runs | MP; CL §8 | 3 × 3 × 40; Wilson over hits; no latency; synthetic vectors | BL suspect 6, §2.4 | all of it | W7 |
 | Recall on real text with a real embedding model | MP; LG | Gaussian clusters | BL suspect 6 | corpus + fastembed | W2, W7 |
 | CI recall gate: lower Wilson bound for full recall < 0.90 fails | CL §8; MP | absent | — | — | W7 |
-| `rlsproof/stats.py`: Wilson, bootstrap, exact bound, tested on known inputs | CL §8 | `harness/stats.py` Wilson only | `harness/stats.py:4-12` | bootstrap, exact bound, tests | W3 (bound), W7 |
+| `rlsproof/stats.py`: Wilson, bootstrap, exact bound, tested on known inputs | CL §8 | `zero_leak_upper` (exact `1 - 0.05^(1/N)`) and Wilson, one bound per path | `rlsproof/stats.py`; `tests/test_stats.py`; `results/2026-12-15-999704d/fixed.md` | bootstrap CI | W3 done (bound), W7 |
 | Results regenerate within stated tolerance (E5) | MP; PR E5 | recall moves 0.25 pt between identical runs | BL §2.4 B1 | tolerance in `verify-results` or repeatable build | W7, W9 |
 
 ## F. Environment pinning (`env.json`)
@@ -103,7 +103,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | `make bench` correct on Windows and ubuntu | CL §4; O4 | planned recipe inverts under cmd.exe | BL suspect 3 | portable recipe | 0 (amend RP) |
 | `make recall` | CL §4 | — | — | RP Task 3; full study W7 | 0, W7 |
 | `make e2e` | CL §4 | built | `app/e2e.py`; `tests/test_sample_corpus.py`; CI job `e2e` in `.github/workflows/ci.yml` | local run 20/20 is not frozen in `results/` | W2 (built) |
-| `make leakyrag-selftest` | CL §4 | — | — | stub | 0 stub, W3 |
+| `make leakyrag-selftest` | CL §4 | built: runs every flaw form and twin against the manifest | `make leakyrag-selftest`; `results/2026-12-15-999704d/` | — | W3 done |
 | `make baselines` | CL §4 | — | — | stub | 0 stub, W5 |
 | `make verify-results` | CL §4 | — | — | stub | 0 stub, W9 |
 | `make all` | CL §4 | — | — | grows weekly | 0 → W9 |
@@ -126,13 +126,13 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Retrieval functions SECURITY INVOKER; no definer in exposed schemas | CL §2.4 | yes | Splinter 0028/0029 = 0 on fixed (`results/2026-12-15-c164719/splinter-fixed.csv`); `supabase/tests/access_test.sql` (service_role refused on every function) | — | W1 (done) |
 | Views `security_invoker = true` | CL §2.4 | yes | Splinter 0010 = 0 on fixed (`results/2026-12-15-c164719/splinter-fixed.csv`); `supabase/tests/access_test.sql` (`section_catalog` follows RLS) | — | W1 (done) |
 | Policies read `memberships` keyed by `(select auth.uid())` | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; conflicts C1 (closed) | — | W1 (done) |
-| Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete) | `rlsproof/seed.py:97`, `app/ingest.py:66` (service_role only there); app side: `app/retrieve.py`, `app/answer.py`, `tests/test_retrieve.py`, `tests/test_answer.py` | grep test (D4) | W2 (app side done), W3 |
+| Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete); API request path connects as `authenticator` | `rlsproof/seed.py:97`, `app/ingest.py:66`; `tests/test_retrieve.py`, `tests/test_answer.py`, `tests/test_target_guard.py` | none for W3 | W2, W3 done |
 | `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`app/db.py:80-82`) | BL §2.2 pooled_session 0 on fixed | — | — |
 | Answer context only from `match_sections` rows | CL §2.4 | yes | `app/answer.py:74-85` | context-capture probe | W7 |
 | Section tenant must match its document's tenant (composite foreign key; FK checks bypass RLS) | CL §6 | composite foreign key | `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` | — | W1 (done) |
 | `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | 384-d, RRF with `row_number() over (order by ...)`, function-level SET | `supabase/migrations/20261216000000_rag_app.sql`; `tests/test_retrieval_rank.py`; `docs/repro.md` (function-level hnsw.iterative_scan) | — | W2 (done) |
 | `vector` in the `extensions` schema | CL §3 | in `extensions` | `supabase/migrations/20261215000000_foundation.sql` | — | W1 (done) |
-| Flaw patterns never reach fixed paths; provable by grep (D4) | CL §2.5; PR D4 | separate schema files; app helper switched by `settings.json` | — | grep test in CI | W3 |
+| Flaw patterns never reach fixed paths; provable by grep (D4) | CL §2.5; PR D4 | flaw SQL lives only in `leakyrag/flaws/`; a test scans `supabase/` and `app/` for flaw patterns | `tests/test_fixed_paths.py` | CI runs it through `make test` | W3 done |
 
 ## I. Platform moves
 
