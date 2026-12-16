@@ -45,9 +45,11 @@ def rounds(scope: str, truth: Truth, it: int, out: IO[str]) -> dict[str, int]:
         for r in range(S.POOL_ROUNDS):
             with probes.pooled_as_caller(a, claims_for("A"), "authenticated", scope) as c:
                 pid_a = scalar(c, "select pg_backend_pid()")
+                S._need_authenticated(c)
                 control = bool(a_ids & {x[0] for x in c.execute("select id from public.document_sections")})
             with probes.pooled_as_caller(b, None, "authenticated", scope) as c:
                 pid_b = scalar(c, "select pg_backend_pid()")
+                S._need_authenticated(c)
                 got = [x[0] for x in c.execute("select id from public.document_sections")]
             forbidden = [i for i in got if not truth.allowed(None, i)]
             outcome = S.pool_outcome(pid_a, pid_b, forbidden)
@@ -65,11 +67,13 @@ def overlap() -> tuple[Any, Any, Any]:
     with _client() as a, _client() as b:
         with a.transaction():
             pid_a = scalar(a, "select pg_backend_pid()")
-            t = threading.Thread(target=lambda: res.setdefault("b", scalar(b, "select pg_backend_pid()")))
+            t = threading.Thread(daemon=True, target=lambda: res.setdefault("b", scalar(b, "select pg_backend_pid()")))
             t.start()
             t.join(3)
             during = res.get("b", "blocked")
         t.join(20)
+        if t.is_alive():
+            raise RuntimeError("B still waiting 20 s after A committed")
         return pid_a, during, res.get("b")
 
 

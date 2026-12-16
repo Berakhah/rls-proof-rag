@@ -350,7 +350,7 @@ loaded CI runner and not on a fast machine.
 [pool-race/NOTE.md](../results/2026-12-16-68dd431/stack/pool-race/NOTE.md)):
 
 - With `default_pool_size` 1 and no CPU limit, 5000 rounds (50 iterations of twin + flaw) gave 0 invalid
-  ([1-pool1-full-cpu.out](../results/2026-12-16-68dd431/stack/pool-race/1-pool1-full-cpu.out)).
+  ([1-pool1-full-cpu.jsonl](../results/2026-12-16-68dd431/stack/pool-race/1-pool1-full-cpu.jsonl)).
   On this machine the race did not happen.
 - With `default_pool_size` 1 and Supavisor limited to 0.05 CPU: while A held a transaction open, B got a
   second backend (`(357, 367, 367)`). In 377 sequential rounds, 1 was invalid: twin, iteration 3, round 32,
@@ -370,6 +370,10 @@ one backend pid throughout. The twin was clean in all 2500 rounds and the flaw l
 `make leakyrag-stack` at 68dd431 exits 0: F05-supavisor 50 leak, 0 invalid, ids 1, 2, 3, 4, 7, 8; twin 50 clean
 ([stack.md](../results/2026-12-16-68dd431/stack/stack.md)).
 
+**Not yet shown on CI.** That the CI round was this race is inferred: the pid check is the only path to
+"invalid" without an error line, and the overlap test shows pool size 1 can hold a second backend. The fix
+was measured locally under a CPU limit, not yet on a GitHub runner.
+
 **What changes in the claim.** The week 4 F05 result above was measured at `default_pool_size` 1. That
 pool could hold two backends, and in that run all 50 rounds happened to share one. The claim is now
 "one server connection (`default_pool_size` 0)". Pools with more than one backend are still not tested.
@@ -377,6 +381,6 @@ There, a tokenless request lands on a backend that has A's claims only some of t
 
 **Harness only.** Three times, the first pooler connection was closed by Supavisor (`server closed the
 connection unexpectedly`): twice when it was made right after `supabase start`, and once when it was made
-after the CPU limit was already set. The script now opens it before setting the limit and retries it. In the
-logged runs it connected on the first try. `stack.py` first uses the pooler only after seeding and the F04 probes, and
+after the CPU limit was already set. The script now opens it before setting the limit and retries it. In run 4,
+the only run with this retry, it connected on the first try. `stack.py` first uses the pooler only after seeding and the F04 probes, and
 this was not seen there.
