@@ -140,8 +140,8 @@ TDD; no test needs an LLM.
 ## Files
 
 New: `rlsproof/recall_corpus.py`, `rlsproof/recall_agree.py`, `docs/methodology.md`,
-`tests/test_stats.py`, `tests/test_recall.py`, `tests/test_recall_agree.py`.
-Changed: `rlsproof/recall.py` (mostly rewritten), `rlsproof/stats.py`, `rlsproof/run.py`
+`tests/test_recall.py`, `tests/test_recall_agree.py`.
+Changed: `rlsproof/recall.py` (mostly rewritten), `rlsproof/stats.py`, `tests/test_stats.py`, `rlsproof/run.py`
 (gate, precedence, argparse exit, report section, outputs), `rlsproof/results.py` (`SEEDS`,
 `SCHEMA_VERSION`, env keys), `tests/test_run_exit.py`, `tests/test_results.py`, `Makefile`,
 `.github/workflows/ci.yml` (cache `.cache/recall`), `.gitignore` if `.cache/recall` is not
