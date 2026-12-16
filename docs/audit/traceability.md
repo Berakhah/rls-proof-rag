@@ -33,16 +33,16 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| PostgREST RPC over HTTP with each identity's JWT | MP verifier | SQL call as role + claims (`probes.py:103-114`) | BL §2.2 | no PostgREST (shim) | W1 (stack), W6 |
-| Views via PostgREST GET | MP | SQL `select … from section_catalog` (`probes.py:94-96`) | BL §2.2 | not HTTP | W6 |
-| Direct SQL, session mode (5432) | MP | direct connection; app role simulated with `set role` | BL §2.2 | not through Supavisor; no real app login | W6 |
-| Direct SQL, transaction mode (6543) | MP | F05 only: `leakyrag/stack.py` probes Supavisor (`default_pool_size` 1) | `results/2026-12-16-44a6039/stack/stack.md` | the verifier's own paths do not use Supavisor | W4 (F05), W6 |
+| PostgREST RPC over HTTP with each identity's JWT | MP verifier | closed (week 6): the verifier sends each identity's real Auth token over PostgREST HTTP to the RPC paths | [results/2026-12-16-a6031fc/stack/tx/fixed.md](results/2026-12-16-a6031fc/stack/tx/fixed.md) (postgrest rows); `tests/test_transports.py` | closed | W6 done |
+| Views via PostgREST GET | MP | closed (week 6): the view path is probed with GET over PostgREST | [results/2026-12-16-a6031fc/stack/tx/fixed.md](results/2026-12-16-a6031fc/stack/tx/fixed.md) (view:public.section_catalog, postgrest); `tests/test_transports.py` | closed | W6 done |
+| Direct SQL, session mode (5432) | MP | closed (week 6): probes run through Supavisor in session mode; the fixed schema shows 0 leaks in 300 probes per path | [results/2026-12-16-a6031fc/stack/session/fixed.md](results/2026-12-16-a6031fc/stack/session/fixed.md); `tests/test_transports.py` | closed | W6 done |
+| Direct SQL, transaction mode (6543) | MP | closed (week 6): probes run through Supavisor in transaction mode on all five retrieval paths; F05 is kept on Supavisor | [results/2026-12-16-a6031fc/stack/tx/fixed.md](results/2026-12-16-a6031fc/stack/tx/fixed.md); [results/2026-12-16-a6031fc/stack/stack.md](results/2026-12-16-a6031fc/stack/stack.md) | closed | W6 done |
 | Edge Function path | MP | F04 only, on a scratch Supabase stack (`leakyrag/stack.py`) | `results/2026-12-16-44a6039/stack/stack.md` | one user (B); not a verifier path for arbitrary functions | W4 (F04), W7 |
 | Answer endpoint: capture assembled context + citations | MP; CL §2.4 | `context` path: a model of the answer step, judged by canary sections in the assembled text | `results/2026-12-16-44a6039/fixed.md` (context N and bound); `results/2026-12-16-44a6039/F11.md` | models the app's rule; does not run `app/answer.py` | W4 (model), W7 |
 | Concurrency: interleaved A/B on a small pool | MP | absent | — | second on the cut list | W4, W7 |
-| Discover chunk-returning functions/views from the catalog | MP verifier | absent; paths hard-coded (`probes.py:17`) | — | `discover` | W6 |
+| Discover chunk-returning functions/views from the catalog | MP verifier | closed (week 6): `rlsproof/discover.py` lists chunk-returning tables, views and functions from the catalog and the report lists discovered, ignored and not-probed paths | [results/2026-12-16-a6031fc/fixed.md](results/2026-12-16-a6031fc/fixed.md) (Discovered paths); `tests/test_discover.py` | closed | W6 done |
 | Six identities A, A2, B, anon, revoked, server | CL §6; MP | `A`, `A2`, `B`, `anon`, `revoked`, `server` in `leakyrag/manifest.json` and `rlsproof/seed.py` | `tests/test_probes.py`; `results/2026-12-16-44a6039/fixed.md` (10 scenarios) | the demo API (`app/corpus.py`) keeps the v0.1 user names | W3 done |
-| Report counts per identity × path × mode (O9) | PR O9 | leaked counts only; executed-query counts not shown | BL §2.2 | a cell that ran zero queries reads "0" | W6 |
+| Report counts per identity × path × mode (O9) | PR O9 | closed (week 6): each cell shows probes sent, N, denied, invalid and gone; a cell that sent nothing reads "0 sent" | [results/2026-12-16-a6031fc/fixed.md](results/2026-12-16-a6031fc/fixed.md) (Probe matrix and Leak bound table) | closed | W6 done |
 
 ## C. Oracle, canaries, validity
 
@@ -53,7 +53,7 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 | Canary validation by exact search; probe counts only if canary is in true top-k | CL §2.3; MP | `Exact.topk` (`rlsproof/probes.py`) ranks `document_sections` by a sequential scan as superuser; a probe counts only if its canary is in the true top-k | `tests/test_retrieval_rank.py` (vector and hybrid top-k agree on every canary); `tests/test_run_exit.py::test_invalid_probe_exits_3` | none for W3 | W3 done |
 | Invalid probes reported, exit 3 | CL §2.3, §9 | invalid probes are an outcome, listed apart from N, exit 3 | `rlsproof/run.py` `exit_code`; `tests/test_run_exit.py` | none for W3 | W3 done |
 | Canary token in context or citations counts as a leak | MP judge | context only: the `context` path builds the text a model of the answer step would send (`build_context` in `rlsproof/probes.py`: `match_sections` rows, plus pinned documents read as `service_role` under F11) and counts as leaked every canary section whose token is in that text and that the caller may not read | `results/2026-12-16-44a6039/fixed.md` (context N and bound); `results/2026-12-16-44a6039/F11.md` | a model, not `app/answer.py`; citations not covered | W4 (context model), W7 |
-| Fail closed (E3) | PR E3 | denied, invalid and gone probes are kept out of N and listed; pooled sessions are cleaned in a `finally`; a crash exits 4 | `results/2026-12-16-44a6039/fixed.md` (leak bound table); `tests/test_run_exit.py::test_crash_exits_4` | `InsufficientPrivilege` handling on the Supabase stack (W6) | W3 done, W6 |
+| Fail closed (E3) | PR E3 | denied, invalid and gone probes are kept out of N and listed; pooled sessions are cleaned in a `finally`; a crash exits 4 | `results/2026-12-16-44a6039/fixed.md` (leak bound table); `tests/test_run_exit.py::test_crash_exits_4`; [results/2026-12-16-a6031fc/stack/tx/fixed.md](results/2026-12-16-a6031fc/stack/tx/fixed.md) (denied probes listed apart on the Supabase stack) | closed | W3, W6 done |
 
 ## D. Exit codes and outputs
 
@@ -73,7 +73,7 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
 | Detection grid 4 tools × 12 flaws: caught / missed / FP on twin; versions + dates | MP; LG | absent; one manual Splinter run | BL §2.6 | runners, pins, twins | W5 |
-| Leak bound ≥ 3,000 probes, per path with own N, exact formula | MP; CL §8 | 3,000 randomised attempts over all paths (main and nightly; 300 on pull requests); exact `1 - 0.05^(1/N)` per path; denied, invalid and gone probes out of N, so N per path is 201 to 253 | `results/2026-12-16-44a6039/fixed.md` (Leak bound table) | if the requirement means 3,000 per path, N per path is far below it | W6–W7 |
+| Leak bound ≥ 3,000 probes, per path with own N, exact formula | MP; CL §8 | exact `1 - 0.05^(1/N)` per path and transport, N = 300 valid probes each (`PROBES` default); denied, invalid and gone probes are out of N | [results/2026-12-16-a6031fc/fixed.md](results/2026-12-16-a6031fc/fixed.md) (Leak bound table); [results/2026-12-16-a6031fc/stack/tx/fixed.md](results/2026-12-16-a6031fc/stack/tx/fixed.md); [results/2026-12-16-a6031fc/stack/session/fixed.md](results/2026-12-16-a6031fc/stack/session/fixed.md) | N is per path and transport, 300 each, not 3,000 per path | W6 done (N per path) |
 | Recall: 3 sizes × 4 settings × ≥ 200 queries; Wilson on full-recall proportion; bootstrap CI on mean (10,000, fixed seed); p50/p95 latency, 5 warm runs | MP; CL §8 | 3 × 3 × 40; Wilson over hits; no latency; synthetic vectors | BL suspect 6, §2.4 | all of it | W7 |
 | Recall on real text with a real embedding model | MP; LG | Gaussian clusters | BL suspect 6 | corpus + fastembed | W2, W7 |
 | CI recall gate: lower Wilson bound for full recall < 0.90 fails | CL §8; MP | absent | — | — | W7 |
@@ -140,7 +140,7 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| Shim → real Supabase auth (CLI stack, `supabase test db`, pgTAP) | CL §3, §5; MP W1 | `supabase/migrations/`, `supabase/tests/access_test.sql`, `make pgtap`, CI `pgtap` job; the verifier still uses `db/00_supabase_shim.sql` | BL §1 | probes do not run on the CLI stack | W1 (pgTAP done), W6 |
+| Shim → real Supabase auth (CLI stack, `supabase test db`, pgTAP) | CL §3, §5; MP W1 | closed for week 6: the verifier's probes run on the Supabase CLI stack over PostgREST and Supavisor; plain-Postgres runs still use the shim | [results/2026-12-16-a6031fc/stack/stack.md](results/2026-12-16-a6031fc/stack/stack.md); [results/2026-12-16-a6031fc/stack/tx/fixed.md](results/2026-12-16-a6031fc/stack/tx/fixed.md) | closed | W1, W6 done |
 | Splinter run on the real stack for the grid | MP W5 | runs on the shim with partial lint coverage | BL suspect 8 | — | W5 |
 | 256-d hashing → 384-d fastembed `BAAI/bge-small-en-v1.5` | CL §3; MP | app: fastembed 0.10.0 `BAAI/bge-small-en-v1.5`, file sha256 pinned; verifier: 384-d hashing | `app/embed.py`; `tests/test_embed.py`; `results/2026-12-15-c164719/env.json` (`embed_model`) | — | W2 (done) |
 | LLM only for the demo answer; verifier and tests need none | CL §3 | yes (extractive default) | BL §2.1 ran with no key | — | — |

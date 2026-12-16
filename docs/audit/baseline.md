@@ -155,7 +155,7 @@ installed in `public`, not `extensions`.
 | B8 | `rag/embed.py`, schema `vector(256)` | 256-d hashing; CLAUDE.md §3 says fastembed 384-d. `RAG_EMBEDDER=fastembed` projects 384→256 with a random matrix. |
 | B9 | `variants/fixed/schema.sql` | Policies use `memberships` lookups, not `auth.jwt()->'app_metadata'` (see conflicts C1). No `(select …)` wrap. No tenant-match trigger on sections (CLAUDE.md §6). `match_sections` has no `SET hnsw.iterative_scan`. Columns `visibility/group_name` vs §6 `acl_groups[]/sensitivity`. |
 | B10 | `harness/probes.py:87` | `pooled_session` cleans the session only on the success path; an exception leaves session claims on the shared connection for the next probe. |
-| B11 | `rag/answer.py:46-47` | App swallows `InsufficientPrivilege` and returns "could not find". Fine for the app; the verifier must not reuse it. |
+| B11 | `rag/answer.py:46-47` | App swallows `InsufficientPrivilege` and returns "could not find". Fine for the app; the verifier must not reuse it. Closed in week 6: the verifier maps a refusal to denied or invalid by the D5 rule and keeps it out of N (`tests/test_transports.py`; [fixed.md](../../results/2026-12-16-a6031fc/fixed.md)). |
 | B12 | `requirements.txt` | Loose `>=` pins, no lockfile; `fastembed` absent. |
 | B13 | CI | 3,000 probes on every push; no lint/type job; one job; no `env.json`. |
 | B14 | `LICENSE`, README | Apache-2.0; ledger "Definition of done" says MIT (conflicts C4). |
