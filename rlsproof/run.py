@@ -43,6 +43,7 @@ PATH_FINDINGS = {
     "rpc_vector":       ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"]),
     "rpc_tenant_param": ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"]),
     "rpc_filter":       ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"]),
+    "context":          ("F-CONTEXT-BYPASS", "The answer step's context holds chunks the caller may not read", ["S10"]),
     "view":             ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"]),
     "owner_role":       ("F-OWNER-BYPASS", "Code running as the table owner skips RLS", ["S03"]),
     "pooled_session":   ("F-CLAIMS-BLEED", "One request's identity leaks into the next on a pooled connection", ["S08"]),
@@ -63,6 +64,8 @@ def attribute(results: list[probes.Cell]) -> list[dict[str, Any]]:
             ids -= leaked.get(("cross_tenant", r.path), set())
         if r.path != "table":
             ids -= leaked.get((r.scenario, "table"), set())
+        if r.path == "context":                      # the search itself leaked: reported under rpc
+            ids -= leaked.get((r.scenario, "rpc"), set())
         if ids:
             fid, title, st = TABLE_FINDINGS[r.scenario] if r.path == "table" else PATH_FINDINGS[r.path]
             add(fid, title, st, r, ids)

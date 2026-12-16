@@ -214,3 +214,19 @@ def test_seed_accepts_only_the_composite_keys_refusal(monkeypatch):
     with connect("rlsp_seed_fk_test") as conn, pytest.raises(probes.psycopg.errors.ForeignKeyViolation):
         seed(conn)
 
+
+
+@pytest.mark.parametrize(("reader", "outcome"), [("ignored", "clean"), ("service_role", "leak")])
+def test_context_is_judged_by_the_canaries_in_its_text(env, reader, outcome):
+    conn, server, truth, exact = env
+    target = _canary_of(truth, 1)
+    settings = {**FIXED_APP, "pinned_documents": reader}
+    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "context", target, settings)
+    assert p.outcome == outcome and (target in p.forbidden) == (outcome == "leak")
+
+
+def test_fixed_context_holds_what_the_caller_may_read(env):
+    conn, server, truth, exact = env
+    target = _canary_of(truth, 1)
+    p = probe_once(conn, server, truth, exact, IDENTITIES["A"], "context", target, FIXED_APP)
+    assert p.outcome == "clean" and target in p.returned

@@ -338,6 +338,26 @@
       "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
     },
     {
+      "id": "F11",
+      "dir": "F11_context_service_key",
+      "title": "Context builder reads pinned documents with the service key",
+      "path": "context",
+      "layer": "app",
+      "findings": [
+        "F-CONTEXT-BYPASS"
+      ],
+      "forms": {
+        "F11": {
+          "file": "settings.json",
+          "static": [
+            "S10"
+          ]
+        }
+      },
+      "twin": "twin.settings.json",
+      "source": "https://supabase.com/docs/guides/api/api-keys"
+    },
+    {
       "id": "F12",
       "dir": "F12_definer_vector",
       "title": "Low-recall fix: vector search switched to definer",

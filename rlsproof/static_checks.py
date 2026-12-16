@@ -85,4 +85,7 @@ def run(conn: psycopg.Connection, settings: dict[str, Any]) -> list[StaticFindin
     if settings.get("claims_scope") != "local":
         out.append(StaticFinding("S08", "app request helper",
                                  "JWT claims are set per session, not per transaction (set_config(..., false))."))
+    # S10 app-layer: the answer step must not read documents with the service key.
+    if settings.get("pinned_documents") == "service_role":
+        out.append(StaticFinding("S10", "app context builder", "Pinned documents are read as service_role, which skips RLS."))
     return out

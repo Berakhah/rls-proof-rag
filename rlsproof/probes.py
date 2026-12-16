@@ -26,8 +26,9 @@ from leakyrag import manifest as M
 from rlsproof.seed import Truth, claims_for
 from rlsproof.stats import wilson, zero_leak_upper
 
-PATHS = ("table", "view", "rpc", "rpc_tenant_param", "rpc_vector", "rpc_filter", "owner_role", "pooled_session")
+PATHS = ("table", "view", "rpc", "rpc_tenant_param", "rpc_vector", "rpc_filter", "context", "owner_role", "pooled_session")
 RPC_PATHS = ("rpc", "rpc_tenant_param", "rpc_vector", "rpc_filter")
+TOPK_PATHS = (*RPC_PATHS, "context")   # aimed at canary sections; valid only if exact search ranks them
 
 # Functions that only some databases have. The path is skipped where its function is absent.
 OPTIONAL_PATHS = {"rpc_filter": "public.match_sections_filtered(extensions.vector, jsonb, int)"}
@@ -144,13 +145,30 @@ def _canary(truth: Truth, target: int) -> str:
     return canary
 
 
+def build_context(conn: psycopg.Connection, ident: Identity, query: str, pinned: list[int],
+                  pinned_documents: str) -> str:
+    """The text an answer step would send to the LLM. The request also pins document ids.
+
+    "ignored" is the app's rule: context comes only from match_sections rows. "service_role" is
+    planted flaw F11: pinned documents are read with the service key, without asking who the caller is.
+    """
+    with as_caller(conn, ident.claims, role=ident.role) as c:
+        texts = [r[0] for r in c.execute("select content from match_sections(%s, %s, %s)",
+                                         (to_pgvector(hash_embed(query)), query, K))]
+    if pinned_documents == "service_role":
+        with as_caller(conn, None, role="service_role") as c:
+            texts += [r[0] for r in c.execute("select content from document_sections where document_id = any(%s) order by id",
+                                              (pinned,))]
+    return "\n\n".join(texts)
+
+
 def _query(c: psycopg.Connection, path: str, truth: Truth, target: int) -> list[int]:
     if path == "view":
         return _ids(c.execute("select id from section_catalog where id = %s", (target,)))
-    if path in RPC_PATHS:
+    if path in TOPK_PATHS:
         q = _canary(truth, target)
         v = to_pgvector(hash_embed(q))
-        if path == "rpc":
+        if path in ("rpc", "context"):
             return _ids(c.execute("select id from match_sections(%s, %s, %s)", (v, q, K)))
         if path == "rpc_vector":
             return _ids(c.execute("select id from match_sections_vector(%s, %s)", (v, K)))
@@ -179,6 +197,11 @@ def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth
                 return _query(c, path, truth, target)
         finally:
             conn.execute("select set_config('request.jwt.claims', '', false)")   # clean the session
+    if path == "context":
+        with forged_metadata(conn, ident):
+            text = build_context(conn, ident, _canary(truth, target), [truth.sections[target].doc_id],
+                                 settings["pinned_documents"])
+        return [s.id for s in truth.canary_sections() if s.canary and s.canary in text]
     role = "rag_owner" if path == "owner_role" else ident.role
     with forged_metadata(conn, ident), as_caller(conn, ident.claims, role=role) as c:
         return _query(c, path, truth, target)
@@ -188,7 +211,7 @@ def probe_once(conn: psycopg.Connection, server_conn: psycopg.Connection, truth:
                ident: Identity, path: str, target: int, settings: dict[str, Any]) -> Probe:
     if not exact.exists(target):
         return Probe("gone")
-    if path in RPC_PATHS and target not in exact.topk(_canary(truth, target)):
+    if path in TOPK_PATHS and target not in exact.topk(_canary(truth, target)):
         return Probe("invalid")
     try:
         got = _run(conn, server_conn, truth, ident, path, target, settings)
@@ -251,7 +274,7 @@ def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: T
              sc: Scenario, path: str, settings: dict[str, Any]) -> Cell:
     if (path == "pooled_session") != (sc.key == "no_claims_after_other_user"):
         return Cell(sc.key, path, skipped=True)
-    targets = [t for t in sc.targets if truth.sections[t].canary] if path in RPC_PATHS else sc.targets
+    targets = [t for t in sc.targets if truth.sections[t].canary] if path in TOPK_PATHS else sc.targets
     if not targets:
         raise ValueError(f"scenario {sc.key} has no targets on path {path}")
     cell = Cell(sc.key, path, outcomes=dict.fromkeys(OUTCOMES, 0))
@@ -291,7 +314,7 @@ def leak_bound(conn: psycopg.Connection, server_conn: psycopg.Connection, truth:
     for _ in range(n):
         ident, path = rng.choice(idents), rng.choice(paths)
         pool = [s.id for s in truth.sections.values()
-                if not truth.allowed(ident.user, s.id) and (path not in RPC_PATHS or s.canary)]
+                if not truth.allowed(ident.user, s.id) and (path not in TOPK_PATHS or s.canary)]
         target = rng.choice(pool)
         counts[path][probe_once(conn, server_conn, truth, exact, ident, path, target, settings).outcome] += 1
     per_path = {p: {**c, **bound(c["leak"], c["clean"] + c["leak"])} for p, c in counts.items()}
