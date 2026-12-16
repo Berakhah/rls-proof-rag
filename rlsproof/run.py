@@ -87,7 +87,7 @@ def write_env(out_dir: Path, env: dict[str, Any], variant: str, leak_probes: int
 
 def run(target: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
     form = None if target == "fixed" else M.forms()[target]
-    settings: dict[str, Any] = {"claims_scope": "local", **(form.settings if form else {})}
+    settings: dict[str, Any] = {**probes.FIXED_APP, **(form.settings if form else {})}
     db = "rlsp_" + target.lower().replace("-", "_")
     create_database(db, extra=[form.sql] if form and form.sql else [])
     conn = connect(db)
@@ -102,9 +102,9 @@ def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, serv
                 leak_probes: int, recall: bool, out_dir: Path, sha: str | None) -> dict[str, Any]:
     exact = probes.Exact(conn)
     statics = static_checks.run(conn, settings)
-    results = probes.run_all(conn, server_conn, truth, exact, settings["claims_scope"])
+    results = probes.run_all(conn, server_conn, truth, exact, settings)
     findings = attribute(results)
-    bound = probes.leak_bound(conn, server_conn, truth, exact, leak_probes, settings["claims_scope"]) if leak_probes else None
+    bound = probes.leak_bound(conn, server_conn, truth, exact, leak_probes, settings) if leak_probes else None
     invalid = sum(c.outcomes.get("invalid", 0) for c in results) + (bound["invalid"] if bound else 0)
     report = {
         "variant": variant,

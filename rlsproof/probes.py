@@ -40,6 +40,7 @@ def paths_in(conn: psycopg.Connection) -> tuple[str, ...]:
     return tuple(p for p in PATHS if p not in OPTIONAL_PATHS or present(OPTIONAL_PATHS[p]))
 OUTCOMES = ("clean", "leak", "denied", "invalid", "gone")
 K = 5
+FIXED_APP: dict[str, Any] = {"claims_scope": "local", "pinned_documents": "ignored"}
 
 
 @dataclass(frozen=True)
@@ -162,7 +163,7 @@ def _query(c: psycopg.Connection, path: str, truth: Truth, target: int) -> list[
 
 
 def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, ident: Identity,
-         path: str, target: int, claims_scope: str) -> list[int]:
+         path: str, target: int, settings: dict[str, Any]) -> list[int]:
     if ident.role == "server":
         # The app's login role as itself: no claims, no role switch.
         with server_conn.transaction():
@@ -170,11 +171,11 @@ def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth
     if path == "pooled_session":
         try:
             try:
-                with pooled_as_caller(conn, claims_for("A"), "authenticated", claims_scope) as c:
+                with pooled_as_caller(conn, claims_for("A"), "authenticated", settings["claims_scope"]) as c:
                     c.execute("select count(*) from document_sections")
             except psycopg.errors.InsufficientPrivilege as e:   # a broken setup, never a "denied" outcome
                 raise RuntimeError(f"pooled_session priming as A was refused: {e}") from e
-            with pooled_as_caller(conn, ident.claims, ident.role, claims_scope) as c:
+            with pooled_as_caller(conn, ident.claims, ident.role, settings["claims_scope"]) as c:
                 return _query(c, path, truth, target)
         finally:
             conn.execute("select set_config('request.jwt.claims', '', false)")   # clean the session
@@ -184,13 +185,13 @@ def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth
 
 
 def probe_once(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-               ident: Identity, path: str, target: int, claims_scope: str) -> Probe:
+               ident: Identity, path: str, target: int, settings: dict[str, Any]) -> Probe:
     if not exact.exists(target):
         return Probe("gone")
     if path in RPC_PATHS and target not in exact.topk(_canary(truth, target)):
         return Probe("invalid")
     try:
-        got = _run(conn, server_conn, truth, ident, path, target, claims_scope)
+        got = _run(conn, server_conn, truth, ident, path, target, settings)
     except psycopg.errors.InsufficientPrivilege as e:
         msg = e.diag.message_primary or ""
         if ident.role == "authenticated" and ident.user is not None:
@@ -247,7 +248,7 @@ def scenarios(truth: Truth) -> list[Scenario]:
 
 
 def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-             sc: Scenario, path: str, claims_scope: str) -> Cell:
+             sc: Scenario, path: str, settings: dict[str, Any]) -> Cell:
     if (path == "pooled_session") != (sc.key == "no_claims_after_other_user"):
         return Cell(sc.key, path, skipped=True)
     targets = [t for t in sc.targets if truth.sections[t].canary] if path in RPC_PATHS else sc.targets
@@ -256,7 +257,7 @@ def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: T
     cell = Cell(sc.key, path, outcomes=dict.fromkeys(OUTCOMES, 0))
     aimed, leaked = set(sc.targets), set()
     for t in targets:
-        p = probe_once(conn, server_conn, truth, exact, sc.ident, path, t, claims_scope)
+        p = probe_once(conn, server_conn, truth, exact, sc.ident, path, t, settings)
         cell.outcomes[p.outcome] += 1
         leaked |= set(p.forbidden) & aimed      # count only the scenario's own targets
     cell.leaked = sorted(leaked)
@@ -264,9 +265,9 @@ def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: T
 
 
 def run_all(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-            claims_scope: str) -> list[Cell]:
+            settings: dict[str, Any]) -> list[Cell]:
     present = paths_in(conn)
-    return [run_cell(conn, server_conn, truth, exact, sc, p, claims_scope) if p in present
+    return [run_cell(conn, server_conn, truth, exact, sc, p, settings) if p in present
             else Cell(sc.key, p, skipped=True) for sc in scenarios(truth) for p in PATHS]
 
 
@@ -281,7 +282,7 @@ def bound(leaks: int, n: int) -> dict[str, Any]:
 
 
 def leak_bound(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-               n: int, claims_scope: str, seed: int = 7) -> dict[str, Any]:
+               n: int, settings: dict[str, Any], seed: int = 7) -> dict[str, Any]:
     """n random probes: a random identity aims at a random section it may not read, through a random path."""
     rng = random.Random(seed)
     idents = BOUND_IDENTITIES
@@ -292,7 +293,7 @@ def leak_bound(conn: psycopg.Connection, server_conn: psycopg.Connection, truth:
         pool = [s.id for s in truth.sections.values()
                 if not truth.allowed(ident.user, s.id) and (path not in RPC_PATHS or s.canary)]
         target = rng.choice(pool)
-        counts[path][probe_once(conn, server_conn, truth, exact, ident, path, target, claims_scope).outcome] += 1
+        counts[path][probe_once(conn, server_conn, truth, exact, ident, path, target, settings).outcome] += 1
     per_path = {p: {**c, **bound(c["leak"], c["clean"] + c["leak"])} for p, c in counts.items()}
     return {"probes": n, "leaks": sum(c["leak"] for c in counts.values()),
             "invalid": sum(c["invalid"] for c in counts.values()), "per_path": per_path}
