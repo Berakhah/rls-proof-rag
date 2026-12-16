@@ -7,8 +7,11 @@ benchmark measures per-tenant recall@10 of the RLS-filtered HNSW query against a
 """
 from __future__ import annotations
 
+import csv
 import io
 import json
+import re
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -17,7 +20,105 @@ import psycopg
 
 from app.db import as_caller, connect, create_database, scalar
 from app.embed import DIM
-from rlsproof.stats import wilson
+from rlsproof.stats import bootstrap_mean_ci, wilson
+
+SETTINGS: dict[str, dict[str, Any]] = {
+    "ef40": {"hnsw.ef_search": 40},                       # pgvector default
+    "ef200": {"hnsw.ef_search": 200},                     # audit C6: 200, not 400
+    "iterative": {"hnsw.iterative_scan": "relaxed_order"},  # what match_sections ships
+}
+PARTIAL = ("partial_rls", "partial_literal")
+GATED = "iterative"
+FOR_TENANT = "for_tenant"     # match_sections_for_tenant short results; not a recall cell
+GATE_FLOOR = 0.90
+CSV_FIELDS = ["tenant", "rows", "setting", "queries", "mean_recall", "mean_lo", "mean_hi",
+              "full_rate", "full_lo", "full_hi", "short_rate", "short_lo", "short_hi",
+              "p50_ms", "p95_ms", "index_used", "gated"]
+_INT_FIELDS = {"rows", "queries"}
+_STR_FIELDS = {"tenant", "setting", "index_used", "gated"}
+
+
+def query_row(tenant: str, setting: str, query_id: int, got: list[int], truth: list[int],
+              latency_ms: list[float]) -> dict[str, Any]:
+    if not truth:
+        raise ValueError(f"empty ground truth for {tenant}/{setting}/q{query_id}: recall is undefined")
+    return {"tenant": tenant, "setting": setting, "query_id": query_id, "got": got, "truth": truth,
+            "hits": len(set(got) & set(truth)), "full": set(truth) <= set(got),
+            "short": len(got) < len(truth), "latency_ms": latency_ms}
+
+
+def summarize(rows: list[dict[str, Any]], tenant_rows: dict[str, int],
+              index_used: dict[tuple[str, str], bool], seed: int, resamples: int = 10_000) -> list[dict[str, Any]]:
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for r in rows:
+        if r["setting"] != FOR_TENANT:
+            groups.setdefault((r["tenant"], r["setting"]), []).append(r)
+    cells = []
+    for (tenant, setting), rs in groups.items():
+        n = len(rs)
+        recalls = [r["hits"] / len(r["truth"]) for r in rs]
+        full, short = sum(r["full"] for r in rs), sum(r["short"] for r in rs)
+        lat = [x for r in rs for x in r["latency_ms"]]
+        mlo, mhi = bootstrap_mean_ci(recalls, resamples, seed)
+        flo, fhi = wilson(full, n)
+        slo, shi = wilson(short, n)
+        cells.append({
+            "tenant": tenant, "rows": tenant_rows[tenant], "setting": setting, "queries": n,
+            "mean_recall": sum(recalls) / n, "mean_lo": mlo, "mean_hi": mhi,
+            "full_rate": full / n, "full_lo": flo, "full_hi": fhi,
+            "short_rate": short / n, "short_lo": slo, "short_hi": shi,
+            "p50_ms": float(np.percentile(lat, 50)), "p95_ms": float(np.percentile(lat, 95)),
+            "index_used": ("yes" if index_used[(tenant, setting)] else "no") if setting in PARTIAL else "",
+            "gated": "yes" if setting == GATED else "no",
+        })
+    return cells
+
+
+def recall_gate(cells: list[dict[str, Any]]) -> list[str]:
+    """Tenants whose shipped-setting cell has a lower Wilson bound for full recall below 0.90."""
+    gated = [c for c in cells if c["gated"] == "yes"]
+    if not gated:
+        raise ValueError("no gated cell: the recall gate cannot pass without measuring the shipped setting")
+    return [c["tenant"] for c in gated if c["full_lo"] < GATE_FLOOR]
+
+
+def short_rates(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        if r["setting"] == FOR_TENANT:
+            s = out.setdefault(r["tenant"], {"short": 0, "queries": 0})
+            s["short"] += r["short"]
+            s["queries"] += 1
+    for s in out.values():
+        s["rate"] = s["short"] / s["queries"]
+        s["lo"], s["hi"] = wilson(s["short"], s["queries"])
+    return out
+
+
+def explain_summary(plan: str) -> dict[str, float]:
+    """Top-node totals of an EXPLAIN (ANALYZE, BUFFERS) text plan."""
+    ex = re.search(r"Execution Time: ([\d.]+) ms", plan)
+    if ex is None:
+        raise ValueError("not EXPLAIN ANALYZE output: no Execution Time")
+    buf = re.search(r"Buffers: shared(?: hit=(\d+))?(?: read=(\d+))?", plan)  # first one is the top node
+    return {"execution_ms": float(ex.group(1)),
+            "shared_hit": int(buf.group(1) or 0) if buf else 0,
+            "shared_read": int(buf.group(2) or 0) if buf else 0,
+            "rows_removed_by_filter": sum(int(m) for m in re.findall(r"Rows Removed by Filter: (\d+)", plan))}
+
+
+def write_csv(path: Path, cells: list[dict[str, Any]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        w.writeheader()
+        w.writerows(cells)
+
+
+def read_csv(path: Path) -> list[dict[str, Any]]:
+    with path.open(newline="", encoding="utf-8") as f:
+        return [{k: (v if k in _STR_FIELDS else int(v) if k in _INT_FIELDS else float(v)) for k, v in row.items()}
+                for row in csv.DictReader(f)]
+
 
 BENCH_TENANTS = {10: ("tiny", 0.005), 11: ("small", 0.03), 12: ("large", 0.25)}
 FILLER_TENANT = 13
