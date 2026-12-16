@@ -1674,7 +1674,7 @@ def form_verdict(reports: dict[str, dict[str, Any]]) -> int:
 
 Add `exit_code` to the existing `from rlsproof.run import ...` line in `leakyrag/stack.py`; `form_verdict` uses it.
 
-If Task 0 F-a showed the session-mode config does not take effect: delete the second `start`, cut `supavisor-session` (D1), remove it from `STACK_TRANSPORTS` and the manifest, and record it in `docs/repro.md`.
+Task 0 F-a found that in session mode the pooler refuses every client at `default_pool_size` 0 (`EMAXCONNSESSION`), so the scratch config's 0 cannot be reused. Amended rule: `set_pool_mode` for session also sets `default_pool_size` to 1 or more; the first pooler connect retries for a bounded time (pooler start-up). If it still cannot connect, delete the second `start`, cut `supavisor-session` (D1), remove it from `STACK_TRANSPORTS` and the manifest, and record it in `docs/repro.md`.
 
 `baselines/run.py`: delete `prepare`, add `from leakyrag.stack import prepare` (its return value is ignored there). `Makefile` `leakyrag-stack`: `export STACK_SET ?= all` and `export PROBES`.
 
