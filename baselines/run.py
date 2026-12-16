@@ -97,7 +97,7 @@ def report(out: Path, runs: dict[str, dict[str, ToolResult]]) -> int:
     total = len({k[0] for k in cells})
     verdict = "BLOCKED: error cells, no kill-point call" if blocked else f"missed {len(misses)} of {total}: {misses}"
     if not blocked:
-        unt = grid.untested(cells)
+        unt = grid.untested(cells, mapping)
         verdict += f"\n  tested and missed: {[m for m in misses if m not in unt]}\n  not tested by some tool: {unt}"
     (out / "summary.txt").write_text(verdict + "\n", encoding="utf-8")
     print(f"{verdict}\nwrote {out / 'grid.csv'}")

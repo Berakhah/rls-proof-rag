@@ -35,14 +35,15 @@ def missed(cells: dict[tuple[str, str, str], str]) -> tuple[list[str], bool]:
     return out, "error" in cells.values()
 
 
-def untested(cells: dict[tuple[str, str, str], str]) -> list[str]:
-    """Missed flaws where an uncaught form has an inapplicable cell: the miss may be a tool not testing."""
+def untested(cells: dict[tuple[str, str, str], str], mapping: dict[str, Any]) -> list[str]:
+    """Missed flaws where an uncaught form has an inapplicable cell for a tool that has checks mapped for it."""
     out = []
     for flaw in missed(cells)[0]:
-        by_form: dict[str, list[str]] = {}
-        for (f, form, _tool), value in cells.items():
+        by_form: dict[str, list[tuple[str, str]]] = {}
+        for (f, form, tool), value in cells.items():
             if f == flaw:
-                by_form.setdefault(form, []).append(value)
-        if any("caught" not in v and "inapplicable" in v for v in by_form.values()):
+                by_form.setdefault(form, []).append((tool, value))
+        if any(all(v != "caught" for _, v in cs) and any(v == "inapplicable" and mapping[flaw].get(t)
+                                                          for t, v in cs) for cs in by_form.values()):
             out.append(flaw)
     return out

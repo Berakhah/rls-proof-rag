@@ -155,9 +155,17 @@ def test_mapping_covers_exactly_the_database_flaws() -> None:
     assert len(mapping) == 13 and all(m["objects"] for m in mapping.values())
 
 
-def test_untested_splits_missed_flaws() -> None:
+def test_untested_counts_only_mapped_tools() -> None:
+    mapping = {"F01": {"splinter": ["a"]}, "F02": {"rlsgrid": ["b"]}, "F03": {},
+               "F07": {"splinter": ["a"], "rlsgrid": ["c"]}}
     cells = {("F01", "F01", "splinter"): "caught",
              ("F02", "F02", "splinter"): "none", ("F02", "F02", "rlsgrid"): "inapplicable",
-             ("F03", "F03", "splinter"): "none", ("F03", "F03", "rlsgrid"): "wrong-reason"}
-    assert grid.missed(cells) == (["F02", "F03"], False)
-    assert grid.untested(cells) == ["F02"]
+             ("F03", "F03", "splinter"): "none", ("F03", "F03", "rlsgrid"): "inapplicable",
+             ("F07", "F07", "splinter"): "caught", ("F07", "F07", "rlsgrid"): "none",
+             ("F07", "F07-b", "splinter"): "none", ("F07", "F07-b", "rlsgrid"): "inapplicable"}
+    missed = grid.missed(cells)[0]
+    unt = grid.untested(cells, mapping)
+    # F03 has no mapped tool, so the inapplicable rlsgrid cell cannot hide a catch
+    assert unt == ["F02", "F07"]
+    tested = [m for m in missed if m not in unt]
+    assert tested == ["F03"] and sorted(tested + unt) == missed
