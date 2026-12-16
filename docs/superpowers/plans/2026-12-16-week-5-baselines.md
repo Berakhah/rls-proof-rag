@@ -63,6 +63,9 @@ Task 4 checks both on the fixed schema and **stops for the user's decision**.
 | D9 | A behavioural catch is a reported forbidden `SELECT` on a flaw object. Write breaches are `wrong-reason` | Every flaw here is a read flaw |
 | D10 | A tool that skips every probe is `inapplicable`: not a catch, not an `error`, reported with counts | A vacuous clean run is not evidence |
 | D11 | F06 and F07 are caught only if every form is caught | A missed form still leaks. Chosen by the user |
+| D12 | If any SupaShield `test` probe returns ERROR, its `test` part is not tested: its findings are dropped and its counts are reported; `audit` and `lint` still count | On the fixed schema anon INSERT probes return ERROR on all four tables and 60 of 80 probes are skipped, so `test` gives no evidence either way. Chosen by the user on 2026-12-16 |
+| D13 | Splinter 0029 on `public.f06_tenant` (F06 helper form) is not a catch for F06 | The flaw is trusting user-editable metadata; the definer setting only hides it. Unlike F07, removing the definer alone does not close the leak. Chosen by the user on 2026-12-16 |
+| D14 | The summary keeps the kill-point count as defined (a flaw with any untested form counts as missed) and splits each missed flaw into "tested and missed" or "not tested" | rlsgrid and SupaShield `test` probed nothing on the fixed schema, so some misses are untested, not undetected. Reporting only. Chosen by the user on 2026-12-16 |
 ```
 
 - [ ] **Step 2: Update wording.** In CLAUDE.md §12 set the phase to `PHASE: 5 — baselines. Exit: make baselines writes grid.csv with no error cell, and docs/decision-wk5.md is committed.` and the design path to the week 5 spec. In both CLAUDE.md §12 and the roadmap plan, change the kill-point sentence to "if baselines miss <= 2 of the 13 database-layer flaws".
@@ -791,13 +794,13 @@ def test_mapping_covers_exactly_the_database_flaws() -> None:
   "F01": {"objects": ["public.match_sections"],
           "splinter": ["authenticated_security_definer_function_executable", "anon_security_definer_function_executable"]},
   "F02": {"objects": ["public.section_catalog"], "splinter": ["security_definer_view"],
-          "rlsgrid": ["breach:SELECT:*"], "supashield": ["leak:*:SELECT"]},
+          "rlsgrid": ["breach:SELECT:*"]},
   "F03": {"objects": ["public.tenants", "public.memberships", "public.documents", "public.document_sections"]},
   "F06": {"objects": ["public.documents", "public.document_sections"], "splinter": ["rls_references_user_metadata"],
           "rlsgrid": ["breach:SELECT:authenticated"], "supashield": ["leak:*:SELECT"]},
   "F07": {"objects": ["public.match_sections_filtered", "public.match_sections_for_tenant"],
           "splinter": ["authenticated_security_definer_function_executable", "anon_security_definer_function_executable"]},
-  "F08": {"objects": ["public.search_sections_fts", "public.match_sections"],
+  "F08": {"objects": ["public.search_sections_fts"],
           "splinter": ["authenticated_security_definer_function_executable", "anon_security_definer_function_executable"]},
   "F09": {"objects": ["public.document_sections"],
           "rlsgrid": ["breach:SELECT:authenticated"], "supashield": ["leak:*:SELECT"]},
@@ -812,7 +815,7 @@ def test_mapping_covers_exactly_the_database_flaws() -> None:
   "X03": {"objects": ["public.document_sections"],
           "rlsgrid": ["breach:SELECT:authenticated"], "supashield": ["leak:*:SELECT"]},
   "X04": {"objects": ["public.document_sections"],
-          "splinter": ["pg_graphql_anon_table_exposed", "rls_policy_always_true"],
+          "splinter": ["pg_graphql_anon_table_exposed"],
           "rlsgrid": ["breach:SELECT:anon"], "supashield": ["leak:anon:SELECT", "lint:ALWAYS_TRUE_USING"]}
 }
 ```

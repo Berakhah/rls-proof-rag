@@ -5,6 +5,8 @@ import pytest
 
 from baselines import grid, run_rlsgrid, run_splinter, run_supashield
 from baselines.common import Finding, ToolResult
+from leakyrag import manifest as M
+from rlsproof.results import ROOT
 
 MAP = {"objects": ["public.documents"], "splinter": ["definer_*"]}
 
@@ -145,3 +147,10 @@ def test_supashield_errored_probe_means_test_part_not_tested() -> None:
 def test_supashield_unreadable_output_raises(parser: Callable[[str], object], out: str) -> None:
     with pytest.raises(ValueError):
         parser(out)
+
+
+def test_mapping_covers_exactly_the_database_flaws() -> None:
+    mapping = json.loads((ROOT / "baselines" / "mapping.json").read_text(encoding="utf-8"))
+    assert set(mapping) == {f["id"] for f in M.flaws() if f["layer"] == "db"}
+    assert len(mapping) == 13 and all(m["objects"] for m in mapping.values())
+

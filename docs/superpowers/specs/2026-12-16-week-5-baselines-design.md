@@ -24,6 +24,8 @@ the kill-point call in `docs/decision-wk5.md`.
 | D10 | A tool that skips every probe is `inapplicable`: not a catch, not an `error`, reported with counts | A vacuous clean run is not evidence |
 | D11 | F06 and F07 are caught only if every form is caught | A missed form still leaks. Chosen by the user |
 | D12 | If any SupaShield `test` probe returns ERROR, its `test` part is not tested: its findings are dropped and its counts are reported; `audit` and `lint` still count | On the fixed schema anon INSERT probes return ERROR on all four tables and 60 of 80 probes are skipped, so `test` gives no evidence either way. Chosen by the user on 2026-12-16 |
+| D13 | Splinter 0029 on `public.f06_tenant` (F06 helper form) is not a catch for F06 | The flaw is trusting user-editable metadata; the definer setting only hides it. Unlike F07, removing the definer alone does not close the leak. Chosen by the user on 2026-12-16 |
+| D14 | The summary keeps the kill-point count as defined (a flaw with any untested form counts as missed) and splits each missed flaw into "tested and missed" or "not tested" | rlsgrid and SupaShield `test` probed nothing on the fixed schema, so some misses are untested, not undetected. Reporting only. Chosen by the user on 2026-12-16 |
 
 ## Layout
 
