@@ -9,12 +9,14 @@ from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from typing import Any, Protocol
 
+import httpx
 import psycopg
 from psycopg import sql as S
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.db import as_caller
+from leakyrag import manifest as M
 from rlsproof.discover import Path
 from rlsproof.identities import Identity, forged_metadata
 
@@ -79,3 +81,77 @@ class SqlTransport:
                 yield
             finally:
                 self.active_forge = None
+
+
+def sign_in(api: str, anon_key: str, user: str, password: str) -> str:
+    r = httpx.post(f"{api}/auth/v1/token", params={"grant_type": "password"}, headers={"apikey": anon_key},
+                   json={"email": f"{user.lower()}@example.test", "password": password}, timeout=30).raise_for_status()
+    token: str = r.json()["access_token"]
+    return token
+
+
+class PostgrestTransport:
+    """PostgREST over HTTP. Identities sign in through Auth; anon uses the anon key.
+    `server` and `no_token` have no PostgREST form (D7): their cells read n/a."""
+
+    name = "postgrest"
+
+    def __init__(self, api: str, anon_key: str, tokens: dict[str, str], db: psycopg.Connection | None,
+                 password: str) -> None:
+        self.api, self.anon_key, self.tokens, self.db, self.password = api, anon_key, tokens, db, password
+        self.identities: frozenset[str] | None = frozenset({"A", "A2", "B", "revoked", "anon", "B_forged"})
+        self.active_forge: str | None = None
+        self.http = httpx.Client(timeout=60)
+
+    def _headers(self, ident: Identity, path: Path) -> dict[str, str]:
+        bearer = self.tokens[ident.user] if ident.user else self.anon_key
+        h = {"apikey": self.anon_key, "Authorization": f"Bearer {bearer}"}
+        if path.schema and path.schema != "public":
+            h["Content-Profile" if path.kind == "rpc" else "Accept-Profile"] = path.schema
+        return h
+
+    def call(self, ident: Identity, path: Path, args: dict[str, Any]) -> list[dict[str, Any]]:
+        h = self._headers(ident, path)
+        if path.kind == "rpc":
+            r = self.http.post(f"{self.api}/rest/v1/rpc/{path.obj}", headers=h, json=args)
+        else:
+            r = self.http.get(f"{self.api}/rest/v1/{path.obj}", headers=h, params={"id": f"eq.{args['id']}"})
+        body = r.json() if r.content else None
+        code = body.get("code") if isinstance(body, dict) else None
+        if r.status_code in (401, 403) and code == "42501":
+            raise Denied(str(body.get("message", "")) if isinstance(body, dict) else "")
+        if not r.is_success:
+            raise RuntimeError(f"postgrest {path.name}: {r.status_code} {code}")
+        if not isinstance(body, list):
+            raise RuntimeError(f"postgrest {path.name}: body is not a JSON array")  # noqa: TRY004 - bad server reply, not a caller type error
+        return body
+
+    @contextmanager
+    def forged(self, ident: Identity) -> Iterator[None]:
+        """B edits his own user_metadata through Auth and gets a new token; put back after the block."""
+        if ident.forge_tenant is None or ident.user is None:
+            yield
+            return
+        if self.db is None:
+            raise RuntimeError("the forge block needs a database connection to restore the user")
+        uid = M.users()[ident.user].uuid
+        before = self.db.execute("select raw_user_meta_data from auth.users where id = %s", (uid,)).fetchone()
+        if before is None:
+            raise RuntimeError(f"user {ident.user} is not in auth.users")
+        try:
+            h = {"apikey": self.anon_key, "Authorization": f"Bearer {self.tokens[ident.user]}"}
+            self.http.put(f"{self.api}/auth/v1/user", headers=h,
+                          json={"data": {"tenant_id": str(ident.forge_tenant)}}).raise_for_status()
+            self.tokens[ident.user] = sign_in(self.api, self.anon_key, ident.user, self.password)
+            self.active_forge = ident.name
+            try:
+                yield
+            finally:
+                self.db.execute("update auth.users set raw_user_meta_data = %s where id = %s", (Jsonb(before[0]), uid))
+                self.tokens[ident.user] = sign_in(self.api, self.anon_key, ident.user, self.password)
+                after = self.db.execute("select raw_user_meta_data from auth.users where id = %s",
+                                        (uid,)).fetchone()
+                if after is None or after[0] != before[0]:
+                    raise RuntimeError(f"restoring {ident.user}'s user_metadata failed")
+        finally:
+            self.active_forge = None

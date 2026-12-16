@@ -1,15 +1,20 @@
 """The parts of the stack check that need no stack."""
+import os
 import re
 import socket
 from pathlib import Path
 
 import httpx
+import psycopg
 import pytest
 
+from app.db import check_target
 from leakyrag import manifest as M
 from leakyrag import stack
 from leakyrag.stack import EDGE_FINDING, Check, verdict
+from rlsproof.identities import B_FORGED
 from rlsproof.seed import Section, Truth
+from rlsproof.transports import PostgrestTransport, sign_in
 
 
 @pytest.mark.parametrize(("checks", "code"), [
@@ -225,3 +230,23 @@ def test_probe_pooler_refuses_a_role_that_skips_rls(monkeypatch):
 def test_render_shows_the_note():
     md = stack.render([Check("F05-supavisor", "record", {"leak": 1}, note="pool size 1")])
     assert "- F05-supavisor: pool size 1" in md
+
+
+_STACK_ENV = ("STACK_API_URL", "STACK_ANON_KEY", "STACK_DB_URL", "STACK_PASSWORD")
+
+
+@pytest.mark.skipif(not all(os.environ.get(k) for k in _STACK_ENV),
+                    reason="needs a running scratch Supabase stack; set by make leakyrag-stack in Task 9")
+def test_postgrest_forge_block_restores_user_metadata():
+    api, anon, db_url, password = (os.environ[k] for k in _STACK_ENV)
+    check_target(db_url)
+    uid = M.users()["B"].uuid
+    with psycopg.connect(db_url, autocommit=True) as db:
+        def meta():
+            return db.execute("select raw_user_meta_data from auth.users where id = %s", (uid,)).fetchone()
+
+        before = meta()
+        t = PostgrestTransport(api, anon, {"B": sign_in(api, anon, "B", password)}, db=db, password=password)
+        with t.forged(B_FORGED):
+            assert meta() != before
+        assert meta() == before

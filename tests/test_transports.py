@@ -1,12 +1,13 @@
 """Only a privilege refusal becomes Denied; every other error propagates (spec D5)."""
+import httpx
 import psycopg
 import pytest
 
 from app.db import connect, connect_app, create_database
 from rlsproof.discover import Path
-from rlsproof.identities import IDENTITIES
+from rlsproof.identities import B_FORGED, IDENTITIES
 from rlsproof.seed import seed
-from rlsproof.transports import Denied, SqlTransport
+from rlsproof.transports import Denied, PostgrestTransport, SqlTransport
 
 DB = "rlsp_transport_test"
 
@@ -50,3 +51,107 @@ def test_role_switch_refusal_is_not_denied(sql):
     bad = SqlTransport("sql", sql.server_conn, None, server_role="rlsp_not_granted")
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         bad.call(IDENTITIES["server"], t, {"id": 1})
+
+RPC = Path("rpc:public.match_sections", "rpc", "public", "match_sections")
+
+
+def _pg(handler):
+    t = PostgrestTransport("http://api.test", "anon-key", {"A": "tok"}, db=None, password="x")
+    t.http = httpx.Client(transport=httpx.MockTransport(handler))
+    return t
+
+
+def test_403_with_42501_is_denied():
+    t = _pg(lambda r: httpx.Response(403, json={"code": "42501", "message": "permission denied"}))
+    with pytest.raises(Denied):
+        t.call(IDENTITIES["A"], RPC, {})
+
+
+@pytest.mark.parametrize("status", [404, 500])
+def test_other_statuses_raise(status):
+    t = _pg(lambda r: httpx.Response(status, json={"code": "PGRST202", "message": "not found"}))
+    with pytest.raises(RuntimeError, match=str(status)):
+        t.call(IDENTITIES["A"], RPC, {})
+
+
+def test_body_must_be_a_json_array():
+    t = _pg(lambda r: httpx.Response(200, json={"id": 1}))
+    with pytest.raises(RuntimeError, match="not a JSON array"):
+        t.call(IDENTITIES["A"], RPC, {})
+
+
+def test_rows_come_back_unchanged_with_int_ids():
+    t = _pg(lambda r: httpx.Response(200, json=[{"id": 7, "content": "x"}]))
+    rows = t.call(IDENTITIES["A"], RPC, {})
+    assert rows == [{"id": 7, "content": "x"}] and isinstance(rows[0]["id"], int)
+
+
+def test_schema_profile_header():
+    seen: dict[str, str] = {}
+
+    def h(r):
+        seen.update(r.headers)
+        return httpx.Response(200, json=[])
+
+    _pg(h).call(IDENTITIES["A"], Path("rpc:api.f", "rpc", "api", "f"), {})
+    assert seen["content-profile"] == "api"
+
+
+def test_anon_sends_the_anon_key_as_bearer():
+    seen: dict[str, str] = {}
+
+    def h(r):
+        seen.update(r.headers)
+        return httpx.Response(200, json=[])
+
+    _pg(h).call(IDENTITIES["anon"], RPC, {})
+    assert seen["authorization"] == "Bearer anon-key"
+
+
+class _StubDb:
+    """Stands in for the auth.users reads and the restore write."""
+
+    def __init__(self) -> None:
+        self.meta: object = {}
+
+    def execute(self, q, params):
+        if q.startswith("update"):
+            self.meta = params[0].obj
+        return self
+
+    def fetchone(self):
+        return (self.meta,)
+
+
+def test_postgrest_forge_block_sets_and_clears_active_forge(monkeypatch):
+    calls: list[str] = []
+
+    def h(r):
+        calls.append(f"{r.method} {r.url.path}")
+        return httpx.Response(200, json={})
+
+    monkeypatch.setattr("rlsproof.transports.sign_in", lambda *a: "new-tok")
+    t = PostgrestTransport("http://api.test", "anon-key", {"B": "tok"}, db=_StubDb(), password="x")
+    t.http = httpx.Client(transport=httpx.MockTransport(h))
+    assert t.active_forge is None
+    with t.forged(B_FORGED):
+        assert t.active_forge == "B_forged" and t.tokens["B"] == "new-tok"
+    assert t.active_forge is None
+    assert calls == ["PUT /auth/v1/user"]
+    with t.forged(IDENTITIES["B"]):
+        assert t.active_forge is None
+
+
+def test_postgrest_forge_block_clears_active_forge_when_restore_fails(monkeypatch):
+    class _LostDb(_StubDb):
+        def execute(self, q, params):
+            if q.startswith("update"):
+                self.meta = {"tenant_id": "1"}     # the restore did not take
+            return self
+
+    monkeypatch.setattr("rlsproof.transports.sign_in", lambda *a: "new-tok")
+    t = PostgrestTransport("http://api.test", "anon-key", {"B": "tok"}, db=_LostDb(), password="x")
+    t.http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
+    with pytest.raises(RuntimeError, match="restoring B"), t.forged(B_FORGED):
+        pass
+    assert t.active_forge is None

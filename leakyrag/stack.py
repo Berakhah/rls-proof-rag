@@ -34,6 +34,7 @@ from rlsproof import probes
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_INVALID, EXIT_LEAK
 from rlsproof.seed import Truth, claims_for, delete_document, seed
+from rlsproof.transports import sign_in
 
 CLI = os.environ.get("SUPABASE", "supabase")
 PROJECT = "rls-proof-rag-leaky"
@@ -133,13 +134,6 @@ def create_users(api: str, service_key: str, password: str) -> None:
     for u in M.users().values():
         body = {"id": str(u.uuid), "email": f"{u.name.lower()}@example.test", "password": password, "email_confirm": True}
         httpx.post(f"{api}/auth/v1/admin/users", headers=headers, json=body, timeout=30).raise_for_status()
-
-
-def sign_in(api: str, anon_key: str, user: str, password: str) -> str:
-    r = httpx.post(f"{api}/auth/v1/token", params={"grant_type": "password"}, headers={"apikey": anon_key},
-                   json={"email": f"{user.lower()}@example.test", "password": password}, timeout=30).raise_for_status()
-    token: str = r.json()["access_token"]
-    return token
 
 
 def probe_edge(name: str, expect: str, function: str, api: str, anon_key: str, token: str, truth: Truth,
