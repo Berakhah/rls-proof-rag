@@ -89,6 +89,11 @@ def flaws() -> list[dict[str, Any]]:
     return out
 
 
+def stack_flaws() -> list[dict[str, Any]]:
+    """Flaws that need the real Supabase stack: `make leakyrag-stack`, not the self-test."""
+    return [f for f in flaws() if f.get("stack")]
+
+
 def _form(fid: str, flaw: str, twin: bool, path: str, file: Path, findings: frozenset[str],
           static: frozenset[str]) -> Form:
     if file.suffix == ".json":
@@ -99,6 +104,8 @@ def _form(fid: str, flaw: str, twin: bool, path: str, file: Path, findings: froz
 def forms() -> dict[str, Form]:
     out: dict[str, Form] = {}
     for f in flaws():
+        if f.get("stack"):
+            continue
         d = FLAWS / f["dir"]
         for fid, spec in f["forms"].items():
             out[fid] = _form(fid, f["id"], False, spec.get("path", f["path"]), d / spec["file"],

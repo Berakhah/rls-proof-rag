@@ -6,7 +6,7 @@ PROBES ?= 3000
 PG_IMAGE ?= pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
 
-.PHONY: setup lint db test pgtap probe bench recall all e2e leakyrag-selftest baselines verify-results
+.PHONY: setup lint db test pgtap probe bench recall all e2e leakyrag-selftest leakyrag-stack baselines verify-results
 
 setup:
 	uv sync --locked
@@ -34,6 +34,11 @@ probe:
 # Every flaw form must leak exactly as leakyrag/manifest.json says, every twin must be clean.
 leakyrag-selftest:
 	$(PY) -m leakyrag.selftest
+
+# F04 and F05 on Supavisor: starts a scratch Supabase project, probes it, removes it.
+leakyrag-stack: export SUPABASE := $(SUPABASE)
+leakyrag-stack:
+	$(PY) -m leakyrag.stack
 
 # The same, plus the randomised leak bound per form; reports go to results/<date>-<sha>/.
 bench:

@@ -209,6 +209,25 @@
       "source": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
     },
     {
+      "id": "F04",
+      "dir": "F04_edge_service_key",
+      "title": "Edge Function uses the service key and trusts the body's tenant_id",
+      "path": "edge_function",
+      "layer": "edge",
+      "stack": true,
+      "findings": [
+        "F-EDGE-SERVICE-KEY"
+      ],
+      "forms": {
+        "F04": {
+          "file": "index.ts",
+          "static": []
+        }
+      },
+      "twin": "twin.ts",
+      "source": "https://supabase.com/docs/guides/functions/auth"
+    },
+    {
       "id": "F05",
       "dir": "F05_session_claims",
       "title": "Claims set per session on a pooled connection",

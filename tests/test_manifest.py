@@ -43,9 +43,10 @@ def test_manifest_types():
         assert isinstance(d["canary"], str) and d["canary"] and isinstance(d["tenant"], int)
 
 
+from leakyrag.stack import EDGE_FINDING
 from rlsproof.run import PATH_FINDINGS, TABLE_FINDINGS
 
-KNOWN_FINDINGS = {v[0] for v in (*TABLE_FINDINGS.values(), *PATH_FINDINGS.values())}
+KNOWN_FINDINGS = {v[0] for v in (*TABLE_FINDINGS.values(), *PATH_FINDINGS.values())} | {EDGE_FINDING}
 KNOWN_STATIC = {f"S{i:02d}" for i in range(1, 11)}
 
 
@@ -55,7 +56,7 @@ def test_every_flaw_is_complete():
         d = M.FLAWS / f["dir"]
         assert d.name.startswith(f["id"] + "_") and (d / "README.md").exists(), d
         assert (d / f["twin"]).exists() and all((d / s["file"]).exists() for s in f["forms"].values()), d
-        assert f["layer"] in {"db", "app"} and f["source"].startswith("https://"), f["id"]
+        assert f["layer"] in {"db", "app", "edge"} and f["source"].startswith("https://"), f["id"]
         assert set(f["findings"]) <= KNOWN_FINDINGS and f["findings"], f["id"]
         assert all(set(s["static"]) <= KNOWN_STATIC for s in f["forms"].values()), f["id"]
 
@@ -63,6 +64,8 @@ def test_every_flaw_is_complete():
 def test_forms_include_a_twin_per_flaw():
     forms = M.forms()
     for f in M.flaws():
+        if f.get("stack"):
+            continue
         twin = forms[f"{f['id']}-twin"]
         assert twin.twin and not twin.findings and not twin.static
         assert all(not forms[fid].twin and forms[fid].findings for fid in f["forms"])
