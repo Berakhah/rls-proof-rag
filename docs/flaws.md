@@ -25,8 +25,8 @@ F01–F12 are the headline set; X01–X04 are the extended set kept from v0.1. A
 forms and 16 twins. F06 and F07 have two forms each. No flaw was dropped.
 
 - **F07** has two forms. `F07` passes a metadata filter to `match_sections_filtered` and is judged on the
-  `rpc_filter` path. `F07-tenant` (the v0.1 form) passes a tenant id to `match_sections_for_tenant` and is
-  judged on `rpc_tenant_param`.
+  `rpc:public.match_sections_filtered` path. `F07-tenant` (the v0.1 form) passes a tenant id to `match_sections_for_tenant` and is
+  judged on `rpc:public.match_sections_for_tenant`.
 - **F12** has the same mechanism as F01 (a definer function skips RLS) and the same finding,
   F-RPC-BYPASS. Only the function and the reason differ. Count F01 and F12 as one class when you compare tools.
 - **F08**: the definer helper `search_sections_fts` can also be called directly by `authenticated`. That is
