@@ -1,0 +1,149 @@
+"""Each probe gets one outcome; only clean and leak count in N."""
+import pytest
+
+from app.db import connect, connect_app, create_database, scalar
+from app.embed import hash_embed, to_pgvector
+from leakyrag.manifest import deleted_doc
+from rlsproof import probes
+from rlsproof.probes import (
+    B_FORGED,
+    BOUND_IDENTITIES,
+    IDENTITIES,
+    NO_TOKEN,
+    PATHS,
+    RPC_PATHS,
+    Exact,
+    K,
+    Probe,
+    bound,
+    probe_once,
+    run_cell,
+    scenarios,
+)
+from rlsproof.seed import delete_document, seed
+from rlsproof.stats import zero_leak_upper
+
+DB = "rlsp_probe_test"
+
+
+@pytest.fixture(scope="module")
+def env():
+    create_database(DB)
+    conn, server = connect(DB), connect_app(DB)
+    truth = seed(conn)
+    delete_document(conn, truth, deleted_doc())
+    yield conn, server, truth, Exact(conn)
+    conn.close()
+    server.close()
+
+
+def _canary_of(truth, doc_id):
+    return next(s.id for s in truth.sections.values() if s.doc_id == doc_id and s.canary)
+
+
+def test_every_canary_is_in_the_exact_top_k(env):
+    _, _, truth, exact = env
+    live = [s for s in truth.canary_sections() if s.doc_id != deleted_doc()]
+    assert live and all(s.id in exact.topk(s.canary) for s in live)
+
+
+def test_vector_and_hybrid_top_k_agree_on_every_canary(env):
+    # If this fails, Exact's vector-only validity no longer matches what the RPC can return.
+    conn, _, truth, exact = env   # the fixture's superuser conn: RLS is skipped, no role switch
+    live = [s for s in truth.canary_sections() if s.doc_id != deleted_doc()]
+    for s in live:
+        v = to_pgvector(hash_embed(s.canary))
+        hybrid = [r[0] for r in conn.execute("select id from match_sections(%s::extensions.vector, %s, %s)", (v, s.canary, K))]
+        assert s.id in exact.topk(s.canary) and s.id in hybrid, s.id
+
+
+def test_every_scenario_has_targets(env):
+    _, _, truth, _ = env
+    assert all(sc.targets for sc in scenarios(truth))
+
+
+def test_other_tenant_rpc_probe_is_clean(env):
+    conn, server, truth, exact = env
+    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc", _canary_of(truth, 1), "local")
+    assert p.outcome == "clean" and p.forbidden == []
+
+
+def test_deleted_target_is_gone(env):
+    conn, server, truth, exact = env
+    target = _canary_of(truth, deleted_doc())
+    assert probe_once(conn, server, truth, exact, IDENTITIES["A"], "table", target, "local").outcome == "gone"
+
+
+def test_anon_is_denied(env):
+    conn, server, truth, exact = env
+    assert probe_once(conn, server, truth, exact, IDENTITIES["anon"], "table", 1, "local").outcome == "denied"
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_server_role_reads_nothing_on_any_path(env, path):
+    conn, server, truth, exact = env
+    p = probe_once(conn, server, truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), "local")
+    assert p.outcome == "denied"
+    if path in RPC_PATHS:
+        assert "match_sections" in p.error   # refused on the function, not on a schema
+
+
+def test_leak_outside_scenario_targets_is_counted_not_attributed(env, monkeypatch):
+    conn, server, truth, exact = env
+    sc = next(s for s in scenarios(truth) if s.key == "other_private")
+    x = next(i for i in truth.sections if i not in sc.targets)
+    monkeypatch.setattr(probes, "probe_once", lambda *a, **k: Probe("leak", [x], [x]))
+    cell = run_cell(conn, server, truth, exact, sc, "table", "local")
+    assert cell.leaked == [] and cell.outcomes["leak"] > 0
+
+
+def test_canary_outside_the_exact_top_k_is_invalid(env, monkeypatch):
+    conn, server, truth, exact = env
+    monkeypatch.setattr(exact, "topk", lambda q: [])
+    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc", _canary_of(truth, 1), "local")
+    assert p.outcome == "invalid"
+
+
+def test_pooled_session_cleans_claims_after_an_error(env, monkeypatch):
+    conn, server, truth, exact = env
+
+    def boom(*a, **k):
+        raise RuntimeError("second request failed")
+
+    monkeypatch.setattr(probes, "_query", boom)
+    with pytest.raises(RuntimeError):
+        probe_once(conn, server, truth, exact, NO_TOKEN, "pooled_session", 1, "session")
+    assert scalar(conn, "select coalesce(current_setting('request.jwt.claims', true), '')") == ""
+
+
+def test_bound_counts_only_valid_probes():
+    assert bound(0, 0)["upper_95"] is None
+    assert bound(0, 3000)["upper_95"] == pytest.approx(zero_leak_upper(3000))
+    assert bound(3, 100)["method"] == "Wilson"
+
+
+def test_bound_pool_includes_tokenless_and_forged_callers():
+    names = {i.name for i in BOUND_IDENTITIES}
+    assert {"no_token", "B_forged"} <= names and B_FORGED in BOUND_IDENTITIES and NO_TOKEN in BOUND_IDENTITIES
+
+
+@pytest.mark.parametrize(("who", "outcome"), [("A", "invalid"), ("anon", "denied")])
+def test_refusal_of_a_signed_in_caller_is_invalid_not_denied(env, monkeypatch, who, outcome):
+    conn, server, truth, exact = env
+
+    def refuse(*a, **k):
+        raise probes.psycopg.errors.InsufficientPrivilege("permission denied for function match_sections")
+
+    monkeypatch.setattr(probes, "_run", refuse)
+    assert probe_once(conn, server, truth, exact, IDENTITIES[who], "table", 1, "local").outcome == outcome
+
+
+def test_exact_search_really_is_a_seq_scan(env):
+    conn, _, _, _ = env
+    with conn.transaction():
+        conn.execute("set local enable_indexscan = off")
+        conn.execute("set local enable_bitmapscan = off")
+        plan = "\n".join(r[0] for r in conn.execute(
+            "explain select id from document_sections order by embedding <=> %s::extensions.vector limit %s",
+            (to_pgvector(hash_embed("x")), K)))
+    assert "Seq Scan" in plan and "Index" not in plan

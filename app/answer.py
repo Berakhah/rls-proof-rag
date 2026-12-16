@@ -73,7 +73,8 @@ def keep_valid_citations(text: str, sources: list[Source]) -> tuple[str, list[in
 
 def ask(conn: psycopg.Connection, claims: dict[str, Any] | None, question: str) -> dict[str, Any]:
     sources = retrieve(conn, claims, question)
-    text, citations = NOT_FOUND, []
+    text = NOT_FOUND
+    citations: list[int] = []
     if sources:
         raw = _llm(question, sources) if os.environ.get("LLM_BASE_URL") else _extractive(question, sources)
         text, citations = keep_valid_citations(raw, sources)

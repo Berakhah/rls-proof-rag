@@ -24,12 +24,12 @@ package = false
 target-version = "py312"
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "rlsproof"]
+known-first-party = ["app", "rlsproof", "leakyrag"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["rlsproof"]
+files = ["rlsproof", "leakyrag"]
 
 [[tool.mypy.overrides]]
 module = "fastembed.*"

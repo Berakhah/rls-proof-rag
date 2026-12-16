@@ -14,16 +14,16 @@ from document_sections s"""
 
 @pytest.fixture(scope="module")
 def seeded():
-    create_database("fixed", "rlsp_rank_test")
+    create_database("rlsp_rank_test")
     with connect("rlsp_rank_test") as conn:
         seed(conn)
         yield conn
 
 
 @pytest.mark.parametrize("user,question", [
-    ("alice", "When do we escalate to the on-call physician?"),
-    ("bob", "What is the contracted rate with Sealine Freight?"),
-    ("amir", "billing code for a new patient visit"),
+    ("A", "When do we escalate to the on-call physician?"),
+    ("B", "What is the contracted rate with Sealine Freight?"),
+    ("A2", "billing code for a new patient visit"),
 ])
 def test_match_sections_ranks_like_exact_search(seeded, user, question):
     v, k = to_pgvector(hash_embed(question)), 5

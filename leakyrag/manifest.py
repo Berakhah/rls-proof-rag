@@ -1,0 +1,92 @@
+"""leakyrag/manifest.json: the seed data the oracle reads, and the planted flaws.
+
+The oracle reads only this file, never the policies under test (CLAUDE.md §2.1).
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+ROOT = Path(__file__).resolve().parent
+FLAWS = ROOT / "flaws"
+
+
+@dataclass(frozen=True)
+class User:
+    name: str
+    uuid: UUID
+    tenant: int
+    groups: tuple[str, ...]
+    revoked: bool
+
+
+@dataclass(frozen=True)
+class Document:
+    id: int
+    tenant: int
+    owner: str
+    title: str
+    acl: tuple[str, ...]   # () means owner only; "everyone" is the whole tenant
+    canary: str
+    text: str
+
+
+@cache
+def _data() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+    return data
+
+
+def tenants() -> dict[int, str]:
+    return {t["id"]: t["name"] for t in _data()["seed"]["tenants"]}
+
+
+def users() -> dict[str, User]:
+    return {name: User(name, UUID(u["uuid"]), u["tenant"], tuple(u["groups"]), u["revoked"])
+            for name, u in _data()["seed"]["users"].items()}
+
+
+def documents() -> list[Document]:
+    return [Document(d["id"], d["tenant"], d["owner"], d["title"], tuple(d["acl"]), d["canary"], d["text"])
+            for d in _data()["seed"]["documents"]]
+
+
+def deleted_doc() -> int:
+    deleted: int = _data()["seed"]["deleted_doc"]
+    return deleted
+
+
+@dataclass(frozen=True)
+class Form:
+    id: str                    # "F01", "F06-helper", "F01-twin"
+    flaw: str                  # "F01"
+    twin: bool
+    sql: Path | None           # None for an app-layer form (settings only)
+    settings: dict[str, Any]   # app-layer settings, e.g. {"claims_scope": "session"}
+    findings: frozenset[str]   # what the verifier must report; empty for a twin
+    static: frozenset[str]     # static checks that must fire; empty for a twin
+
+
+def flaws() -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = _data()["flaws"]
+    return out
+
+
+def _form(fid: str, flaw: str, twin: bool, file: Path, findings: frozenset[str], static: frozenset[str]) -> Form:
+    if file.suffix == ".json":
+        return Form(fid, flaw, twin, None, json.loads(file.read_text(encoding="utf-8")), findings, static)
+    return Form(fid, flaw, twin, file, {}, findings, static)
+
+
+def forms() -> dict[str, Form]:
+    out: dict[str, Form] = {}
+    for f in flaws():
+        d = FLAWS / f["dir"]
+        for fid, spec in f["forms"].items():
+            out[fid] = _form(fid, f["id"], False, d / spec["file"], frozenset(f["findings"]), frozenset(spec["static"]))
+        out[f"{f['id']}-twin"] = _form(f"{f['id']}-twin", f["id"], True, d / f["twin"], frozenset(), frozenset())
+    return out

@@ -1,0 +1,68 @@
+"""leakyrag/manifest.json: the seed data the oracle reads (CLAUDE.md §2.1)."""
+import json
+
+from leakyrag import manifest as M
+from rlsproof.seed import Section, Truth, canary_token
+
+
+def test_identities():
+    u = M.users()
+    assert set(u) == {"A", "A2", "B", "revoked"}
+    assert u["A"].tenant == u["A2"].tenant == u["revoked"].tenant == 1 and u["B"].tenant == 2
+    assert u["revoked"].revoked and not any(x.revoked for k, x in u.items() if k != "revoked")
+    assert "clinical" in u["A"].groups and "clinical" in u["B"].groups   # same group name, other tenant
+    assert all("everyone" in x.groups for x in u.values())
+
+
+def test_documents():
+    docs = M.documents()
+    assert len({d.id for d in docs}) == len(docs) == 9
+    assert all(d.owner in M.users() and d.tenant in M.tenants() for d in docs)
+    assert M.deleted_doc() in {d.id for d in docs}
+    assert all(d.canary == canary_token(d.id) for d in docs)
+
+
+def test_oracle_rules():
+    t = Truth(sections={1: Section(1, 2, 1, None), 2: Section(2, 4, 1, None), 3: Section(3, 8, 2, None)})
+    assert t.allowed("A", 1)                              # clinical group doc, A is clinical
+    assert not t.allowed("A2", 1)                         # A2 is billing
+    assert t.allowed("A", 2) and not t.allowed("A2", 2)   # A's private doc
+    assert not t.allowed("revoked", 1)
+    assert t.allowed("B", 3) and not t.allowed("A", 3)    # other tenant
+    assert not t.allowed("B", 1)                          # same group name, other tenant
+    assert not t.allowed(None, 1)
+
+
+def test_manifest_types():
+    seed = json.loads((M.ROOT / "manifest.json").read_text(encoding="utf-8"))["seed"]
+    for u in seed["users"].values():
+        assert isinstance(u["groups"], list) and all(isinstance(g, str) for g in u["groups"])
+        assert isinstance(u["revoked"], bool) and isinstance(u["tenant"], int)
+    for d in seed["documents"]:
+        assert isinstance(d["acl"], list) and all(isinstance(g, str) for g in d["acl"])
+        assert isinstance(d["canary"], str) and d["canary"] and isinstance(d["tenant"], int)
+
+
+from rlsproof.run import PATH_FINDINGS, TABLE_FINDINGS
+
+KNOWN_FINDINGS = {v[0] for v in (*TABLE_FINDINGS.values(), *PATH_FINDINGS.values())}
+KNOWN_STATIC = {f"S0{i}" for i in range(1, 9)}
+
+
+def test_every_flaw_is_complete():
+    assert M.flaws()
+    for f in M.flaws():
+        d = M.FLAWS / f["dir"]
+        assert d.name.startswith(f["id"] + "_") and (d / "README.md").exists(), d
+        assert (d / f["twin"]).exists() and all((d / s["file"]).exists() for s in f["forms"].values()), d
+        assert f["layer"] in {"db", "app"} and f["source"].startswith("https://"), f["id"]
+        assert set(f["findings"]) <= KNOWN_FINDINGS and f["findings"], f["id"]
+        assert all(set(s["static"]) <= KNOWN_STATIC for s in f["forms"].values()), f["id"]
+
+
+def test_forms_include_a_twin_per_flaw():
+    forms = M.forms()
+    for f in M.flaws():
+        twin = forms[f"{f['id']}-twin"]
+        assert twin.twin and not twin.findings and not twin.static
+        assert all(not forms[fid].twin and forms[fid].findings for fid in f["forms"])

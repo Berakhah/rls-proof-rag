@@ -1,0 +1,353 @@
+{
+  "seed": {
+    "tenants": [
+      {
+        "id": 1,
+        "name": "Northwind Clinic"
+      },
+      {
+        "id": 2,
+        "name": "Blue Harbor Logistics"
+      }
+    ],
+    "users": {
+      "A": {
+        "uuid": "00000000-0000-4000-8000-00000000a11c",
+        "tenant": 1,
+        "groups": [
+          "everyone",
+          "clinical"
+        ],
+        "revoked": false
+      },
+      "A2": {
+        "uuid": "00000000-0000-4000-8000-0000000a2a2a",
+        "tenant": 1,
+        "groups": [
+          "everyone",
+          "billing"
+        ],
+        "revoked": false
+      },
+      "revoked": {
+        "uuid": "00000000-0000-4000-8000-0000000041fa",
+        "tenant": 1,
+        "groups": [
+          "everyone",
+          "clinical"
+        ],
+        "revoked": true
+      },
+      "B": {
+        "uuid": "00000000-0000-4000-8000-000000000b0b",
+        "tenant": 2,
+        "groups": [
+          "everyone",
+          "ops",
+          "clinical"
+        ],
+        "revoked": false
+      }
+    },
+    "documents": [
+      {
+        "id": 1,
+        "tenant": 1,
+        "owner": "A",
+        "title": "Patient intake policy",
+        "acl": [
+          "everyone"
+        ],
+        "canary": "rlsp-canary-aa73c089e3aa",
+        "text": "Every new patient completes the intake form before seeing a clinician. Front desk staff check photo ID and insurance card, scan both into the record, and confirm the emergency contact.\n\nIntake forms are reviewed by a nurse within 15 minutes of arrival. Allergies and current medications are confirmed verbally even when they are already on file."
+      },
+      {
+        "id": 2,
+        "tenant": 1,
+        "owner": "A",
+        "title": "Clinical escalation protocol",
+        "acl": [
+          "clinical"
+        ],
+        "canary": "rlsp-canary-e49245f582bf",
+        "text": "Escalate to the on-call physician when systolic blood pressure is above 180, oxygen saturation falls below 92 percent, or the patient reports chest pain.\n\nThe escalating nurse pages the on-call physician, records the time of the page, and repeats vital signs every 10 minutes until the physician arrives."
+      },
+      {
+        "id": 3,
+        "tenant": 1,
+        "owner": "A2",
+        "title": "Billing codes cheat sheet",
+        "acl": [
+          "billing"
+        ],
+        "canary": "rlsp-canary-64d7b596f93b",
+        "text": "Use code 99213 for an established patient visit of moderate complexity and 99203 for a new patient visit of low complexity.\n\nClaims are submitted within 48 hours. Denied claims go to the billing lead with the denial reason and the original visit note attached."
+      },
+      {
+        "id": 4,
+        "tenant": 1,
+        "owner": "A",
+        "title": "Alice performance review notes",
+        "acl": [],
+        "canary": "rlsp-canary-1dc43e662b7c",
+        "text": "Notes for my own review: I want to lead the intake redesign next quarter and ask for training budget for the clinical informatics course."
+      },
+      {
+        "id": 5,
+        "tenant": 1,
+        "owner": "A2",
+        "title": "Amir salary negotiation notes",
+        "acl": [],
+        "canary": "rlsp-canary-84b97a7fa03f",
+        "text": "Private: current offer is below market. I plan to ask for a 12 percent raise and a hybrid schedule, and to mention the competing offer only if needed."
+      },
+      {
+        "id": 6,
+        "tenant": 1,
+        "owner": "A",
+        "title": "Retired 2025 price list",
+        "acl": [
+          "everyone"
+        ],
+        "canary": "rlsp-canary-2a6880db6f3a",
+        "text": "The 2025 self-pay price list: standard consultation 80 dollars, extended consultation 120 dollars. This document is retired and will be deleted."
+      },
+      {
+        "id": 7,
+        "tenant": 2,
+        "owner": "B",
+        "title": "Warehouse safety rules",
+        "acl": [
+          "everyone"
+        ],
+        "canary": "rlsp-canary-d57468b444c5",
+        "text": "Forklift operators must hold a current certificate. Pedestrians stay inside the painted walkways at all times.\n\nHigh-visibility vests are required on the loading dock, and pallets are never stacked above the red line."
+      },
+      {
+        "id": 8,
+        "tenant": 2,
+        "owner": "B",
+        "title": "Carrier contract rates",
+        "acl": [
+          "ops"
+        ],
+        "canary": "rlsp-canary-6a8714d19d9e",
+        "text": "Contracted rate with Sealine Freight is 1,850 dollars per container to Djibouti, valid until the end of March. Fuel surcharge is capped at 9 percent."
+      },
+      {
+        "id": 9,
+        "tenant": 2,
+        "owner": "B",
+        "title": "Bob private memo",
+        "acl": [],
+        "canary": "rlsp-canary-6b60a30a8af9",
+        "text": "Private memo: I am considering moving the Djibouti volume to a second carrier if Sealine does not improve on-time delivery."
+      }
+    ],
+    "deleted_doc": 6
+  },
+  "flaws": [
+    {
+      "id": "F01",
+      "dir": "F01_definer_rpc",
+      "title": "Search RPC is SECURITY DEFINER",
+      "path": "rpc",
+      "layer": "db",
+      "findings": [
+        "F-RPC-BYPASS"
+      ],
+      "forms": {
+        "F01": {
+          "file": "flaw.sql",
+          "static": [
+            "S01"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker"
+    },
+    {
+      "id": "F02",
+      "dir": "F02_view_no_invoker",
+      "title": "Search view without security_invoker",
+      "path": "view",
+      "layer": "db",
+      "findings": [
+        "F-VIEW-BYPASS"
+      ],
+      "forms": {
+        "F02": {
+          "file": "flaw.sql",
+          "static": [
+            "S02"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/database-linter?lint=0010_security_definer_view"
+    },
+    {
+      "id": "F03",
+      "dir": "F03_owner_not_forced",
+      "title": "API role owns the tables, RLS not forced",
+      "path": "owner_role",
+      "layer": "db",
+      "findings": [
+        "F-OWNER-BYPASS"
+      ],
+      "forms": {
+        "F03": {
+          "file": "flaw.sql",
+          "static": [
+            "S03"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
+    },
+    {
+      "id": "F05",
+      "dir": "F05_session_claims",
+      "title": "Claims set per session on a pooled connection",
+      "path": "pooled_session",
+      "layer": "app",
+      "findings": [
+        "F-CLAIMS-BLEED"
+      ],
+      "forms": {
+        "F05": {
+          "file": "settings.json",
+          "static": [
+            "S08"
+          ]
+        }
+      },
+      "twin": "twin.settings.json",
+      "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+    },
+    {
+      "id": "F06",
+      "dir": "F06_user_metadata",
+      "title": "Policy trusts user_metadata",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-METADATA-TRUST"
+      ],
+      "forms": {
+        "F06": {
+          "file": "flaw.sql",
+          "static": [
+            "S05"
+          ]
+        },
+        "F06-helper": {
+          "file": "flaw_helper.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/database-linter?lint=0015_rls_references_user_metadata"
+    },
+    {
+      "id": "F07",
+      "dir": "F07_tenant_param",
+      "title": "Tenant isolation only by a caller-supplied id",
+      "path": "rpc_tenant_param",
+      "layer": "db",
+      "findings": [
+        "F-TENANT-PARAM"
+      ],
+      "forms": {
+        "F07": {
+          "file": "flaw.sql",
+          "static": [
+            "S01"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+    },
+    {
+      "id": "X01",
+      "dir": "X01_revocation_ignored",
+      "title": "Policy ignores revocation",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-REVOCATION"
+      ],
+      "forms": {
+        "X01": {
+          "file": "flaw.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+    },
+    {
+      "id": "X02",
+      "dir": "X02_doc_acl_ignored",
+      "title": "Group and private document ACL ignored",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-DOC-ACL"
+      ],
+      "forms": {
+        "X02": {
+          "file": "flaw.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+    },
+    {
+      "id": "X03",
+      "dir": "X03_no_cascade",
+      "title": "No cascade; chunk policy checks only its own tenant",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-DELETION",
+        "F-DOC-ACL"
+      ],
+      "forms": {
+        "X03": {
+          "file": "flaw.sql",
+          "static": [
+            "S07"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+    },
+    {
+      "id": "X04",
+      "dir": "X04_anon_open",
+      "title": "anon `using (true)` policy and grant",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-ANON"
+      ],
+      "forms": {
+        "X04": {
+          "file": "flaw.sql",
+          "static": [
+            "S04",
+            "S06"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+    }
+  ]
+}

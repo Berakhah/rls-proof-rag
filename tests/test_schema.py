@@ -3,7 +3,6 @@ import psycopg
 import pytest
 
 from app.db import ROOT, connect, create_database, scalar, schema_files
-from rlsproof import seed as seed_module
 from rlsproof.seed import Section, Truth
 
 TABLES = ("tenants", "memberships", "documents", "document_sections")
@@ -11,13 +10,13 @@ TABLES = ("tenants", "memberships", "documents", "document_sections")
 
 @pytest.fixture(scope="module")
 def fixed_db():
-    create_database("fixed", "rlsp_schema_test")
+    create_database("rlsp_schema_test")
     with connect("rlsp_schema_test") as conn:
         yield conn
 
 
 def test_fixed_is_built_from_the_migrations():
-    names = [p.relative_to(ROOT).as_posix() for p in schema_files("fixed")]
+    names = [p.relative_to(ROOT).as_posix() for p in schema_files()]
     assert names[0] == "db/00_supabase_shim.sql" and names[-1] == "db/01_verifier_owner.sql"
     assert names[1:-1] and all(n.startswith("supabase/migrations/") for n in names[1:-1])
     assert not (ROOT / "variants" / "fixed" / "schema.sql").exists()
@@ -31,13 +30,23 @@ def test_supabase_folder_never_names_the_verifier_role():
 def test_api_roles_hold_only_the_intended_grants(fixed_db):
     # The shim grants ALL by default, as older Supabase projects do, so this fails if a revoke is missing.
     got = set(fixed_db.execute("""
-        select r, c.relname::text, p from unnest(array['anon', 'authenticated', 'service_role']) r,
+        select r, c.relname::text, p from unnest(array['anon', 'authenticated', 'service_role', 'authenticator']) r,
           pg_class c, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
         where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')
           and has_table_privilege(r, c.oid, p)""").fetchall())
     want = {("authenticated", t, "SELECT") for t in (*TABLES, "section_catalog")}
     want |= {("service_role", t, p) for t in TABLES for p in ("SELECT", "INSERT", "UPDATE", "DELETE")}
     assert got == want
+
+
+def test_authenticator_logs_in_without_inheriting(fixed_db):
+    row = fixed_db.execute("select rolcanlogin, rolinherit, rolsuper, rolbypassrls from pg_roles "
+                           "where rolname = 'authenticator'").fetchone()
+    assert row == (True, False, False, False)
+    members = {r[0] for r in fixed_db.execute(
+        "select b.rolname::text from pg_auth_members m join pg_roles b on b.oid = m.roleid "
+        "join pg_roles a on a.oid = m.member where a.rolname = 'authenticator'")}
+    assert members == {"anon", "authenticated"}
 
 
 def test_only_authenticated_may_call_retrieval(fixed_db):
@@ -48,12 +57,12 @@ def test_only_authenticated_may_call_retrieval(fixed_db):
                          ("match_sections", "match_sections_for_tenant", "match_sections_vector")}
 
 
-def test_oracle_owner_reads_outside_the_group_unless_revoked(monkeypatch):
-    docs = [(99, 1, "amir", "x", ["clinical"], ""), (98, 1, "rita", "y", ["everyone"], "")]
-    monkeypatch.setattr(seed_module, "DOCUMENTS", docs)
-    t = Truth(sections={1: Section(1, 99, 1, None), 2: Section(2, 98, 1, None)})
-    assert t.allowed("amir", 1) and t.allowed("alice", 1)
-    assert not t.allowed("rita", 2) and not t.allowed("bob", 2)
+def test_oracle_owner_reads_outside_the_group_unless_revoked():
+    from leakyrag.manifest import Document
+    docs = {99: Document(99, 1, "A2", "x", ("clinical",), "c", ""), 98: Document(98, 1, "revoked", "y", ("everyone",), "c", "")}
+    t = Truth(sections={1: Section(1, 99, 1, None), 2: Section(2, 98, 1, None)}, docs=docs)
+    assert t.allowed("A2", 1) and t.allowed("A", 1)
+    assert not t.allowed("revoked", 2) and not t.allowed("B", 2)
 
 
 def test_embedding_has_384_dimensions(fixed_db):
@@ -86,7 +95,7 @@ def test_api_roles_have_no_sequence_privileges(fixed_db):
 
 
 def test_dimension_migration_refuses_stored_vectors():
-    shim, week1, week2 = schema_files("fixed")[:3]
+    shim, week1, week2 = schema_files()[:3]
     with connect() as c:
         c.execute('drop database if exists "rlsp_migration_test" with (force)')
         c.execute('create database "rlsp_migration_test"')
@@ -100,3 +109,9 @@ def test_dimension_migration_refuses_stored_vectors():
         with pytest.raises(psycopg.errors.RaiseException, match="re-embed"):
             c.execute(week2.read_text(encoding="utf-8"))
         assert scalar(c, "select count(*) from document_sections") == 1   # nothing deleted
+
+
+def test_extra_files_come_last():
+    extra = ROOT / "leakyrag" / "flaws" / "F01_definer_rpc" / "flaw.sql"
+    assert schema_files(extra=[extra])[-1] == extra
+    assert schema_files(verifier_owner=False, extra=[extra])[-2].parent.name == "migrations"

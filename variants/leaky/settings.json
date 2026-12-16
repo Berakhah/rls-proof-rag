@@ -1,4 +1,0 @@
-{
-  "claims_scope": "session",
-  "description": "LeakyRAG: 10 planted flaws. F05 is in the app layer: claims set for the whole pooled session, not the transaction."
-}

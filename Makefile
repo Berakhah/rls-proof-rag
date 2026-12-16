@@ -31,12 +31,13 @@ pgtap:
 probe:
 	$(PY) -m rlsproof.run --variant $(TARGET) --leak-probes $(PROBES)
 
-# The leaky variant must be caught: rlsproof exits 1 there, so bench succeeds only on exit 1.
-# The check is in Python because `; test $$? -eq 1` inverts when make runs recipes with cmd.exe.
-# Exit 1 alone is not enough: a Python crash (DB down, import error) also exits 1. So the
-# summary line that main() prints after a full run must be there too.
+# Every flaw form must leak exactly as leakyrag/manifest.json says, every twin must be clean.
+leakyrag-selftest:
+	$(PY) -m leakyrag.selftest
+
+# The same, plus the randomised leak bound per form; reports go to results/<date>-<sha>/.
 bench:
-	$(PY) -c "import subprocess, sys; p = subprocess.run([sys.executable, '-m', 'rlsproof.run', '--variant', 'leaky', '--leak-probes', '$(PROBES)'], capture_output=True, text=True); print(p.stdout, p.stderr); sys.exit(not (p.returncode == 1 and ' finding(s)' in p.stdout))"
+	$(PY) -m leakyrag.selftest --leak-probes $(PROBES)
 
 # Keeps the leak probes on: recall writes the same fixed.md as probe, and a run with
 # --leak-probes 0 would replace the report that holds the leak bound.
@@ -49,5 +50,5 @@ all: lint test bench probe recall e2e
 e2e:
 	$(PY) -m app.e2e
 
-leakyrag-selftest baselines verify-results:
+baselines verify-results:
 	@$(PY) -c "import sys; print('make $@: not built yet; see $(PLAN)'); sys.exit(2)"
