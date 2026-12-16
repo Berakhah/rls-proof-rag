@@ -328,3 +328,55 @@ shared server connection. The finding is F-CLAIMS-BLEED. The transaction-local t
 
 Names that `leakyrag/stack.py` uses (`API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DB_URL`, `postgres.pooler-dev`) all exist
 as written.
+
+## F05 on Supavisor: the invalid round in CI (week 5)
+
+**Symptom.** CI run 49792038646 (PR #8, attempt 1) failed `make leakyrag-stack` with exit 3:
+`F05-supavisor | record | 49 | 0 | 1`, and no error line. The rerun passed. With no error line, the
+control held, so the invalid round was one where the two requests got different server pids
+(`pool_outcome`). The request with no token ran on a backend A's claims were never set on.
+
+**Cause.** `default_pool_size` 1 does not mean one server connection. In Supavisor 2.10.4
+([tenant_supervisor.ex](https://github.com/supabase/supavisor/blob/v2.10.4/lib/supavisor/tenant_supervisor.ex))
+the pool is poolboy with `size: 1` (one warm connection) and `max_overflow: pool_size`, so pool size 1 allows
+two backends. In transaction mode the client gets ReadyForQuery first. Only after that does the ClientHandler
+get `backend_synced` and check the worker back in
+([client_handler.ex](https://github.com/supabase/supavisor/blob/v2.10.4/lib/supavisor/client_handler.ex)).
+If the other client's next `BEGIN` reaches the pool before that checkin, poolboy starts an overflow
+worker, which is a new backend with no claims. How often this happens depends on timing, so it showed up on a
+loaded CI runner and not on a fast machine.
+
+**Reproduction** ([script](repro/05_f05_pool_race.py), all runs and counts in
+[pool-race/NOTE.md](../results/2026-12-16-68dd431/stack/pool-race/NOTE.md)):
+
+- With `default_pool_size` 1 and no CPU limit, 5000 rounds (50 iterations of twin + flaw) gave 0 invalid
+  ([1-pool1-full-cpu.out](../results/2026-12-16-68dd431/stack/pool-race/1-pool1-full-cpu.out)).
+  On this machine the race did not happen.
+- With `default_pool_size` 1 and Supavisor limited to 0.05 CPU: while A held a transaction open, B got a
+  second backend (`(357, 367, 367)`). In 377 sequential rounds, 1 was invalid: twin, iteration 3, round 32,
+  `pid_a` 615 (a new backend), `pid_b` 357. Same symptom as CI, with no error line
+  ([2-pool1-cpu005.jsonl](../results/2026-12-16-68dd431/stack/pool-race/2-pool1-cpu005.jsonl)).
+- With `default_pool_size` 0 and 0.05 CPU: B waited while A held the transaction, then got A's backend
+  (`(354, 'blocked', 354)`). 400 rounds, 0 invalid
+  ([3-pool0-cpu005.out](../results/2026-12-16-68dd431/stack/pool-race/3-pool0-cpu005.out)).
+
+**Fix** (commit 68dd431). The scratch project sets `default_pool_size` 0. Poolboy then has one warm
+connection and no overflow. A checkout that races the checkin waits for that connection and does not
+open another one. The pid check in `pool_outcome` stays as a guard.
+
+**Check.** 50 iterations in a row on the fixed config, with Supavisor at 0.05 CPU: 5000 rounds, 0 invalid,
+one backend pid throughout. The twin was clean in all 2500 rounds and the flaw leaked in all 2500
+([4-pool0-cpu005-50.out](../results/2026-12-16-68dd431/stack/pool-race/4-pool0-cpu005-50.out)).
+`make leakyrag-stack` at 68dd431 exits 0: F05-supavisor 50 leak, 0 invalid, ids 1, 2, 3, 4, 7, 8; twin 50 clean
+([stack.md](../results/2026-12-16-68dd431/stack/stack.md)).
+
+**What changes in the claim.** The week 4 F05 result above was measured at `default_pool_size` 1. That
+pool could hold two backends, and in that run all 50 rounds happened to share one. The claim is now
+"one server connection (`default_pool_size` 0)". Pools with more than one backend are still not tested.
+There, a tokenless request lands on a backend that has A's claims only some of the time.
+
+**Harness only.** Three times, the first pooler connection was closed by Supavisor (`server closed the
+connection unexpectedly`): twice when it was made right after `supabase start`, and once when it was made
+after the CPU limit was already set. The script now opens it before setting the limit and retries it. In the
+logged runs it connected on the first try. `stack.py` first uses the pooler only after seeding and the F04 probes, and
+this was not seen there.
