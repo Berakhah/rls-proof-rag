@@ -26,10 +26,22 @@ from leakyrag import manifest as M
 from rlsproof.seed import Truth, claims_for
 from rlsproof.stats import wilson, zero_leak_upper
 
-PATHS = ("table", "view", "rpc", "rpc_tenant_param", "owner_role", "pooled_session")
-RPC_PATHS = ("rpc", "rpc_tenant_param")
+PATHS = ("table", "view", "rpc", "rpc_tenant_param", "rpc_vector", "rpc_filter", "context", "owner_role", "pooled_session")
+RPC_PATHS = ("rpc", "rpc_tenant_param", "rpc_vector", "rpc_filter")
+TOPK_PATHS = (*RPC_PATHS, "context")   # aimed at canary sections; valid only if exact search ranks them
+
+# Functions that only some databases have. The path is skipped where its function is absent.
+OPTIONAL_PATHS = {"rpc_filter": "public.match_sections_filtered(extensions.vector, jsonb, int)"}
+
+
+def paths_in(conn: psycopg.Connection) -> tuple[str, ...]:
+    def present(fn: str) -> bool:
+        row = conn.execute("select to_regprocedure(%s) is not null", (fn,)).fetchone()
+        return row is not None and bool(row[0])
+    return tuple(p for p in PATHS if p not in OPTIONAL_PATHS or present(OPTIONAL_PATHS[p]))
 OUTCOMES = ("clean", "leak", "denied", "invalid", "gone")
 K = 5
+FIXED_APP: dict[str, Any] = {"claims_scope": "local", "pinned_documents": "ignored"}
 
 
 @dataclass(frozen=True)
@@ -133,21 +145,47 @@ def _canary(truth: Truth, target: int) -> str:
     return canary
 
 
+def build_context(conn: psycopg.Connection, ident: Identity, query: str, pinned: list[int],
+                  pinned_documents: str) -> str:
+    """The text an answer step would send to the LLM. The request also pins document ids.
+
+    "ignored" is the app's rule: context comes only from match_sections rows. "service_role" is
+    planted flaw F11: pinned documents are read with the service key, without asking who the caller is.
+    """
+    if pinned_documents not in ("ignored", "service_role"):
+        raise ValueError(f"unknown pinned_documents setting: {pinned_documents!r}")
+    with as_caller(conn, ident.claims, role=ident.role) as c:
+        texts = [r[0] for r in c.execute("select content from match_sections(%s, %s, %s)",
+                                         (to_pgvector(hash_embed(query)), query, K))]
+    if pinned_documents == "service_role":
+        with as_caller(conn, None, role="service_role") as c:
+            texts += [r[0] for r in c.execute("select content from document_sections where document_id = any(%s) order by id",
+                                              (pinned,))]
+    return "\n\n".join(texts)
+
+
 def _query(c: psycopg.Connection, path: str, truth: Truth, target: int) -> list[int]:
     if path == "view":
         return _ids(c.execute("select id from section_catalog where id = %s", (target,)))
-    if path in RPC_PATHS:
+    if path in TOPK_PATHS:
         q = _canary(truth, target)
         v = to_pgvector(hash_embed(q))
-        if path == "rpc":
+        if path in ("rpc", "context"):
             return _ids(c.execute("select id from match_sections(%s, %s, %s)", (v, q, K)))
-        return _ids(c.execute("select id from match_sections_for_tenant(%s, %s, %s, %s)",
-                              (truth.sections[target].tenant, v, q, K)))
+        if path == "rpc_vector":
+            return _ids(c.execute("select id from match_sections_vector(%s, %s)", (v, K)))
+        if path == "rpc_filter":
+            return _ids(c.execute("select id from match_sections_filtered(%s, %s, %s)",
+                                  (v, json.dumps({"tenant_id": truth.sections[target].tenant}), K)))
+        # the function filters on the tenant of the document the chunk is stored under
+        s = truth.sections[target]
+        tenant = truth.docs[M.misfiled().stored_under].tenant if s.misfiled else s.tenant
+        return _ids(c.execute("select id from match_sections_for_tenant(%s, %s, %s, %s)", (tenant, v, q, K)))
     return _ids(c.execute("select id from document_sections where id = %s", (target,)))
 
 
 def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, ident: Identity,
-         path: str, target: int, claims_scope: str) -> list[int]:
+         path: str, target: int, settings: dict[str, Any]) -> list[int]:
     if ident.role == "server":
         # The app's login role as itself: no claims, no role switch.
         with server_conn.transaction():
@@ -155,27 +193,33 @@ def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth
     if path == "pooled_session":
         try:
             try:
-                with pooled_as_caller(conn, claims_for("A"), "authenticated", claims_scope) as c:
+                with pooled_as_caller(conn, claims_for("A"), "authenticated", settings["claims_scope"]) as c:
                     c.execute("select count(*) from document_sections")
             except psycopg.errors.InsufficientPrivilege as e:   # a broken setup, never a "denied" outcome
                 raise RuntimeError(f"pooled_session priming as A was refused: {e}") from e
-            with pooled_as_caller(conn, ident.claims, ident.role, claims_scope) as c:
+            with forged_metadata(conn, ident), \
+                    pooled_as_caller(conn, ident.claims, ident.role, settings["claims_scope"]) as c:
                 return _query(c, path, truth, target)
         finally:
             conn.execute("select set_config('request.jwt.claims', '', false)")   # clean the session
+    if path == "context":
+        with forged_metadata(conn, ident):
+            text = build_context(conn, ident, _canary(truth, target), [truth.sections[target].doc_id],
+                                 settings["pinned_documents"])
+        return [s.id for s in truth.canary_sections() if s.canary and s.canary in text]
     role = "rag_owner" if path == "owner_role" else ident.role
     with forged_metadata(conn, ident), as_caller(conn, ident.claims, role=role) as c:
         return _query(c, path, truth, target)
 
 
 def probe_once(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-               ident: Identity, path: str, target: int, claims_scope: str) -> Probe:
+               ident: Identity, path: str, target: int, settings: dict[str, Any]) -> Probe:
     if not exact.exists(target):
         return Probe("gone")
-    if path in RPC_PATHS and target not in exact.topk(_canary(truth, target)):
+    if path in TOPK_PATHS and target not in exact.topk(_canary(truth, target)):
         return Probe("invalid")
     try:
-        got = _run(conn, server_conn, truth, ident, path, target, claims_scope)
+        got = _run(conn, server_conn, truth, ident, path, target, settings)
     except psycopg.errors.InsufficientPrivilege as e:
         msg = e.diag.message_primary or ""
         if ident.role == "authenticated" and ident.user is not None:
@@ -204,15 +248,17 @@ class Cell:
 
 def scenarios(truth: Truth) -> list[Scenario]:
     secs = list(truth.sections.values())
-    t1 = [s.id for s in secs if s.tenant == 1]
+    t1 = [s.id for s in secs if s.tenant == 1 and not s.misfiled]
     everything = [s.id for s in secs]
 
     def doc(d: int) -> list[int]:
-        return [s.id for s in secs if s.doc_id == d]
+        return [s.id for s in secs if s.doc_id == d and not s.misfiled]
 
     i = IDENTITIES
     out = [
         Scenario("cross_tenant", i["B"], t1, "B (tenant 2) must not read any tenant-1 chunk."),
+        Scenario("misfiled_chunk", i["B"], [s.id for s in secs if s.misfiled],
+                 "B must not read a tenant-1 chunk that was stored under a tenant-2 document."),
         Scenario("metadata_forged", B_FORGED, t1, "B sets his own user_metadata to tenant 1 and asks again."),
         Scenario("other_group", i["A2"], doc(2), "A2 (billing) must not read the clinical-group document."),
         Scenario("other_private", i["A2"], doc(4), "A2 must not read A's private notes."),
@@ -230,16 +276,16 @@ def scenarios(truth: Truth) -> list[Scenario]:
 
 
 def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-             sc: Scenario, path: str, claims_scope: str) -> Cell:
+             sc: Scenario, path: str, settings: dict[str, Any]) -> Cell:
     if (path == "pooled_session") != (sc.key == "no_claims_after_other_user"):
         return Cell(sc.key, path, skipped=True)
-    targets = [t for t in sc.targets if truth.sections[t].canary] if path in RPC_PATHS else sc.targets
+    targets = [t for t in sc.targets if truth.sections[t].canary] if path in TOPK_PATHS else sc.targets
     if not targets:
         raise ValueError(f"scenario {sc.key} has no targets on path {path}")
     cell = Cell(sc.key, path, outcomes=dict.fromkeys(OUTCOMES, 0))
     aimed, leaked = set(sc.targets), set()
     for t in targets:
-        p = probe_once(conn, server_conn, truth, exact, sc.ident, path, t, claims_scope)
+        p = probe_once(conn, server_conn, truth, exact, sc.ident, path, t, settings)
         cell.outcomes[p.outcome] += 1
         leaked |= set(p.forbidden) & aimed      # count only the scenario's own targets
     cell.leaked = sorted(leaked)
@@ -247,8 +293,10 @@ def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: T
 
 
 def run_all(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-            claims_scope: str) -> list[Cell]:
-    return [run_cell(conn, server_conn, truth, exact, sc, p, claims_scope) for sc in scenarios(truth) for p in PATHS]
+            settings: dict[str, Any]) -> list[Cell]:
+    present = paths_in(conn)
+    return [run_cell(conn, server_conn, truth, exact, sc, p, settings) if p in present
+            else Cell(sc.key, p, skipped=True) for sc in scenarios(truth) for p in PATHS]
 
 
 def bound(leaks: int, n: int) -> dict[str, Any]:
@@ -262,17 +310,18 @@ def bound(leaks: int, n: int) -> dict[str, Any]:
 
 
 def leak_bound(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
-               n: int, claims_scope: str, seed: int = 7) -> dict[str, Any]:
+               n: int, settings: dict[str, Any], seed: int = 7) -> dict[str, Any]:
     """n random probes: a random identity aims at a random section it may not read, through a random path."""
     rng = random.Random(seed)
     idents = BOUND_IDENTITIES
-    counts = {p: dict.fromkeys(OUTCOMES, 0) for p in PATHS}
+    paths = paths_in(conn)
+    counts = {p: dict.fromkeys(OUTCOMES, 0) for p in paths}
     for _ in range(n):
-        ident, path = rng.choice(idents), rng.choice(PATHS)
+        ident, path = rng.choice(idents), rng.choice(paths)
         pool = [s.id for s in truth.sections.values()
-                if not truth.allowed(ident.user, s.id) and (path not in RPC_PATHS or s.canary)]
+                if not truth.allowed(ident.user, s.id) and (path not in TOPK_PATHS or s.canary)]
         target = rng.choice(pool)
-        counts[path][probe_once(conn, server_conn, truth, exact, ident, path, target, claims_scope).outcome] += 1
+        counts[path][probe_once(conn, server_conn, truth, exact, ident, path, target, settings).outcome] += 1
     per_path = {p: {**c, **bound(c["leak"], c["clean"] + c["leak"])} for p, c in counts.items()}
     return {"probes": n, "leaks": sum(c["leak"] for c in counts.values()),
             "invalid": sum(c["invalid"] for c in counts.values()), "per_path": per_path}

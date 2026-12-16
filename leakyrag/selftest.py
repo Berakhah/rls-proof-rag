@@ -19,6 +19,17 @@ from rlsproof.results import ROOT, git_sha, results_dir
 from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_LEAK, exit_code, run
 
 
+def own_path_errors(form: M.Form, report: dict[str, Any]) -> list[str]:
+    """A form whose own path was never really probed proves nothing, however clean it looks."""
+    cells = [c["outcomes"] for c in report["probe_matrix"] if c["path"] == form.path and not c["skipped"]]
+    leaks = sum(c["leak"] for c in cells)
+    if leaks + sum(c["clean"] for c in cells) == 0:
+        return [f"no valid probe on its own path {form.path}"]
+    if not form.twin and leaks == 0:
+        return [f"no leak on its own path {form.path}"]
+    return []
+
+
 def check(form: M.Form, report: dict[str, Any]) -> list[str]:
     errors = []
     found = {f["id"] for f in report["findings"]}
@@ -35,6 +46,7 @@ def check(form: M.Form, report: dict[str, Any]) -> list[str]:
     want = EXIT_CLEAN if form.twin else EXIT_LEAK
     if exit_code(report) != want:
         errors.append(f"exit {exit_code(report)}, expected {want}")
+    errors += own_path_errors(form, report)
     return errors
 
 
@@ -63,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         errors = check(form, run(fid, a.leak_probes, False, out))
         failed += bool(errors)
         lines.append(f"{'FAIL' if errors else 'ok  '} {fid}" + "".join(f"\n       {e}" for e in errors))
+    lines += [f"note {f['id']} not run here: it needs the Supabase stack (make leakyrag-stack)" for f in M.stack_flaws()]
     shown = out.relative_to(ROOT).as_posix() if out.is_relative_to(ROOT) else out
     lines.append(f"selftest: {len(forms) - failed}/{len(forms)} forms as the manifest says; reports in {shown}")
     out.mkdir(parents=True, exist_ok=True)

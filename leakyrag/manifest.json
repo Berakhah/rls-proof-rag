@@ -144,7 +144,8 @@
         "text": "Private memo: I am considering moving the Djibouti volume to a second carrier if Sealine does not improve on-time delivery."
       }
     ],
-    "deleted_doc": 6
+    "deleted_doc": 6,
+    "misfiled": {"belongs_to": 2, "stored_under": 7, "canary": "rlsp-canary-65ee9f3cfdab"}
   },
   "flaws": [
     {
@@ -208,6 +209,25 @@
       "source": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
     },
     {
+      "id": "F04",
+      "dir": "F04_edge_service_key",
+      "title": "Edge Function uses the service key and trusts the body's tenant_id",
+      "path": "edge_function",
+      "layer": "edge",
+      "stack": true,
+      "findings": [
+        "F-EDGE-SERVICE-KEY"
+      ],
+      "forms": {
+        "F04": {
+          "file": "index.ts",
+          "static": []
+        }
+      },
+      "twin": "twin.ts",
+      "source": "https://supabase.com/docs/guides/functions/auth"
+    },
+    {
       "id": "F05",
       "dir": "F05_session_claims",
       "title": "Claims set per session on a pooled connection",
@@ -254,8 +274,8 @@
     {
       "id": "F07",
       "dir": "F07_tenant_param",
-      "title": "Tenant isolation only by a caller-supplied id",
-      "path": "rpc_tenant_param",
+      "title": "Isolation only by a caller-supplied filter",
+      "path": "rpc_filter",
       "layer": "db",
       "findings": [
         "F-TENANT-PARAM"
@@ -266,10 +286,115 @@
           "static": [
             "S01"
           ]
+        },
+        "F07-tenant": {
+          "file": "flaw_tenant.sql",
+          "static": [
+            "S01"
+          ],
+          "path": "rpc_tenant_param"
         }
       },
       "twin": "twin.sql",
       "source": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+    },
+    {
+      "id": "F08",
+      "dir": "F08_definer_fts",
+      "title": "Full-text branch of hybrid search runs in a definer function",
+      "path": "rpc",
+      "layer": "db",
+      "findings": [
+        "F-RPC-BYPASS"
+      ],
+      "forms": {
+        "F08": {
+          "file": "flaw.sql",
+          "static": [
+            "S01"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker"
+    },
+    {
+      "id": "F09",
+      "dir": "F09_misfiled_chunk",
+      "title": "Chunk points at another tenant's document",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-TENANT-MISMATCH"
+      ],
+      "forms": {
+        "F09": {
+          "file": "flaw.sql",
+          "static": [
+            "S09"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK"
+    },
+    {
+      "id": "F10",
+      "dir": "F10_group_no_tenant",
+      "title": "Group ACL matched by name without tenant",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-CROSS-TENANT"
+      ],
+      "forms": {
+        "F10": {
+          "file": "flaw.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+    },
+    {
+      "id": "F11",
+      "dir": "F11_context_service_key",
+      "title": "Context builder reads pinned documents with the service key",
+      "path": "context",
+      "layer": "app",
+      "findings": [
+        "F-CONTEXT-BYPASS"
+      ],
+      "forms": {
+        "F11": {
+          "file": "settings.json",
+          "static": [
+            "S10"
+          ]
+        }
+      },
+      "twin": "twin.settings.json",
+      "source": "https://supabase.com/docs/guides/api/api-keys"
+    },
+    {
+      "id": "F12",
+      "dir": "F12_definer_vector",
+      "title": "Low-recall fix: vector search switched to definer",
+      "path": "rpc_vector",
+      "layer": "db",
+      "findings": [
+        "F-RPC-BYPASS"
+      ],
+      "forms": {
+        "F12": {
+          "file": "flaw.sql",
+          "static": [
+            "S01"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://github.com/pgvector/pgvector#iterative-index-scans"
     },
     {
       "id": "X01",

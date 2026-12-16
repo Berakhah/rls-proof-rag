@@ -229,3 +229,102 @@ So it logs in with the local password `postgres`, does not inherit its roles' ri
 false), and can SELECT no table in `public` until it switches role. The shim
 (`db/00_supabase_shim.sql`) creates the same role on plain Postgres with one difference: it is not
 a member of `service_role`, because nothing on the request path may use it (CLAUDE.md §2.4).
+
+## Edge Functions, Auth and Supavisor on the local stack (week 4)
+
+The status codes, names, flags and timings in this section are observations typed from a local session. No raw
+output was committed for them. The exception is the F05 table, which links to its results file.
+
+Checked on 2026-12-16 on a throwaway project `rls-proof-rag-leaky` (Supabase CLI 3.6.0, project migrations applied,
+`-x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,logflare,vector`). The developer's own stack was
+running, so this reproduction ran on shifted ports: every `543xx` became `553xx` (API 55321, database 55322,
+pooler 55329) and the inspector port 8083 became 18083. `default_pool_size` was 1 and the pooler enabled. Nothing
+here depends on the port numbers. Nothing was committed from the scratch project, and it was stopped with
+`stop --no-backup` and deleted. No key or token appears below.
+
+Images: `public.ecr.aws/supabase/postgres:17.12.0.006` (pgvector 0.8.2), `gotrue:v2.199.0`, `postgrest:v16.7`,
+`kong:2.8.1`, `edge-runtime:v1.81.0`, and `ghcr.io/supabase/supavisor:2.10.4` for the pooler. The first start
+pulled images from `public.ecr.aws`, which answered `toomanyrequests: Rate exceeded` several times; the CLI
+retried and the start finished (about 25 minutes the first time).
+
+Names printed by `status -o env` (names only): `ANON_KEY`, `API_URL`, `DB_URL`, `FUNCTIONS_URL`, `GRAPHQL_URL`,
+`JWT_SECRET`, `PUBLISHABLE_KEY`, `REST_URL`, `SECRET_KEY`, `SERVICE_ROLE_KEY`. There is no pooler URL in it.
+
+**Auth with fixed ids.** `POST {API_URL}/auth/v1/admin/users` with `{"id": "00000000-0000-4000-8000-000000000b0b",
+"email", "password", "email_confirm": true}`:
+
+| key sent (`apikey` and `Authorization: Bearer`) | status | body |
+|---|---|---|
+| `SERVICE_ROLE_KEY` | 200 | user object; `id` equals the fixed id |
+| `SECRET_KEY`, with or without `Bearer` | accepted (422 `email_exists` on the repeat call) | |
+| `ANON_KEY`, `PUBLISHABLE_KEY` | 403 | `{"code":403,"error_code":"not_admin","msg":"User not allowed"}` |
+
+`POST {API_URL}/auth/v1/token?grant_type=password` with `apikey` = `ANON_KEY` or `PUBLISHABLE_KEY`: 200 for both,
+body `access_token`, `token_type`, `expires_in` 3600, `expires_at`, `refresh_token`, `user`, `weak_password`.
+The token's `sub` is the fixed id, `role` is `authenticated`, the header `alg` is `ES256` (so, we infer, `JWT_SECRET` does not
+sign it; not tested directly). Claim names: `aal amr app_metadata aud email exp iat is_anonymous iss phone role session_id sub
+user_metadata`.
+
+**PostgREST** (`GET /rest/v1/tenants?select=id&limit=1`): `ANON_KEY` and `PUBLISHABLE_KEY` run as `anon`
+(401, code 42501, "permission denied for table tenants", with or without `Bearer`). With a user token as
+`Authorization` and either key as `apikey`: 200. `SECRET_KEY`: 200 with or without `Bearer`. `SERVICE_ROLE_KEY`:
+200 with `Bearer`; with `apikey` only it ran as `anon` (401, 42501).
+
+**Edge Function** (`POST {API_URL}/functions/v1/hello`, function at the time: `auth` = has an Authorization
+header, `service` and `anon` = the two variables are set):
+
+| call | status | body |
+|---|---|---|
+| user token + `apikey` (`ANON_KEY` or `PUBLISHABLE_KEY`) | 200 | `{"auth":true,"service":true,"anon":true}` |
+| user token, no `apikey` | 200 | same |
+| `ANON_KEY`, `PUBLISHABLE_KEY`, `SECRET_KEY` or `SERVICE_ROLE_KEY` as `apikey` + `Bearer` | 200 | same |
+| `PUBLISHABLE_KEY` as `apikey` only | 200 | `{"auth":false,"service":true,"anon":true}` |
+| no headers | 401 | `{"code":"UNAUTHORIZED_NO_AUTH_HEADER","message":"Missing authorization header","msg":"Missing authorization header"}` |
+
+The environment names the function sees (a function that returned `Object.keys(Deno.env.toObject())`; names
+only): `SB_EXECUTION_ID`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`, `SUPABASE_FUNCTION_SLUG`, `SUPABASE_JWKS`,
+`SUPABASE_PUBLISHABLE_KEYS`, `SUPABASE_SECRET_KEYS`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`. So the legacy names
+`SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY` exist next to the newer plural ones.
+
+A function directory that exists when `start` runs is served. Editing its `index.ts` afterwards is picked up at the
+next request. A function directory added after `start` returned 404 `Function not found`, even after restarting the
+edge-runtime container, so create every function before `start`.
+
+**Roles on the database** (`DB_URL`, user `postgres`: not a superuser, `rolcreaterole` and `rolbypassrls` true):
+`set local role authenticated` works. Inside that role `insert into auth.users` fails (`permission denied for table
+users`; only the insert was tried). As `postgres` without `set role`, `insert into auth.users (id)
+values (...) on conflict (id) do nothing` works (rowcount 1, then 0 on the repeat). After `set local role` the same
+statement fails again, so seed users before switching role.
+
+**Supavisor** (`default_pool_size` 1, `pool_mode` transaction, `psycopg` with `autocommit=True` and
+`prepare_threshold=None`):
+
+| login | result |
+|---|---|
+| `postgres.pooler-dev` | connects; `current_user` `postgres` |
+| `authenticator.pooler-dev` | connects; `current_user` `authenticator` |
+| `supabase_admin.pooler-dev` | connects (not needed) |
+| `postgres`, `authenticator` (plain names) | refused: `FATAL: (ENOIDENTIFIER) no tenant identifier provided (external_id or sni_hostname required)` |
+
+Two separate client connections as `postgres.pooler-dev` reported the same `pg_backend_pid()`; the same for
+`authenticator.pooler-dev`. A session-level `select set_config('app.tenant', 'T-A', false)` on the first client was
+visible (`'T-A'`) on the second. This is the sharing F05 needs.
+
+**F05 through Supavisor.** Local run on 2026-12-16 on a scratch project with shifted ports (pooler 55329),
+`default_pool_size` 1, 50 rounds per check. Each round: a request as A, then a request with no token, on a second
+client; the second counts as "leak" if it read any section. A round is "invalid" if the two requests had different
+server pids, or if A read none of his own sections (control). Larger pools were not tested.
+
+| check | expected | leak | clean | invalid | leaked ids |
+|---|---|---|---|---|---|
+| F05-supavisor-twin (`claims_scope: local`) | clean | 0 | 50 | 0 | none |
+| F05-supavisor (`claims_scope: session`) | record | 50 | 0 | 0 | 1, 2, 3, 4, 7, 8 |
+
+Source: [stack.md](../results/2026-12-16-44a6039/stack/stack.md) (raw counts in [stack.json](../results/2026-12-16-44a6039/stack/stack.json)), a local run of `leakyrag.stack` (the code behind `make leakyrag-stack`) at commit 44a6039, on a scratch project with the same shifted ports; a small uncommitted driver moved the ports. The 50 rounds share one server connection, so they are not independent trials; no rate or bound is given.
+
+With a pool of 1, F05 also leaks through Supavisor in transaction mode: the second request ran as `authenticated`,
+sent no token, and every id it read (1, 2, 3, 4, 7, 8) is one A may read, so A's session-level claims stayed on the
+shared server connection. The finding is F-CLAIMS-BLEED. The transaction-local twin did not leak.
+
+Names that `leakyrag/stack.py` uses (`API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DB_URL`, `postgres.pooler-dev`) all exist
+as written.

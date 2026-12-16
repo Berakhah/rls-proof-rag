@@ -76,7 +76,7 @@ early, outside the phase that builds it.
 
 **Current reality (verifier on plain Postgres):** plain Postgres + `db/00_supabase_shim.sql`
 (roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way); the verifier runs on plain Postgres plus the shim,
-and pgTAP runs on the Supabase CLI stack in CI;
+pgTAP runs on the Supabase CLI stack in CI, and `make leakyrag-stack` runs F04 and F05 on a scratch Supabase stack;
 the app embeds with fastembed 0.10.0 `BAAI/bge-small-en-v1.5` (file sha256 pinned in `app/embed.py`, cached in `.cache/fastembed`); the verifier and pytest use a 384-dim hashing embedder;
 on the Supabase image a migration that sets `hnsw.*` on a function must use a vector value first (docs/repro.md); Python 3.12 and dependencies are pinned by `uv.lock`; ruff and `mypy --strict` (on `rlsproof/`) run in `make lint`.
 Local machine: Windows, GNU make via WinGet, Docker Desktop must be started before `make db`.
@@ -100,7 +100,8 @@ with the local password `postgres`), not as the superuser; only ingest and admin
 | `make recall` | recall study -> `results/<date>-<sha>/` | Phase 0 (full study week 7) |
 | `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 (built) |
 | `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 (built) |
-| `make baselines` | pinned Splinter, rlsgrid, SupaShield over all 24 variants | week 5 |
+| `make leakyrag-stack` | F04, and F05 on Supavisor, on a scratch Supabase stack | week 4 (built) |
+| `make baselines` | pinned Splinter, rlsgrid, SupaShield over all 34 flaw forms and twins (18 forms, 16 twins in `leakyrag/manifest.json`) | week 5 |
 | `make verify-results` | recompute tables from raw rows; fail on drift | week 9 |
 | `make all` | everything above, in order | grows each week |
 
@@ -108,17 +109,17 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 
 ## 5. Repo layout: now vs target
 
-| Part | Now (after week 3) | Target | Moved in |
+| Part | Now (after week 4) | Target | Moved in |
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
 | Fixed schema | `supabase/{config.jsonc,migrations/,tests/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
-| Flaws | `leakyrag/flaws/` (10 flaws: 11 flaw forms, 10 twins), `manifest.json`, `selftest.py`, `demo.py` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
+| Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
 | Docs | `docs/flaws.md`, `docs/repro.md`, `docs/repro/` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
-| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py`, `tests/test_schema.py`, `tests/test_manifest.py`, `tests/test_probes.py`, `tests/test_selftest.py`, `tests/test_run_exit.py`, `tests/test_fixed_paths.py`, `tests/test_retrieval_rank.py`, `supabase/tests/access_test.sql` | + pgTAP | Phase 0 on |
+| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py`, `tests/test_schema.py`, `tests/test_manifest.py`, `tests/test_probes.py`, `tests/test_selftest.py`, `tests/test_run_exit.py`, `tests/test_fixed_paths.py`, `tests/test_retrieval_rank.py`, `tests/test_attribution.py`, `tests/test_stack.py`, `supabase/tests/access_test.sql` | + pgTAP | Phase 0 on |
 
 When a phase lands, update the "Now" column in the same commit.
 
@@ -150,15 +151,15 @@ Headline set F01–F12; extended set X01–X04 is kept from v0.1 and reported se
 | F01 | LR-01 | search RPC is SECURITY DEFINER | RPC | have (`leakyrag/`) |
 | F02 | LR-02 | search view without security_invoker | View | have (`leakyrag/`) |
 | F03 | LR-07 | API role owns tables, RLS not forced | Direct SQL | have (`leakyrag/`) |
-| F04 | — | Edge Function uses service key, trusts body tenant_id | Edge Function | week 4 |
-| F05 | LR-09 | session-level SET of tenant on pooled connection | Pooler | have (`leakyrag/`; app pool; Supavisor unproven) |
+| F04 | — | Edge Function uses service key, trusts body tenant_id | Edge Function | have (`leakyrag/`; Supabase stack) |
+| F05 | LR-09 | session-level SET of tenant on pooled connection | Pooler | have (`leakyrag/`; app pool; leaks through Supavisor with `default_pool_size` 1, larger pools not tested) |
 | F06 | LR-05 | policy reads raw_user_meta_data | Any | have (`leakyrag/`; `user_metadata`; recheck on real auth) |
-| F07 | LR-10 | isolation only via caller-supplied metadata filter | RPC | have (`leakyrag/`; partial) |
-| F08 | — | full-text branch in a definer function | Hybrid RPC | week 4 |
-| F09 | — | chunk of tenant A points at tenant B document (composite foreign key missing) | Ingest | week 4 |
-| F10 | — | group ACL matched by name without tenant | RPC | week 4 |
-| F11 | — | context builder re-fetches docs with service key | LLM context | week 4 |
-| F12 | — | low-recall "fix": search switched to definer | RPC | week 4 |
+| F07 | LR-10 | isolation only via caller-supplied metadata filter | RPC | have (`leakyrag/`; two forms) |
+| F08 | — | full-text branch in a definer function | Hybrid RPC | have (`leakyrag/`) |
+| F09 | — | chunk of tenant A points at tenant B document (composite foreign key missing) | Ingest | have (`leakyrag/`) |
+| F10 | — | group ACL matched by name without tenant | Any | have (`leakyrag/`) |
+| F11 | — | context builder re-fetches docs with service key | LLM context | have (`leakyrag/`) |
+| F12 | — | low-recall "fix": search switched to definer | RPC | have (`leakyrag/`; same mechanism as F01) |
 | X01 | LR-03 | policy ignores revocation | Any | have (`leakyrag/`) |
 | X02 | LR-04 | group/private document ACL ignored | Any | have (`leakyrag/`) |
 | X03 | LR-06 | no cascade; chunk policy checks only its own tenant_id | Deletion | have (`leakyrag/`) |
@@ -237,9 +238,10 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 3 — LeakyRAG and valid probes. Exit: make leakyrag-selftest passes for all 10 flaws and their twins; a probe whose canary is not in the exact top-k gives exit 3; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI; git grep -n rlsproof -- app/ prints nothing.`
+`PHASE: 4 — remaining flaws. Exit: make leakyrag-selftest passes for every kept flaw that runs on plain Postgres, and their twins; make leakyrag-stack passes for F04 and records the F05 Supavisor result; every dropped flaw is recorded with its reason; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI.`
 
-Next: week 4 — F04 and F07–F12 + twins, F05 on Supavisor; see the roadmap week 4 row.
+Design: `docs/superpowers/specs/2026-12-16-week-4-flaws-design.md`.
+Next: week 5 — pinned baselines and the kill-point decision; see the roadmap week 5 row.
 
 Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

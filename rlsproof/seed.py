@@ -28,6 +28,7 @@ class Section:
     doc_id: int
     tenant: int
     canary: str | None
+    misfiled: bool = False
 
 
 def _docs() -> dict[int, M.Document]:
@@ -75,7 +76,9 @@ def seed(conn: psycopg.Connection) -> Truth:
         for tid, name in M.tenants().items():
             conn.execute("insert into tenants values (%s, %s)", (tid, name))
         for u in truth.users.values():
-            conn.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
+            # on the real stack Auth created the users first: keep them, but set the seed's metadata
+            conn.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s) "
+                         "on conflict (id) do update set raw_user_meta_data = excluded.raw_user_meta_data",
                          (u.uuid, f"{u.name.lower()}@example.test", json.dumps({"tenant_id": str(u.tenant)})))
             if u.revoked and not has_revoked_at:
                 continue
@@ -94,6 +97,19 @@ def seed(conn: psycopg.Connection) -> Truth:
                              "values (%s, %s, %s, %s, %s)", (sid, d.id, d.tenant, content, to_pgvector(hash_embed(content))))
                 truth.sections[sid] = Section(sid, d.id, d.tenant, canary)
                 sid += 1
+        m = M.misfiled()
+        tenant = truth.docs[m.belongs_to].tenant
+        content = f"Canary {m.canary}. Reference marker for a misfiled section."
+        try:
+            with conn.transaction():   # savepoint: the fixed schema's composite key refuses this row
+                conn.execute("insert into document_sections (id, document_id, tenant_id, content, embedding) "
+                             "values (%s, %s, %s, %s, %s)",
+                             (sid, m.stored_under, tenant, content, to_pgvector(hash_embed(content))))
+        except psycopg.errors.ForeignKeyViolation as e:
+            if e.diag.constraint_name != "document_sections_document_id_tenant_id_fkey":
+                raise   # some other key failed (e.g. a missing document): the seed is wrong
+            # refused, as it should be; probes aimed at it report "gone"
+        truth.sections[sid] = Section(sid, m.belongs_to, tenant, m.canary, misfiled=True)
     return truth
 
 

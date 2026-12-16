@@ -1,4 +1,6 @@
 """The self-test must not pass when it checks nothing."""
+from dataclasses import replace
+
 import pytest
 
 from leakyrag import selftest
@@ -14,9 +16,30 @@ def test_selftest_writes_its_record(tmp_path, monkeypatch):
     all_forms = selftest.M.forms()
     twin = next(k for k, f in all_forms.items() if f.twin)
     monkeypatch.setattr(selftest.M, "forms", lambda: {twin: all_forms[twin]})
-    clean = {"findings": [], "static_findings": [], "invalid": 0, "leak_bound": None}
+    clean = _report(all_forms[twin].path, clean=1)
     monkeypatch.setattr(selftest, "run", lambda *a, **k: clean)
     assert selftest.main(["--out", str(tmp_path)]) == 0
     text = (tmp_path / "selftest.txt").read_text(encoding="utf-8")
     assert "1/1" in text
     assert f"ok   {twin}" in text
+
+
+def _report(path, **outcomes):
+    cell = {"scenario": "x", "path": path, "leaked": [], "skipped": False,
+            "outcomes": {"clean": 0, "leak": 0, "denied": 0, "invalid": 0, "gone": 0, **outcomes}}
+    return {"findings": [], "static_findings": [], "invalid": 0, "leak_bound": None, "probe_matrix": [cell]}
+
+
+def _form(twin):
+    return replace(selftest.M.forms()["F01-twin" if twin else "F01"], path="rpc")
+
+
+def test_a_twin_with_no_valid_probe_on_its_path_fails():
+    assert selftest.own_path_errors(_form(True), _report("rpc", denied=3))
+    assert selftest.own_path_errors(_form(True), _report("table", clean=3))
+    assert selftest.own_path_errors(_form(True), _report("rpc", clean=1)) == []
+
+
+def test_a_flaw_must_leak_on_its_own_path():
+    assert selftest.own_path_errors(_form(False), _report("rpc", clean=3))
+    assert selftest.own_path_errors(_form(False), _report("rpc", leak=1)) == []
