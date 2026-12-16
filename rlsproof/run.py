@@ -49,7 +49,7 @@ PATH_FINDINGS = {
 
 
 def attribute(results: list[probes.Cell]) -> list[dict[str, Any]]:
-    table = {r.scenario: set(r.leaked) for r in results if r.path == "table"}
+    leaked = {(r.scenario, r.path): set(r.leaked) for r in results}
     found: dict[str, dict[str, Any]] = {}
 
     def add(fid: str, title: str, statics: list[str], r: probes.Cell, ids: Iterable[int]) -> None:
@@ -57,16 +57,14 @@ def attribute(results: list[probes.Cell]) -> list[dict[str, Any]]:
         f["evidence"].append({"scenario": r.scenario, "path": r.path, "leaked_section_ids": sorted(ids)})
 
     for r in results:
-        if not r.leaked:
-            continue
-        if r.path == "table":
-            fid, title, st = TABLE_FINDINGS[r.scenario]
-            add(fid, title, st, r, r.leaked)
-        else:
-            extra = set(r.leaked) - table.get(r.scenario, set())
-            if extra:
-                fid, title, st = PATH_FINDINGS[r.path]
-                add(fid, title, st, r, extra)
+        ids = set(r.leaked)
+        if r.scenario == "metadata_forged":          # only what forging added to B's plain reach
+            ids -= leaked.get(("cross_tenant", r.path), set())
+        if r.path != "table":
+            ids -= leaked.get((r.scenario, "table"), set())
+        if ids:
+            fid, title, st = TABLE_FINDINGS[r.scenario] if r.path == "table" else PATH_FINDINGS[r.path]
+            add(fid, title, st, r, ids)
     return list(found.values())
 
 
