@@ -299,6 +299,24 @@
       "source": "https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker"
     },
     {
+      "id": "F10",
+      "dir": "F10_group_no_tenant",
+      "title": "Group ACL matched by name without tenant",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-CROSS-TENANT"
+      ],
+      "forms": {
+        "F10": {
+          "file": "flaw.sql",
+          "static": []
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+    },
+    {
       "id": "F12",
       "dir": "F12_definer_vector",
       "title": "Low-recall fix: vector search switched to definer",
