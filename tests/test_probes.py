@@ -3,6 +3,7 @@ import pytest
 
 from app.db import connect, connect_app, create_database, scalar
 from app.embed import hash_embed, to_pgvector
+from leakyrag import manifest as M
 from leakyrag.manifest import deleted_doc
 from rlsproof import probes
 from rlsproof.probes import (
@@ -22,6 +23,7 @@ from rlsproof.probes import (
     run_cell,
     scenarios,
 )
+from rlsproof.run import not_probed, render
 from rlsproof.seed import delete_document, seed
 from rlsproof.stats import zero_leak_upper
 
@@ -96,6 +98,31 @@ def test_a_path_whose_function_is_absent_is_skipped_not_clean(env):
     cells = [c for c in probes.run_all(conn, server, truth, exact, "local") if c.path == "rpc_filter"]
     assert cells and all(c.skipped for c in cells)
     assert "rpc_filter" not in probes.leak_bound(conn, server, truth, exact, 20, "local")["per_path"]
+
+
+def test_a_path_whose_function_exists_is_probed():
+    name = "rlsp_probe_f07"
+    create_database(name, extra=[M.forms()["F07"].sql])
+    with connect(name) as c, connect_app(name) as server:
+        truth = seed(c)
+        assert "rpc_filter" in paths_in(c)
+        cells = [x for x in probes.run_all(c, server, truth, Exact(c), "local") if x.path == "rpc_filter"]
+        assert cells and not all(x.skipped for x in cells)
+
+
+def _report(skipped: bool) -> dict:
+    cells = [{"scenario": "S1", "path": p, "leaked": [], "outcomes": {}, "skipped": skipped and p == "rpc_filter"}
+             for p in ("table", "rpc_filter")]
+    return {"variant": "v", "pgvector": "0", "findings": [], "static_findings": [], "unconfirmed_static": [],
+            "probe_matrix": cells, "not_probed": not_probed(cells)}
+
+
+def test_report_names_a_path_that_was_never_probed():
+    assert "Not probed (function not in this database): rpc_filter" in render(_report(True))
+
+
+def test_report_has_no_not_probed_line_when_nothing_was_skipped_entirely():
+    assert "Not probed" not in render(_report(False))
 
 
 def test_leak_outside_scenario_targets_is_counted_not_attributed(env, monkeypatch):

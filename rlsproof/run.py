@@ -116,6 +116,7 @@ def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, serv
         "invalid": invalid,
         "probe_leaks": sum(c.outcomes.get("leak", 0) for c in results),
         "probe_matrix": [asdict(r) for r in results],
+        "not_probed": not_probed([asdict(r) for r in results]),
         "leak_bound": bound,
     }
     if recall:
@@ -128,6 +129,12 @@ def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, serv
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
     return report
+
+
+def not_probed(matrix: list[dict[str, Any]]) -> list[str]:
+    """Paths whose every cell was skipped: the function is not in this database."""
+    paths = dict.fromkeys(c["path"] for c in matrix)
+    return [p for p in paths if all(c["skipped"] for c in matrix if c["path"] == p)]
 
 
 def _pct(x: float) -> str:
@@ -182,6 +189,8 @@ def render(r: dict[str, Any]) -> str:
     L.append("Bold = chunks leaked. Other cells count probe outcomes: denied = Postgres refused (not counted in N), "
              "gone = the target row no longer exists, invalid = the canary was not in the exact top-k. "
              "n/a = path not used for that scenario, or its function is not in this database.")
+    if r.get("not_probed"):
+        L += ["", f"Not probed (function not in this database): {', '.join(r['not_probed'])}"]
     stray = sum(c["outcomes"].get("leak", 0) for c in r["probe_matrix"] if not c["skipped"] and not c["leaked"])
     if stray:
         L += ["", f"Leaks outside the scenario's own targets: {stray} probe(s)"]
