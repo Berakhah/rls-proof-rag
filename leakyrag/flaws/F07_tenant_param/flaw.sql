@@ -1,5 +1,5 @@
--- F07: search with a caller-supplied metadata filter, as in common vector-store templates. It is
--- SECURITY DEFINER, so the filter is the only isolation: the caller may name any tenant, or send {}.
+-- F07: search with a caller-supplied metadata filter. It is SECURITY DEFINER, so the filter is the
+-- only isolation: the caller may name any tenant, or send {}. The probe names a tenant; {} is not probed.
 create function public.match_sections_filtered(query_embedding extensions.vector(384), filter jsonb, match_count int default 5)
 returns table (id bigint, content text)
 language sql stable security definer

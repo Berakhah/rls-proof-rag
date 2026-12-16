@@ -18,7 +18,8 @@ from rlsproof.seed import Section, Truth
     ([Check("F04-twin", "clean", {"clean": 2, "leak": 1})], 1),
     ([Check("F04-twin", "clean", {"clean": 2, "invalid": 1})], 3),
     ([Check("F04-twin", "clean", {})], 3),                          # nothing was probed
-    ([Check("F05-supavisor", "record", {"leak": 4})], 0),
+    ([Check("F05-supavisor", "record", {"leak": 4}, finding="F-CLAIMS-BLEED")], 0),
+    ([Check("F05-supavisor", "record", {"leak": 4})], 3),          # a leak with no known cause
     ([Check("F05-supavisor", "record", {"clean": 4})], 0),
     ([Check("F05-supavisor", "record", {"invalid": 4})], 3),
     ([], 3),                                                        # no checks at all

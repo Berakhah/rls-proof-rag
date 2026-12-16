@@ -66,6 +66,8 @@ def verdict(checks: list[Check]) -> int:
     for c in checks:
         if c.outcomes.get("invalid", 0) or not (c.outcomes.get("leak", 0) + c.outcomes.get("clean", 0)):
             return EXIT_INVALID
+        if c.expect == "record" and c.outcomes.get("leak", 0) and not c.finding:
+            return EXIT_INVALID   # a leak with no known cause is not evidence of either result
     return EXIT_CLEAN
 
 
