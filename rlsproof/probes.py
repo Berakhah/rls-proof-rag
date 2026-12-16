@@ -177,8 +177,10 @@ def _query(c: psycopg.Connection, path: str, truth: Truth, target: int) -> list[
         if path == "rpc_filter":
             return _ids(c.execute("select id from match_sections_filtered(%s, %s, %s)",
                                   (v, json.dumps({"tenant_id": truth.sections[target].tenant}), K)))
-        return _ids(c.execute("select id from match_sections_for_tenant(%s, %s, %s, %s)",
-                              (truth.sections[target].tenant, v, q, K)))
+        # the function filters on the tenant of the document the chunk is stored under
+        s = truth.sections[target]
+        tenant = truth.docs[M.misfiled().stored_under].tenant if s.misfiled else s.tenant
+        return _ids(c.execute("select id from match_sections_for_tenant(%s, %s, %s, %s)", (tenant, v, q, K)))
     return _ids(c.execute("select id from document_sections where id = %s", (target,)))
 
 
@@ -195,7 +197,8 @@ def _run(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth
                     c.execute("select count(*) from document_sections")
             except psycopg.errors.InsufficientPrivilege as e:   # a broken setup, never a "denied" outcome
                 raise RuntimeError(f"pooled_session priming as A was refused: {e}") from e
-            with pooled_as_caller(conn, ident.claims, ident.role, settings["claims_scope"]) as c:
+            with forged_metadata(conn, ident), \
+                    pooled_as_caller(conn, ident.claims, ident.role, settings["claims_scope"]) as c:
                 return _query(c, path, truth, target)
         finally:
             conn.execute("select set_config('request.jwt.claims', '', false)")   # clean the session

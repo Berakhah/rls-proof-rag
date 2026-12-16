@@ -237,3 +237,42 @@ def test_an_unknown_context_setting_is_an_error_not_a_clean_probe(env):
     with pytest.raises(ValueError, match="service-role"):
         probe_once(conn, server, truth, exact, IDENTITIES["B"], "context", _canary_of(truth, 1),
                    {**FIXED_APP, "pinned_documents": "service-role"})
+
+
+def _form_env(form: str, db: str):
+    create_database(db, extra=[M.forms()[form].sql])
+    conn, server = connect(db), connect_app(db)
+    truth = seed(conn)
+    delete_document(conn, truth, deleted_doc())
+    return conn, server, truth, Exact(conn)
+
+
+def test_tenant_param_probe_finds_a_misfiled_chunk_under_its_storing_document():
+    # match_sections_for_tenant filters on the document's tenant; the misfiled chunk is stored under tenant 2's.
+    conn, server, truth, exact = _form_env("F09", "rlsp_probe_f09")
+    try:
+        target = next(s.id for s in truth.sections.values() if s.misfiled)
+        p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc_tenant_param", target, FIXED_APP)
+        assert p.outcome == "leak" and target in p.forbidden
+    finally:
+        conn.close()
+        server.close()
+
+
+@pytest.mark.parametrize("scope", ["local", "session"])
+def test_forged_metadata_reaches_the_pooled_path(scope):
+    # F06-helper reads auth.users, so the forged identity must edit it on pooled_session too.
+    conn, server, truth, exact = _form_env("F06-helper", f"rlsp_probe_f06h_{scope}")
+    try:
+        uid = M.users()["B"].uuid
+        meta = "select raw_user_meta_data from auth.users where id = %s"
+        before = conn.execute(meta, (uid,)).fetchone()
+        settings = {**FIXED_APP, "claims_scope": scope}
+        leaked = {i for s in truth.sections.values() if not truth.allowed("B", s.id)
+                  for i in probe_once(conn, server, truth, exact, B_FORGED, "pooled_session", s.id, settings).forbidden}
+        assert {1, 2, 3, 4} <= leaked
+        assert conn.execute(meta, (uid,)).fetchone() == before
+        assert scalar(conn, "select coalesce(current_setting('request.jwt.claims', true), '')") == ""
+    finally:
+        conn.close()
+        server.close()
