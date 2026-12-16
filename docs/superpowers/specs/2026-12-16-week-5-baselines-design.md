@@ -12,7 +12,7 @@ the kill-point call in `docs/decision-wk5.md`.
 
 | ID | Decision | Why |
 |----|----------|-----|
-| D1 | A flaw is **missed** when no tool flags it for its mechanism. The count is the union over the three tools, per flaw, over the 13 database-layer flaws (F01–F03, F06–F10, F12, X01–X04). The threshold (miss ≤ 2) applies to this count only. F04, F05 and F11 are listed separately as outside these tools' reach. Forms and twins are listed next to it | Chosen by the user. F04, F05 and F11 live in Edge Function or app code, so a database scanner sees no change; counting them would put the miss count at 3 or more before any run. A finding for another reason (for example F07 flagged only as "definer function") does not catch the flaw |
+| D1 | A flaw is **missed** when no tool flags it for its mechanism. The count is the union over the three tools, per flaw, over the 13 database-layer flaws (F01–F03, F06–F10, F12, X01–X04). The threshold (miss ≤ 2) applies to this count only. F04, F05 and F11 are listed separately as outside these tools' reach. Forms and twins are listed next to it | Chosen by the user. F04, F05 and F11 live in Edge Function or app code, so a database scanner sees no change; counting them would put the miss count at 3 or more before any run. A finding for another reason (for example a performance lint on a flaw's table) does not catch the flaw |
 | D2 | The mechanism rule and the tool configs are **pre-registered**: `baselines/mapping.json`, `baselines/rlsgrid.toml` and `baselines/policy.yaml` are committed before the first run | Neither the rule nor the expected ALLOW/DENY values can be fitted to the results (CLAUDE.md rule 2) |
 | D3 | The unmodified fixed schema runs first (the baseline run), then every database-layer form and twin, on the scratch Supabase stack, reset to the fixed schema between runs | Chosen by the user. Some Splinter lints cannot fire on the shim. Local only, so rule 7 holds |
 | D4 | A tool that crashes or cannot connect gives `error`, never `none`. Any `error` cell blocks the kill-point call | A swallowed error is a missed flaw counted as a miss |
@@ -38,8 +38,9 @@ the kill-point call in `docs/decision-wk5.md`.
 ## Definer functions in the mapping
 
 Splinter lint 0029 flags any `SECURITY DEFINER` function that `authenticated` can execute. It counts
-as a catch for F01, F08 and F12, where the definer setting is the mechanism. For F07 it is
-`wrong-reason`.
+as a catch for F01, F07, F08 and F12, where the definer setting is the mechanism. For F07 the definer
+setting is what makes the caller's filter the only isolation; the twin closes the leak by switching
+both functions to `SECURITY INVOKER` and nothing else. Chosen by the user on 2026-12-16.
 
 ## Grid cell values
 
