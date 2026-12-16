@@ -10,12 +10,14 @@ from rlsproof.probes import (
     BOUND_IDENTITIES,
     IDENTITIES,
     NO_TOKEN,
+    OPTIONAL_PATHS,
     PATHS,
     RPC_PATHS,
     Exact,
     K,
     Probe,
     bound,
+    paths_in,
     probe_once,
     run_cell,
     scenarios,
@@ -79,13 +81,21 @@ def test_anon_is_denied(env):
     assert probe_once(conn, server, truth, exact, IDENTITIES["anon"], "table", 1, "local").outcome == "denied"
 
 
-@pytest.mark.parametrize("path", PATHS)
+@pytest.mark.parametrize("path", [p for p in PATHS if p not in OPTIONAL_PATHS])
 def test_server_role_reads_nothing_on_any_path(env, path):
     conn, server, truth, exact = env
     p = probe_once(conn, server, truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), "local")
     assert p.outcome == "denied"
     if path in RPC_PATHS:
         assert "match_sections" in p.error   # refused on the function, not on a schema
+
+
+def test_a_path_whose_function_is_absent_is_skipped_not_clean(env):
+    conn, server, truth, exact = env
+    assert set(paths_in(conn)) == set(PATHS) - set(OPTIONAL_PATHS)
+    cells = [c for c in probes.run_all(conn, server, truth, exact, "local") if c.path == "rpc_filter"]
+    assert cells and all(c.skipped for c in cells)
+    assert "rpc_filter" not in probes.leak_bound(conn, server, truth, exact, 20, "local")["per_path"]
 
 
 def test_leak_outside_scenario_targets_is_counted_not_attributed(env, monkeypatch):

@@ -26,8 +26,18 @@ from leakyrag import manifest as M
 from rlsproof.seed import Truth, claims_for
 from rlsproof.stats import wilson, zero_leak_upper
 
-PATHS = ("table", "view", "rpc", "rpc_tenant_param", "rpc_vector", "owner_role", "pooled_session")
-RPC_PATHS = ("rpc", "rpc_tenant_param", "rpc_vector")
+PATHS = ("table", "view", "rpc", "rpc_tenant_param", "rpc_vector", "rpc_filter", "owner_role", "pooled_session")
+RPC_PATHS = ("rpc", "rpc_tenant_param", "rpc_vector", "rpc_filter")
+
+# Functions that only some databases have. The path is skipped where its function is absent.
+OPTIONAL_PATHS = {"rpc_filter": "public.match_sections_filtered(extensions.vector, jsonb, int)"}
+
+
+def paths_in(conn: psycopg.Connection) -> tuple[str, ...]:
+    def present(fn: str) -> bool:
+        row = conn.execute("select to_regprocedure(%s) is not null", (fn,)).fetchone()
+        return row is not None and bool(row[0])
+    return tuple(p for p in PATHS if p not in OPTIONAL_PATHS or present(OPTIONAL_PATHS[p]))
 OUTCOMES = ("clean", "leak", "denied", "invalid", "gone")
 K = 5
 
@@ -143,6 +153,9 @@ def _query(c: psycopg.Connection, path: str, truth: Truth, target: int) -> list[
             return _ids(c.execute("select id from match_sections(%s, %s, %s)", (v, q, K)))
         if path == "rpc_vector":
             return _ids(c.execute("select id from match_sections_vector(%s, %s)", (v, K)))
+        if path == "rpc_filter":
+            return _ids(c.execute("select id from match_sections_filtered(%s, %s, %s)",
+                                  (v, json.dumps({"tenant_id": truth.sections[target].tenant}), K)))
         return _ids(c.execute("select id from match_sections_for_tenant(%s, %s, %s, %s)",
                               (truth.sections[target].tenant, v, q, K)))
     return _ids(c.execute("select id from document_sections where id = %s", (target,)))
@@ -250,7 +263,9 @@ def run_cell(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: T
 
 def run_all(conn: psycopg.Connection, server_conn: psycopg.Connection, truth: Truth, exact: Exact,
             claims_scope: str) -> list[Cell]:
-    return [run_cell(conn, server_conn, truth, exact, sc, p, claims_scope) for sc in scenarios(truth) for p in PATHS]
+    present = paths_in(conn)
+    return [run_cell(conn, server_conn, truth, exact, sc, p, claims_scope) if p in present
+            else Cell(sc.key, p, skipped=True) for sc in scenarios(truth) for p in PATHS]
 
 
 def bound(leaks: int, n: int) -> dict[str, Any]:
@@ -268,9 +283,10 @@ def leak_bound(conn: psycopg.Connection, server_conn: psycopg.Connection, truth:
     """n random probes: a random identity aims at a random section it may not read, through a random path."""
     rng = random.Random(seed)
     idents = BOUND_IDENTITIES
-    counts = {p: dict.fromkeys(OUTCOMES, 0) for p in PATHS}
+    paths = paths_in(conn)
+    counts = {p: dict.fromkeys(OUTCOMES, 0) for p in paths}
     for _ in range(n):
-        ident, path = rng.choice(idents), rng.choice(PATHS)
+        ident, path = rng.choice(idents), rng.choice(paths)
         pool = [s.id for s in truth.sections.values()
                 if not truth.allowed(ident.user, s.id) and (path not in RPC_PATHS or s.canary)]
         target = rng.choice(pool)

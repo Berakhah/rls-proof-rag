@@ -254,8 +254,8 @@
     {
       "id": "F07",
       "dir": "F07_tenant_param",
-      "title": "Tenant isolation only by a caller-supplied id",
-      "path": "rpc_tenant_param",
+      "title": "Isolation only by a caller-supplied filter",
+      "path": "rpc_filter",
       "layer": "db",
       "findings": [
         "F-TENANT-PARAM"
@@ -266,6 +266,13 @@
           "static": [
             "S01"
           ]
+        },
+        "F07-tenant": {
+          "file": "flaw_tenant.sql",
+          "static": [
+            "S01"
+          ],
+          "path": "rpc_tenant_param"
         }
       },
       "twin": "twin.sql",

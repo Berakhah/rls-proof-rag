@@ -41,6 +41,7 @@ PATH_FINDINGS = {
     "rpc":              ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"]),
     "rpc_vector":       ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"]),
     "rpc_tenant_param": ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"]),
+    "rpc_filter":       ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"]),
     "view":             ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"]),
     "owner_role":       ("F-OWNER-BYPASS", "Code running as the table owner skips RLS", ["S03"]),
     "pooled_session":   ("F-CLAIMS-BLEED", "One request's identity leaks into the next on a pooled connection", ["S08"]),
@@ -180,7 +181,7 @@ def render(r: dict[str, Any]) -> str:
     L.append("")
     L.append("Bold = chunks leaked. Other cells count probe outcomes: denied = Postgres refused (not counted in N), "
              "gone = the target row no longer exists, invalid = the canary was not in the exact top-k. "
-             "n/a = path not used for that scenario.")
+             "n/a = path not used for that scenario, or its function is not in this database.")
     stray = sum(c["outcomes"].get("leak", 0) for c in r["probe_matrix"] if not c["skipped"] and not c["leaked"])
     if stray:
         L += ["", f"Leaks outside the scenario's own targets: {stray} probe(s)"]
