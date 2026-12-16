@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 import traceback
+import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -51,6 +52,8 @@ POOLER_WAIT_S = 60      # Supavisor accepts clients some seconds after `start` r
 SMOKE = ("F01", "F02", "F06", "F07")
 PROBES_PER_PATH = int(os.environ.get("PROBES", "300"))
 EXIT_ORDER = [EXIT_CLEAN, EXIT_INVALID, EXIT_LEAK]   # later = worse: a wrong leak/clean result beats invalid
+# selftest.check errors that come from probes that were invalid, short or not sent, not from a wrong verdict
+INVALID_ERROR = re.compile(r"invalid probe\(s\)$|exit 3\b|^no valid probe on its own path|^no cell on any of its transports")
 
 
 @dataclass
@@ -265,6 +268,7 @@ def prepare(work: Path, dsn: str, sql: Path | None, auth: tuple[str, str, str] |
     auth = (API URL, service key, password): the reset clears Auth users, so they are made again through
     Auth before the seed (the seed writes their auth.users rows; Auth answers 500 on an existing id).
     """
+    check_target(dsn)   # before the reset: never write to a database that is not local (CLAUDE.md §2.7)
     _cli(work, "db", "reset")
     if auth:
         create_users(*auth)
@@ -317,20 +321,54 @@ def form_verdict(reports: dict[str, dict[str, Any]]) -> int:
             errors = check(M.forms()[variant], report)
         if errors:
             print(f"FAIL {key}: " + "; ".join(errors))
-            worst = max(worst, EXIT_INVALID if report["invalid"] else EXIT_LEAK, key=EXIT_ORDER.index)
+            only_invalid = all(INVALID_ERROR.search(e) for e in errors)
+            worst = max(worst, EXIT_INVALID if only_invalid else EXIT_LEAK, key=EXIT_ORDER.index)
     return worst
 
 
-def stack_tests(env: dict[str, str], work: Path, password: str, pooler: str, select: str) -> int:
-    """The stack tests in tests/test_stack.py, on this stack with the fixed schema. Keys go by env only."""
+def stack_tests(env: dict[str, str], work: Path, password: str, pooler: str, select: str, expected: int) -> int:
+    """The stack tests in tests/test_stack.py, on this stack with the fixed schema. Keys go by env only.
+
+    Exit 0 only when `expected` tests passed: a skip is not a pass. A pytest error (not a test failure) raises.
+    """
     prepare(work, env["DB_URL"], None, (env["API_URL"], env["SERVICE_ROLE_KEY"], password))
     test_env = {**os.environ, "STACK_API_URL": env["API_URL"], "STACK_ANON_KEY": env["ANON_KEY"],
-                "STACK_DB_URL": env["DB_URL"], "STACK_PASSWORD": password, "STACK_POOLER": pooler}
-    r = subprocess.run([sys.executable, "-m", "pytest", str(ROOT / "tests" / "test_stack.py"), "-q", "-rA",
-                        "--tb=short", "-p", "no:cacheprovider", "-k", select], env=test_env, cwd=ROOT, check=False)
-    if r.returncode:
-        print(f"FAIL stack tests on {pooler}: pytest exit {r.returncode}")
-    return EXIT_CLEAN if r.returncode == 0 else EXIT_LEAK
+                "STACK_DB_URL": env["DB_URL"], "STACK_PASSWORD": password, "STACK_POOLER": pooler,
+                "STACK_REQUIRED": "1"}
+    with tempfile.TemporaryDirectory(prefix="stack-tests-") as tmp:
+        xml = Path(tmp) / "junit.xml"
+        r = subprocess.run([sys.executable, "-m", "pytest", str(ROOT / "tests" / "test_stack.py"), "-q", "-rA",
+                            "--tb=short", "-p", "no:cacheprovider", f"--junitxml={xml}", "-k", select],
+                           env=test_env, cwd=ROOT, check=False)
+        if r.returncode not in (0, 1):
+            raise RuntimeError(f"stack tests on {pooler}: pytest exit {r.returncode}")
+        suites = list(ET.parse(xml).getroot().iter("testsuite"))
+    passed = sum(int(t.get("tests", 0)) - int(t.get("failures", 0)) - int(t.get("errors", 0))
+                 - int(t.get("skipped", 0)) for t in suites)
+    if r.returncode or passed != expected:
+        print(f"FAIL stack tests on {pooler}: pytest exit {r.returncode}, {passed} passed, expected {expected}")
+        return EXIT_LEAK
+    return EXIT_CLEAN
+
+
+def out_folder(stack_set: str) -> str:
+    return "stack-smoke" if stack_set == "smoke" else "stack"   # a full run does not overwrite smoke evidence
+
+
+def write_evidence(out: Path, record: dict[str, Any], checks: list[Check], code: int) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "env.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+    (out / "stack.json").write_text(json.dumps({"exit": code, "checks": [asdict(c) for c in checks]}, indent=2),
+                                    encoding="utf-8")
+    (out / "stack.md").write_text(render(checks), encoding="utf-8")
+
+
+def _start(work: Path) -> list[str]:
+    _cli(work, "start", "-x", EXCLUDE)
+    started = images()
+    if not started:
+        raise RuntimeError(f"no {PROJECT} container is running after start: refusing to seed another project")
+    return started
 
 
 def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
@@ -354,44 +392,41 @@ def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
 
 def main() -> int:
     require_free_ports()
-    out = results_dir(ROOT, dt.date.today(), git_sha()) / "stack"
     stack_set = os.environ.get("STACK_SET", "all")
     forms = stack_forms(stack_set)
+    out = results_dir(ROOT, dt.date.today(), git_sha()) / out_folder(stack_set)
     version = subprocess.run([CLI, "--version"], check=True, capture_output=True, text=True).stdout.strip()
     password = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix="leakyrag-stack-", ignore_cleanup_errors=True) as tmp:
         work = Path(tmp)
         scratch_project(work)
         try:
-            _cli(work, "start", "-x", EXCLUDE)
-            started = images()
-            if not started:
-                raise RuntimeError(f"no {PROJECT} container is running after start: refusing to seed another project")
+            started = _start(work)
             env = status(work)
             checks, record = run_checks(env)                           # F04, F05 as before
-            tests = [stack_tests(env, work, password, "supavisor-tx", "forge_block or own_canary")]
+            record |= {"images": started, "supabase_cli": version, "stack_set": stack_set,
+                       "probes_per_path": PROBES_PER_PATH,
+                       "pooler": {"tx": "transaction mode, default_pool_size 0",
+                                  "session": f"session mode, default_pool_size {SESSION_POOL_SIZE}"}}
+            write_evidence(out, record, checks, verdict(checks))      # kept if a later step crashes
+            # postgrest control, supavisor-tx control, forge restore
+            tests = [stack_tests(env, work, password, "supavisor-tx", "forge_block or own_canary", 3)]
             tx = run_forms(env, work, forms, ["postgrest", "supavisor-tx"], out / "tx", password)
         finally:
             _cli(work, "stop", "--project-id", PROJECT, "--no-backup")
         set_pool_mode(work, "session")
         try:
-            _cli(work, "start", "-x", EXCLUDE)
+            _start(work)
             env = status(work)
-            tests.append(stack_tests(env, work, password, "supavisor-session", "own_canary"))
+            # postgrest control, supavisor-session control
+            tests.append(stack_tests(env, work, password, "supavisor-session", "own_canary", 2))
             session = run_forms(env, work, forms, ["supavisor-session"], out / "session", password)
         finally:
             _cli(work, "stop", "--project-id", PROJECT, "--no-backup")
     code = max(verdict(checks), *tests, form_verdict({**{f"{k}@tx": v for k, v in tx.items()},
                                                       **{f"{k}@session": v for k, v in session.items()}}),
                key=EXIT_ORDER.index)
-    record |= {"images": started, "supabase_cli": version, "stack_set": stack_set, "probes_per_path": PROBES_PER_PATH,
-               "pooler": {"tx": "transaction mode, default_pool_size 0",
-                          "session": f"session mode, default_pool_size {SESSION_POOL_SIZE}"}}
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "env.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
-    (out / "stack.json").write_text(json.dumps({"exit": code, "checks": [asdict(c) for c in checks]}, indent=2),
-                                    encoding="utf-8")
-    (out / "stack.md").write_text(render(checks), encoding="utf-8")
+    write_evidence(out, record, checks, code)
     print(render(checks) + f"wrote {out}")
     return code
 

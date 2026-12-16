@@ -285,9 +285,86 @@ def test_pooler_connect_gives_up_after_its_bound(monkeypatch):
     assert 1 < len(calls) <= stack.POOLER_WAIT_S // 10 + 2
 
 
+def test_prepare_checks_the_target_before_touching_the_database(monkeypatch):
+    def reached(*a, **k):
+        raise AssertionError("prepare touched the database before check_target")
+
+    monkeypatch.setattr(stack, "_cli", reached)
+    monkeypatch.setattr(stack.psycopg, "connect", reached)
+    monkeypatch.delenv("ALLOWED_TARGETS", raising=False)
+    with pytest.raises(RuntimeError, match="non-local"):
+        stack.prepare(Path("x"), "host=db.example.com port=5432 user=postgres dbname=postgres", None)
+
+
+def _report(invalid=0, leak=0, clean=1, findings=(), transport="postgrest", path=None):
+    return {"findings": [{"id": f} for f in findings], "static_findings": [], "invalid": invalid, "probe_leaks": leak,
+            "probe_matrix": [{"path": path, "transport": transport, "skipped": False,
+                              "outcomes": {"leak": leak, "clean": clean}}]}
+
+
+def _twin():
+    return next(f for f in M.forms().values() if f.twin and "postgrest" in f.transports and not f.static)
+
+
+def test_form_verdict_a_leaking_twin_is_a_leak_even_with_invalid_probes():
+    twin = _twin()
+    assert stack.form_verdict({f"{twin.id}@tx": _report(invalid=1, leak=1, findings=["F-RPC-BYPASS"],
+                                                       path=twin.path)}) == stack.EXIT_LEAK
+
+
+def test_form_verdict_only_invalid_probes_is_invalid():
+    twin = _twin()
+    assert stack.form_verdict({f"{twin.id}@tx": _report(invalid=1, path=twin.path)}) == stack.EXIT_INVALID
+    assert stack.form_verdict({f"{twin.id}@tx": _report(path=twin.path)}) == stack.EXIT_CLEAN
+
+
+def _fake_pytest(monkeypatch, code, tests, failures=0, skipped=0):
+    monkeypatch.setattr(stack, "prepare", lambda *a, **k: None)
+    seen = {}
+
+    def fake_run(args, **kwargs):
+        seen["env"] = kwargs["env"]
+        xml = next(a.split("=", 1)[1] for a in args if a.startswith("--junitxml="))
+        Path(xml).write_text(f'<testsuites><testsuite tests="{tests}" failures="{failures}" errors="0" '
+                             f'skipped="{skipped}"/></testsuites>', encoding="utf-8")
+        return type("Done", (), {"returncode": code})()
+
+    monkeypatch.setattr(stack.subprocess, "run", fake_run)
+    env = {"API_URL": "a", "ANON_KEY": "k", "DB_URL": "d", "SERVICE_ROLE_KEY": "s"}
+    return lambda expected: (stack.stack_tests(env, Path("x"), "pw", "supavisor-tx", "sel", expected), seen)
+
+
+@pytest.mark.parametrize(("code", "tests", "failures", "skipped", "want"), [
+    (0, 4, 0, 1, 0),        # 3 passed, the other pool mode's param skipped
+    (0, 4, 0, 2, 1),        # a skipped control is not a pass
+    (1, 4, 1, 0, 1),        # a failed test
+])
+def test_stack_tests_need_the_expected_passes(monkeypatch, code, tests, failures, skipped, want):
+    code_, seen = _fake_pytest(monkeypatch, code, tests, failures, skipped)(3)
+    assert code_ == want and seen["env"]["STACK_REQUIRED"] == "1"
+
+
+@pytest.mark.parametrize("code", [2, 3, 4, 5])
+def test_stack_tests_crash_on_a_pytest_error(monkeypatch, code):
+    with pytest.raises(RuntimeError, match=f"pytest exit {code}"):
+        _fake_pytest(monkeypatch, code, 0)(3)
+
+
+def test_smoke_results_go_to_their_own_folder():
+    assert stack.out_folder("smoke") == "stack-smoke" and stack.out_folder("all") == "stack"
+
+
 _STACK_ENV = ("STACK_API_URL", "STACK_ANON_KEY", "STACK_DB_URL", "STACK_PASSWORD")
-_needs_stack = pytest.mark.skipif(not all(os.environ.get(k) for k in _STACK_ENV),
+# make leakyrag-stack sets STACK_REQUIRED: there a missing variable fails instead of skipping
+_needs_stack = pytest.mark.skipif(not all(os.environ.get(k) for k in _STACK_ENV) and not os.environ.get("STACK_REQUIRED"),
                                   reason="needs a running scratch Supabase stack; set by make leakyrag-stack")
+
+
+def _stack_env() -> list[str]:
+    missing = [k for k in _STACK_ENV if not os.environ.get(k)]
+    if missing:
+        pytest.fail(f"STACK_REQUIRED is set but {missing} are not")
+    return [os.environ[k] for k in _STACK_ENV]
 
 
 @_needs_stack
@@ -296,7 +373,7 @@ def test_a_reads_own_canary_on_each_stack_transport(transport):
     """Spec test 8: the control that identities took effect. The stack runs one pool mode at a time."""
     if transport.startswith("supavisor") and transport != os.environ.get("STACK_POOLER"):
         pytest.skip(f"this stack start runs {os.environ.get('STACK_POOLER')}")
-    api, anon, db_url, password = (os.environ[k] for k in _STACK_ENV)
+    api, anon, db_url, password = _stack_env()
     check_target(db_url)
     doc = next(d for d in M.documents() if d.owner == "A" and d.id != M.deleted_doc())
     with psycopg.connect(db_url, autocommit=True) as db:
@@ -317,7 +394,7 @@ def test_a_reads_own_canary_on_each_stack_transport(transport):
 
 @_needs_stack
 def test_postgrest_forge_block_restores_user_metadata():
-    api, anon, db_url, password = (os.environ[k] for k in _STACK_ENV)
+    api, anon, db_url, password = _stack_env()
     check_target(db_url)
     uid = M.users()["B"].uuid
     with psycopg.connect(db_url, autocommit=True) as db:
