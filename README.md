@@ -40,7 +40,7 @@ The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgve
 
 Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
-**Supabase stack** ([stack.md](results/2026-12-16-93d675a/stack/stack.md), [env](results/2026-12-16-93d675a/stack/env.json)). A local run on a scratch Supabase project with shifted ports (`make leakyrag-stack`'s code, with every `543xx` port moved to `553xx` so it could run next to another local stack). CI runs the same command on the standard ports.
+**Supabase stack** ([stack.md](results/2026-12-16-93d675a/stack/stack.md), [env](results/2026-12-16-93d675a/stack/env.json)). A local run on a scratch Supabase project with shifted ports (`make leakyrag-stack`'s code, with every `543xx` port moved to `553xx` so it could run next to another local stack). A CI job is set up to run the same command on the standard ports. This stack ran pgvector 0.8.2 ([env](results/2026-12-16-93d675a/stack/env.json)), not the 1.0.0 of the main run.
 
 - F04, the Edge Function, was probed as one signed-in user (B). B asked for each of the 5 canaries he may not read. Each of the 5 flaw calls returned a chunk B may not read (F-EDGE-SERVICE-KEY); the 5 twin calls returned none. This says nothing yet about other users or other requests.
 - F05 through Supavisor in transaction mode, with `default_pool_size` 1: in all 50 rounds, a request with no token read A's sections after A's request (F-CLAIMS-BLEED). The transaction-local twin was clean in all 50. Larger pools were not tested. The rounds share one server connection, so they are not independent trials, and no rate or bound is given.
@@ -65,7 +65,7 @@ Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 | small | 596 | 97.00% (94.83–98.28%) | 98.75% (97.11–99.46%) | 98.75% (97.11–99.46%) |
 | large | 4,884 | 99.50% (98.20–99.86%) | 100.00% (99.05–100.00%) | 100.00% (99.05–100.00%) |
 
-The same index with no filter gets 99.50% (0.6.0) and 99.75% (1.0.0). On 0.6.0, every query from the two smaller tenants came back with fewer than 10 results. On 1.0.0, no query did (0 / 40 in every row). At default settings the tiny tenant's recall is 83.25%, against 99.75% unfiltered; `relaxed_order` raises it to 96.00% in that run. Check your pgvector version with `select extversion from pg_extension where extname = 'vector'`. The vectors are synthetic clustered data, not real embeddings.
+The same index with no filter gets 99.50% (0.6.0) and 99.75% (1.0.0). On 0.6.0 at default settings, every query from the two smaller tenants came back with fewer than 10 results. On 1.0.0, no query did, at any setting (0 / 40 in every row). At default settings the tiny tenant's recall is 83.25%, against 99.75% unfiltered; `relaxed_order` raises it to 96.00% in that run. Check your pgvector version with `select extversion from pg_extension where extname = 'vector'`. The vectors are synthetic clustered data, not real embeddings.
 
 ## How a leak is decided
 

@@ -232,6 +232,9 @@ a member of `service_role`, because nothing on the request path may use it (CLAU
 
 ## Edge Functions, Auth and Supavisor on the local stack (week 4)
 
+The status codes, names, flags and timings in this section are observations typed from a local session. No raw
+output was committed for them. The exception is the F05 table, which links to its results file.
+
 Checked on 2026-12-16 on a throwaway project `rls-proof-rag-leaky` (Supabase CLI 3.6.0, project migrations applied,
 `-x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,logflare,vector`). The developer's own stack was
 running, so this reproduction ran on shifted ports: every `543xx` became `553xx` (API 55321, database 55322,

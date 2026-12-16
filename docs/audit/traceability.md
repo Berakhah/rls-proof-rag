@@ -2,8 +2,9 @@
 
 One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger, **CL** = CLAUDE.md,
 **RP** = repo plan `docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md`, **PR** = the phase prompt
-(E/D/Q/S engineering and O DevOps principles). **BL** = `docs/audit/baseline.md`. State is at commit
-`8b28275`. "Phase" = the phase that closes the gap (0, 0.5, W1–W10), or "—" when nothing is missing.
+(E/D/Q/S engineering and O DevOps principles). **BL** = `docs/audit/baseline.md`. How current: section A and every row that cites
+`results/2026-12-16-93d675a/` were checked on 2026-12-16 (week 4). Every other row was last checked at the commit or
+phase it names; most date from the Phase 1 audit at commit `8b28275` and may be out of date. A full refresh is deferred. "Phase" = the phase that closes the gap (0, 0.5, W1–W10), or "—" when nothing is missing.
 
 ## A. Planted flaws (headline F01–F12, extended X01–X04)
 
@@ -12,7 +13,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | F01 definer `match_sections` leaks; twin clean | MP LeakyRAG; CL §7 | `leakyrag/flaws/F01_definer_rpc/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-16-93d675a/F01.md` (F-RPC-BYPASS, S01 only) | none for W3 | W3 done |
 | F02 view without `security_invoker` | MP; CL §7 | `leakyrag/flaws/F02_view_no_invoker/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-16-93d675a/F02.md` | none for W3 | W3 done |
 | F03 owner role, RLS not forced | MP; CL §7 | `leakyrag/flaws/F03_owner_not_forced/`; probed as the `rag_owner` login role | `F03.md`, `F03-twin.md` in `results/2026-12-16-93d675a/`; `tests/test_selftest.py` | owner path uses a login role on the shim, not a real app connection | W3 done, W6 |
-| F04 Edge Function + service key + body `tenant_id` | MP; CL §7 | `leakyrag/flaws/F04_edge_service_key/` (`index.ts`, `twin.ts`); `leakyrag/stack.py` serves it on a scratch Supabase stack | `make leakyrag-stack`; `tests/test_stack.py`; `results/2026-12-16-93d675a/stack/stack.md` (F04 leaks, twin clean) | probed as one signed-in user (B) only; CI runs it, the committed run was local on shifted ports | W4 done |
+| F04 Edge Function + service key + body `tenant_id` | MP; CL §7 | `leakyrag/flaws/F04_edge_service_key/` (`index.ts`, `twin.ts`); `leakyrag/stack.py` serves it on a scratch Supabase stack | `make leakyrag-stack`; `tests/test_stack.py`; `results/2026-12-16-93d675a/stack/stack.md` (F04 leaks, twin clean) | probed as one signed-in user (B) only; a CI job is set up to run it, and the committed run was local on shifted ports | W4 done |
 | F05 session-level SET on pooled connection | MP; CL §7 | `leakyrag/flaws/F05_session_claims/` on the app pool; through Supavisor in `leakyrag/stack.py` | `results/2026-12-16-93d675a/F05.md`; `results/2026-12-16-93d675a/stack/stack.md` (Supavisor, `default_pool_size` 1) | larger pools not tested; no interleaved concurrency | W4 done (pool size 1) |
 | F06 policy reads user metadata | MP; CL §7 | `leakyrag/flaws/F06_user_metadata/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-16-93d675a/F06.md` and `F06-helper` | none for W3 | W3 done |
 | F07 isolation only by caller filter argument | MP; CL §7 | `leakyrag/flaws/F07_tenant_param/`: `F07` (metadata filter, `match_sections_filtered`) and `F07-tenant` (v0.1 tenant id) | `results/2026-12-16-93d675a/F07.md`, `results/2026-12-16-93d675a/F07-tenant.md`, `results/2026-12-16-93d675a/F07-twin.md` | none for W4 | W4 done |
@@ -51,7 +52,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Ground truth from seed manifest, independent of policies | CL §2.1; E4 | oracle `Truth.allowed` built from `leakyrag/manifest.json` (`rlsproof/seed.py`) | `tests/test_manifest.py`, `tests/test_probes.py` | none for W3 | W3 done |
 | Canary validation by exact search; probe counts only if canary is in true top-k | CL §2.3; MP | `Exact.topk` (`rlsproof/probes.py`) ranks `document_sections` by a sequential scan as superuser; a probe counts only if its canary is in the true top-k | `tests/test_retrieval_rank.py` (vector and hybrid top-k agree on every canary); `tests/test_run_exit.py::test_invalid_probe_exits_3` | none for W3 | W3 done |
 | Invalid probes reported, exit 3 | CL §2.3, §9 | invalid probes are an outcome, listed apart from N, exit 3 | `rlsproof/run.py` `exit_code`; `tests/test_run_exit.py` | none for W3 | W3 done |
-| Canary token in context or citations counts as a leak | MP judge | absent | — | — | W7 |
+| Canary token in context or citations counts as a leak | MP judge | context only: the `context` path builds the text a model of the answer step would send (`build_context` in `rlsproof/probes.py`: `match_sections` rows, plus pinned documents read as `service_role` under F11) and counts as leaked every canary section whose token is in that text and that the caller may not read | `results/2026-12-16-93d675a/fixed.md` (context N and bound); `results/2026-12-16-93d675a/F11.md` | a model, not `app/answer.py`; citations not covered | W4 (context model), W7 |
 | Fail closed (E3) | PR E3 | denied, invalid and gone probes are kept out of N and listed; pooled sessions are cleaned in a `finally`; a crash exits 4 | `results/2026-12-16-93d675a/fixed.md` (leak bound table); `tests/test_run_exit.py::test_crash_exits_4` | `InsufficientPrivilege` handling on the Supabase stack (W6) | W3 done, W6 |
 
 ## D. Exit codes and outputs
@@ -64,7 +65,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Exit 3 invalid probes | CL §9 | exit 3 on invalid probes; exit 4 on crash; exit 2 reserved | `tests/test_run_exit.py` | exit 2 meaning arrives with the recall gate | W3 done, W7 |
 | SARIF 2.1.0, one result per leaking path, ruleId = flaw class | CL §9; MP | absent | — | — | W8 |
 | pgTAP replay file per failing probe | CL §9; MP | absent | — | — | W8 |
-| Markdown report: per-path N, leaks, upper bound | CL §9 | per-path probes/leaks for table/view/rpc; one overall bound | BL §2.3 | per-path bound; all paths; UTF-8 (BL B2) | W6–W8 |
+| Markdown report: per-path N, leaks, upper bound | CL §9 | one row per probed path with N, leaks, denied, invalid, gone and an exact 95% upper bound | `results/2026-12-16-93d675a/fixed.md` (Leak bound table) | none for W4 | W4 done |
 | Versioned JSON schemas for `probes.jsonl`, `grid.csv`, `recall.csv`, `env.json` | PR D3 | ad-hoc JSON | — | — | 0.5 (env), W6–W7 |
 
 ## E. Studies and statistics
@@ -72,7 +73,7 @@ One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
 | Detection grid 4 tools × 12 flaws: caught / missed / FP on twin; versions + dates | MP; LG | absent; one manual Splinter run | BL §2.6 | runners, pins, twins | W5 |
-| Leak bound ≥ 3,000 probes, per path with own N, exact formula | MP; CL §8 | 3,000 in CI, 3 paths, rule of three | BL §2.3; conflicts C3 | exact formula; per path; all paths; invalid probes out of N | W6–W7 |
+| Leak bound ≥ 3,000 probes, per path with own N, exact formula | MP; CL §8 | 3,000 randomised attempts over all paths (main and nightly; 300 on pull requests); exact `1 - 0.05^(1/N)` per path; denied, invalid and gone probes out of N, so N per path is 201 to 253 | `results/2026-12-16-93d675a/fixed.md` (Leak bound table) | if the requirement means 3,000 per path, N per path is far below it | W6–W7 |
 | Recall: 3 sizes × 4 settings × ≥ 200 queries; Wilson on full-recall proportion; bootstrap CI on mean (10,000, fixed seed); p50/p95 latency, 5 warm runs | MP; CL §8 | 3 × 3 × 40; Wilson over hits; no latency; synthetic vectors | BL suspect 6, §2.4 | all of it | W7 |
 | Recall on real text with a real embedding model | MP; LG | Gaussian clusters | BL suspect 6 | corpus + fastembed | W2, W7 |
 | CI recall gate: lower Wilson bound for full recall < 0.90 fails | CL §8; MP | absent | — | — | W7 |
