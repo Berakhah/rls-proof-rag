@@ -117,6 +117,14 @@ def test_require_gated_cells():
         R._require_gated_cells(cells(["tiny", "large"]) + [{"tenant": "small", "setting": "ef40"}])
 
 
+def test_ef_cells_turn_iterative_scan_off():
+    # pgvector 1.0 defaults to strict_order; an ef_search-only cell would silently iterate.
+    for k in ("ef40", "ef200"):
+        assert R.SETTINGS[k]["hnsw.iterative_scan"] == "off"
+    assert R.PARTIAL_SETTINGS["hnsw.iterative_scan"] == "off"
+    assert R.SETTINGS["iterative"] == {"hnsw.iterative_scan": "relaxed_order"}
+
+
 def test_run_on_a_small_bench(tmp_path):
     import json
 
@@ -124,6 +132,7 @@ def test_run_on_a_small_bench(tmp_path):
     out = tmp_path / "out"
     r = R.run(out, dbname="rlsp_bench_test", n_rows=2000, n_queries=5, passes=1, cache_dir=tmp_path / "cache")
     settings = {"ef40", "ef200", "iterative", "partial_rls", "partial_literal"}
+    assert r["meta"]["pgvector_default_iterative_scan"]
     for label in ("tiny", "small", "large"):
         assert {c["setting"] for c in r["cells"] if c["tenant"] == label} == settings
         assert label in r["explain"] and (out / "explain" / f"{label}.txt").exists()
@@ -140,7 +149,9 @@ def test_run_on_a_small_bench(tmp_path):
     bench = [r for r in rows if r["tenant"] != "all"]
     assert all(r["truth"] for r in bench)
     nonempty = {(r["tenant"], r["setting"]) for r in bench if r["got"]}
-    assert nonempty >= {(t, s) for t in ("tiny", "small", "large") for s in (*settings, R.FOR_TENANT)}
+    # With iterative scans off the tiny tenant may legitimately get nothing (that is the finding).
+    assert nonempty >= {(t, s) for t in ("tiny", "small", "large") for s in ("iterative", R.FOR_TENANT)}
+    assert nonempty >= {(t, s) for t in ("small", "large") for s in settings}
     for row in rows:
         if row["tenant"] != "all":           # RLS: a tenant never gets another tenant's row
             assert {label_of.get(owner[i]) for i in row["got"]} <= {row["tenant"]}

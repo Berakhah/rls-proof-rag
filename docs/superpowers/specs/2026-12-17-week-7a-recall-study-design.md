@@ -25,6 +25,7 @@ Two runs of `make recall` must agree within a stated tolerance.
 | D5 | The recall gate covers only the shipped setting (`hnsw.iterative_scan = relaxed_order`), all three tenants | Chosen by the user. The default `ef_search=40` cell is expected to fail for the tiny tenant; that is a finding, not a CI failure |
 | D6 | Exit precedence: crash 4 > leak 1 > invalid 3 > recall 2 > clean 0. Argparse usage errors move from 2 to 4 | Keeps today's order (leak above invalid) and gives exit 2 one meaning (week 3 known limit) |
 | D7 | 40,000 rows (tiny tenant about 200 rows), at least 200 queries per tenant | With fewer than about 100 tenant rows recall@10 says little; 200 queries is the CLAUDE.md §8 floor |
+| D8 | ef40, ef200 and the partial cells set hnsw.iterative_scan = off; the server default is recorded in meta | Found in the exit run: pgvector 1.0.0 defaults to iterative_scan = strict_order, so 'ef_search only' cells must turn it off explicitly |
 
 ## Data
 
@@ -53,8 +54,8 @@ Every query runs as the tenant's own user (`as_caller`), through `match_sections
 
 | Setting key | What is set |
 |---|---|
-| `ef40` | `hnsw.ef_search = 40` (default) |
-| `ef200` | `hnsw.ef_search = 200` |
+| `ef40` | `hnsw.ef_search = 40` (pgvector's default ef_search), `hnsw.iterative_scan = off` |
+| `ef200` | `hnsw.ef_search = 200`, `hnsw.iterative_scan = off` |
 | `iterative` | `hnsw.iterative_scan = relaxed_order` (the setting `match_sections` ships; the gated cell) |
 | `partial_rls` | partial HNSW index per bench tenant exists; query as above |
 | `partial_literal` | same index; query `document_sections` directly with `tenant_id = <t>` added, ordered by distance, limit 10, still as the tenant's user |

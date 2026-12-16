@@ -16,15 +16,15 @@ Each tenant is measured in five cells. A setting is applied with `set local` ins
 
 | Cell | What is set |
 |---|---|
-| `ef40` | `hnsw.ef_search = 40`, the default |
-| `ef200` | `hnsw.ef_search = 200` |
+| `ef40` | `hnsw.ef_search = 40` (pgvector's default) and `hnsw.iterative_scan = off` |
+| `ef200` | `hnsw.ef_search = 200` and `hnsw.iterative_scan = off` |
 | `iterative` | `hnsw.iterative_scan = relaxed_order`. `match_sections` ships this setting. It is the gated cell. |
-| `partial_rls` | A partial HNSW index exists for the tenant. The query is the same as above, with RLS alone. |
-| `partial_literal` | Same index. The query reads `document_sections` directly with `tenant_id = <tenant>` added, still as the tenant's user. |
+| `partial_rls` | A partial HNSW index exists for the tenant. The query is the same as above, with RLS alone, and `hnsw.iterative_scan = off`. |
+| `partial_literal` | Same index. The query reads `document_sections` directly with `tenant_id = <tenant>` added, still as the tenant's user, with `hnsw.iterative_scan = off`. |
 
 The partial indexes are built after the first three cells run, so they cannot change those plans. For both partial cells, one `EXPLAIN` per tenant records whether the partial index appears in the plan (`index_used`).
 
-An unfiltered reference cell (tenant `all`) runs HNSW on all rows as the superuser at the default `ef_search`, against the exact scan. It shows what the index does without a filter.
+An unfiltered reference cell (tenant `all`) runs HNSW on all rows as the superuser with server defaults (the server's default `hnsw.iterative_scan` is recorded in the run's meta as `pgvector_default_iterative_scan`), against the exact scan. It shows what the index does without a filter. `iterative` sets `relaxed_order`. pgvector 1.0 defaults to `strict_order`, which no cell measures on its own. The partial indexes are built serially (`max_parallel_maintenance_workers = 0`, transaction-local), because a parallel build needs more than the container's 64 MB `/dev/shm`.
 
 Two more measurements are saved. `EXPLAIN (ANALYZE, BUFFERS)` of one `iterative` query per tenant goes to `explain/<tenant>.txt`; it shows the cost of the `memberships` policy per row. The short-result rate counts queries where `match_sections_for_tenant` returned fewer rows than the exact top 10, because it filters by tenant after fusion.
 

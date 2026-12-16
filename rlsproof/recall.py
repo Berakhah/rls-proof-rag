@@ -34,10 +34,12 @@ from rlsproof.results import SEEDS
 from rlsproof.stats import bootstrap_mean_ci, wilson
 
 SETTINGS: dict[str, dict[str, Any]] = {
-    "ef40": {"hnsw.ef_search": 40},                       # pgvector default
-    "ef200": {"hnsw.ef_search": 200},                     # audit C6: 200, not 400
+    # ef_search cells turn iterative scans off: pgvector 1.0 defaults to strict_order.
+    "ef40": {"hnsw.ef_search": 40, "hnsw.iterative_scan": "off"},    # pgvector's default ef_search
+    "ef200": {"hnsw.ef_search": 200, "hnsw.iterative_scan": "off"},  # audit C6: 200, not 400
     "iterative": {"hnsw.iterative_scan": "relaxed_order"},  # what match_sections ships
 }
+PARTIAL_SETTINGS: dict[str, Any] = {"hnsw.iterative_scan": "off"}
 PARTIAL = ("partial_rls", "partial_literal")
 GATED = "iterative"
 FOR_TENANT = "for_tenant"     # match_sections_for_tenant short results; not a recall cell
@@ -237,6 +239,8 @@ def run(out_dir: Path, dbname: str = "rlsp_bench", n_rows: int = 40_000, n_queri
         version = scalar(conn, "select extversion from pg_extension where extname = 'vector'")
         if tuple(int(x) for x in version.split(".")[:2]) < (0, 8):
             raise RuntimeError(f"pgvector {version} has no iterative index scans; the gated cell needs 0.8.0+")
+        conn.execute("select '[1]'::extensions.vector")   # loads pgvector so its GUCs are known
+        default_iter = scalar(conn, "show hnsw.iterative_scan")   # raises if the GUC is unknown
         # Unfiltered reference: all rows, superuser, default ef_search.
         truth_all = [_one(conn, None, UNFILTERED_SQL, p, EXACT)[0] for p in one]
         add("all", "unfiltered", _cell(conn, None, UNFILTERED_SQL, one, {}, passes), truth_all)
@@ -252,15 +256,18 @@ def run(out_dir: Path, dbname: str = "rlsp_bench", n_rows: int = 40_000, n_queri
                 got, _ = _one(conn, t, FOR_TENANT_SQL, (t, v, text), {})
                 rows.append(query_row(label, FOR_TENANT, i, got, truth[t][i], []))
         # Partial indexes only now, so they cannot change the plans of the cells above.
-        for t in BENCH_TENANTS:
-            conn.execute(f"create index bench_partial_{t} on document_sections "
-                         f"using hnsw (embedding extensions.vector_cosine_ops) where tenant_id = {t}")
+        with conn.transaction():
+            # Serial build: a parallel one needs more than the container's 64 MB /dev/shm.
+            conn.execute("set local max_parallel_maintenance_workers = 0")
+            for t in BENCH_TENANTS:
+                conn.execute(f"create index bench_partial_{t} on document_sections "
+                             f"using hnsw (embedding extensions.vector_cosine_ops) where tenant_id = {t}")
         conn.execute("analyze document_sections")
         for t, (label, _) in BENCH_TENANTS.items():
             for setting, sql, explained in (("partial_rls", VECTOR_SQL, BODY_SQL),
                                             ("partial_literal", _literal_sql(t), _literal_sql(t))):
-                add(label, setting, _cell(conn, t, sql, one, {}, passes), truth[t])
-                plan = "\n".join(_one(conn, t, "explain " + explained, one[0], {})[0])
+                add(label, setting, _cell(conn, t, sql, one, PARTIAL_SETTINGS, passes), truth[t])
+                plan = "\n".join(_one(conn, t, "explain " + explained, one[0], PARTIAL_SETTINGS)[0])
                 index_used[(label, setting)] = f"bench_partial_{t}" in plan
 
     cells = summarize(rows, tenant_rows, index_used, SEEDS["bootstrap"], RESAMPLES)
@@ -270,7 +277,8 @@ def run(out_dir: Path, dbname: str = "rlsp_bench", n_rows: int = 40_000, n_queri
     meta = {"corpus_seed": seed, "corpus_sha256": corpus_hash(corpus), "vectors_sha256": vectors_sha,
             "embedder": os.environ.get("RAG_EMBEDDER", "fastembed"), "rows": n_rows,
             "queries_per_tenant": n_queries, "timed_passes": passes,
-            "bootstrap_seed": SEEDS["bootstrap"], "bootstrap_resamples": RESAMPLES}
+            "bootstrap_seed": SEEDS["bootstrap"], "bootstrap_resamples": RESAMPLES,
+            "pgvector_default_iterative_scan": default_iter}
     _require_gated_cells(cells)
     return {"pgvector": version, "meta": meta, "cells": cells, "gate_failures": recall_gate(cells),
             "explain": explain, "for_tenant_short": short_rates(rows)}
