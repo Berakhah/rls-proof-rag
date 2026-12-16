@@ -49,11 +49,16 @@ bench:
 recall:
 	$(PY) -m rlsproof.run --variant fixed --leak-probes $(PROBES) --recall
 
+# Three pinned tools over every database-layer flaw and twin, on a scratch Supabase stack.
+baselines: export SUPABASE := $(SUPABASE)
+baselines:
+	$(PY) -m baselines.run
+
 all: lint test bench probe recall e2e
 
 # Real model (downloaded once to .cache/fastembed), ingest, 20 questions judged by row ids.
 e2e:
 	$(PY) -m app.e2e
 
-baselines verify-results:
+verify-results:
 	@$(PY) -c "import sys; print('make $@: not built yet; see $(PLAN)'); sys.exit(2)"
