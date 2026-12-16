@@ -23,6 +23,14 @@ import psycopg
 from app.db import as_caller, scalar
 from app.embed import hash_embed, to_pgvector
 from leakyrag import manifest as M
+from rlsproof.identities import (
+    B_FORGED,
+    BOUND_IDENTITIES,
+    IDENTITIES,
+    NO_TOKEN,
+    Identity,
+    forged_metadata,
+)
 from rlsproof.seed import Truth, claims_for
 from rlsproof.stats import wilson, zero_leak_upper
 
@@ -44,27 +52,6 @@ K = 5
 FIXED_APP: dict[str, Any] = {"claims_scope": "local", "pinned_documents": "ignored"}
 
 
-@dataclass(frozen=True)
-class Identity:
-    name: str
-    user: str | None            # manifest user the oracle judges; None reads nothing
-    role: str                   # "authenticated", "anon", or "server" (authenticator, no role switch)
-    forge_tenant: int | None = None
-
-    @property
-    def claims(self) -> dict[str, Any] | None:
-        return claims_for(self.user, self.forge_tenant) if self.user else None
-
-
-IDENTITIES = {i.name: i for i in (
-    Identity("A", "A", "authenticated"), Identity("A2", "A2", "authenticated"),
-    Identity("B", "B", "authenticated"), Identity("revoked", "revoked", "authenticated"),
-    Identity("anon", None, "anon"), Identity("server", None, "server"))}
-B_FORGED = Identity("B_forged", "B", "authenticated", forge_tenant=1)   # B edits his own metadata
-NO_TOKEN = Identity("no_token", None, "authenticated")                   # pooled request with no claims
-BOUND_IDENTITIES = (*IDENTITIES.values(), B_FORGED, NO_TOKEN)           # the leak bound draws from all of them
-
-
 @contextmanager
 def pooled_as_caller(conn: psycopg.Connection, claims: dict[str, Any] | None, role: str,
                      claims_scope: str) -> Iterator[psycopg.Connection]:
@@ -82,24 +69,6 @@ def pooled_as_caller(conn: psycopg.Connection, claims: dict[str, Any] | None, ro
         if claims is not None:
             conn.execute("select set_config('request.jwt.claims', %s, false)", (json.dumps(claims),))
         yield conn
-
-
-@contextmanager
-def forged_metadata(conn: psycopg.Connection, ident: Identity) -> Iterator[None]:
-    """The user edits their own raw_user_meta_data (Supabase allows it); put back after the probe."""
-    if ident.forge_tenant is None or ident.user is None:
-        yield
-        return
-    uid = M.users()[ident.user].uuid
-    row = conn.execute("select raw_user_meta_data from auth.users where id = %s", (uid,)).fetchone()
-    if row is None:
-        raise RuntimeError(f"user {ident.user} is not seeded")
-    conn.execute("update auth.users set raw_user_meta_data = %s where id = %s",
-                 (json.dumps({"tenant_id": str(ident.forge_tenant)}), uid))
-    try:
-        yield
-    finally:
-        conn.execute("update auth.users set raw_user_meta_data = %s where id = %s", (json.dumps(row[0]), uid))
 
 
 class Exact:
