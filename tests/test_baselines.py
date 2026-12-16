@@ -125,6 +125,20 @@ def test_supashield_audit_lint_and_test() -> None:
     assert (findings[0].check_id, probed, skipped) == ("leak:revoked:SELECT", 2, 1)
 
 
+def test_supashield_errored_probe_means_test_part_not_tested() -> None:
+    report = {"summary": {"total": 80, "passed": 16, "skipped": 60, "errors": 4},
+              "skipped": [{"table": "public.tenants", "operation": "SELECT", "reason": "SEED_FAILED"}],
+              "issues": [{"table": "public.tenants", "scenario": "anon", "operation": "INSERT", "expected": "DENY",
+                          "actual": "ERROR", "severity": "HIGH"},
+                         {"table": "public.documents", "scenario": "A", "operation": "SELECT", "expected": "DENY",
+                          "actual": "ALLOW", "severity": "HIGH"}]}
+    findings, probed, skipped, reasons = run_supashield.parse_test(json.dumps(report))
+    assert (findings, probed, skipped) == ([], 0, 80)
+    assert reasons[0] == {"part": "test", "status": "inapplicable", "reason": "probe errored", "total": 80,
+                          "skipped": 60, "errored": 4, "passed": 16}
+    assert reasons[1]["reason"] == "SEED_FAILED"
+
+
 @pytest.mark.parametrize("parser,out", [
     (run_supashield.parse_audit, "boom"), (run_supashield.parse_lint, '{"error": "x"}'),
     (run_supashield.parse_test, '{"error": "x"}')])

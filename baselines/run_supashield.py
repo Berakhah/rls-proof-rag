@@ -46,13 +46,18 @@ def parse_lint(stdout: str) -> list[Finding]:
 
 def parse_test(stdout: str) -> tuple[list[Finding], int, int, list[Any]]:
     data = _json(stdout, "summary")
+    total, skipped = data["summary"]["total"], data["summary"]["skipped"]
+    errored = [i for i in data["issues"] if i["actual"] == "ERROR"]
+    if errored:
+        # an errored probe means the tool could not test this schema: drop every test finding, report the counts
+        part = {"part": "test", "status": "inapplicable", "reason": "probe errored", "total": total,
+                "skipped": skipped, "errored": data["summary"].get("errors", len(errored)),
+                "passed": data["summary"].get("passed")}
+        return [], 0, total, [part, *data.get("skipped", [])]
     findings = []
     for i in data["issues"]:
-        if i["actual"] == "ERROR":
-            raise ValueError(f"test probe errored: {i}")
         kind = "leak" if i["actual"] == "ALLOW" else "mismatch"
         findings.append(Finding("supashield", f"{kind}:{i['scenario']}:{i['operation']}", i["table"], i["severity"], i))
-    total, skipped = data["summary"]["total"], data["summary"]["skipped"]
     return findings, total - skipped, skipped, data.get("skipped", [])
 
 

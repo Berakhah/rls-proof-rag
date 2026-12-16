@@ -23,6 +23,7 @@ the kill-point call in `docs/decision-wk5.md`.
 | D9 | A behavioural catch is a reported forbidden `SELECT` on a flaw object. Write breaches are `wrong-reason` | Every flaw here is a read flaw |
 | D10 | A tool that skips every probe is `inapplicable`: not a catch, not an `error`, reported with counts | A vacuous clean run is not evidence |
 | D11 | F06 and F07 are caught only if every form is caught | A missed form still leaks. Chosen by the user |
+| D12 | If any SupaShield `test` probe returns ERROR, its `test` part is not tested: its findings are dropped and its counts are reported; `audit` and `lint` still count | On the fixed schema anon INSERT probes return ERROR on all four tables and 60 of 80 probes are skipped, so `test` gives no evidence either way. Chosen by the user on 2026-12-16 |
 
 ## Layout
 
