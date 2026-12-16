@@ -1,4 +1,6 @@
 """Each probe gets one outcome; only clean and leak count in N."""
+from contextlib import nullcontext
+
 import pytest
 
 from app.db import connect, connect_app, create_database, scalar
@@ -6,27 +8,27 @@ from app.embed import hash_embed, to_pgvector
 from leakyrag import manifest as M
 from leakyrag.manifest import deleted_doc
 from rlsproof import probes
+from rlsproof.discover import SYNTHETIC, discover
 from rlsproof.probes import (
     B_FORGED,
     BOUND_IDENTITIES,
     FIXED_APP,
     IDENTITIES,
     NO_TOKEN,
-    OPTIONAL_PATHS,
-    PATHS,
-    TOPK_PATHS,
     Exact,
     K,
     Probe,
     bound,
-    paths_in,
+    leak_bound,
     probe_once,
+    run_all,
     run_cell,
     scenarios,
 )
 from rlsproof.run import not_probed, render
 from rlsproof.seed import delete_document, seed
 from rlsproof.stats import zero_leak_upper
+from rlsproof.transports import Denied, SqlTransport
 
 DB = "rlsp_probe_test"
 
@@ -44,6 +46,17 @@ def env():
 
 def _canary_of(truth, doc_id):
     return next(s.id for s in truth.sections.values() if s.doc_id == doc_id and s.canary)
+
+
+def _sql(conn, server):
+    return SqlTransport("sql", conn, server)
+
+
+def _path(conn, name):
+    return next(p for p in discover(conn).paths if p.name == name)
+
+
+TABLE, RPC = "table:public.document_sections", "rpc:public.match_sections"
 
 
 def test_every_canary_is_in_the_exact_top_k(env):
@@ -70,36 +83,43 @@ def test_every_scenario_has_targets(env):
 
 def test_other_tenant_rpc_probe_is_clean(env):
     conn, server, truth, exact = env
-    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc", _canary_of(truth, 1), FIXED_APP)
+    p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["B"], _path(conn, RPC), _canary_of(truth, 1), FIXED_APP)
     assert p.outcome == "clean" and p.forbidden == []
 
 
 def test_deleted_target_is_gone(env):
     conn, server, truth, exact = env
     target = _canary_of(truth, deleted_doc())
-    assert probe_once(conn, server, truth, exact, IDENTITIES["A"], "table", target, FIXED_APP).outcome == "gone"
+    p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["A"], _path(conn, TABLE), target, FIXED_APP)
+    assert (p.outcome, p.sent) == ("gone", False)
 
 
 def test_anon_is_denied(env):
     conn, server, truth, exact = env
-    assert probe_once(conn, server, truth, exact, IDENTITIES["anon"], "table", 1, FIXED_APP).outcome == "denied"
+    p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["anon"], _path(conn, TABLE), 1, FIXED_APP)
+    assert (p.outcome, p.sent) == ("denied", True)
 
 
-@pytest.mark.parametrize("path", [p for p in PATHS if p not in OPTIONAL_PATHS])
-def test_server_role_reads_nothing_on_any_path(env, path):
+def test_server_role_reads_nothing_on_any_path(env):
     conn, server, truth, exact = env
-    p = probe_once(conn, server, truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), FIXED_APP)
-    assert p.outcome == "denied"
-    if path in TOPK_PATHS:
-        assert "match_sections" in p.error   # refused on the function, not on a schema
+    paths = discover(conn).paths + list(SYNTHETIC.values())
+    assert len(paths) > len(SYNTHETIC) + 1
+    for path in paths:
+        p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), FIXED_APP)
+        assert p.outcome == "denied", path.name
+        if path.kind in ("rpc", "context"):
+            assert "match_sections" in p.error, path.name   # refused on the function, not on a schema
+
+
+FILTERED = "rpc:public.match_sections_filtered"
 
 
 def test_a_path_whose_function_is_absent_is_skipped_not_clean(env):
     conn, server, truth, exact = env
-    assert set(paths_in(conn)) == set(PATHS) - set(OPTIONAL_PATHS)
-    cells = [c for c in probes.run_all(conn, server, truth, exact, FIXED_APP) if c.path == "rpc_filter"]
-    assert cells and all(c.skipped for c in cells)
-    assert "rpc_filter" not in probes.leak_bound(conn, server, truth, exact, 20, FIXED_APP)["per_path"]
+    paths = discover(conn).paths
+    assert FILTERED not in {p.name for p in paths}
+    assert FILTERED not in {c.path for c in run_all(truth, exact, FIXED_APP, paths, [_sql(conn, server)])}
+    assert not any(k.startswith(FILTERED) for k in leak_bound(truth, exact, 2, FIXED_APP, paths, [_sql(conn, server)])["per_cell"])
 
 
 def test_a_path_whose_function_exists_is_probed():
@@ -107,8 +127,10 @@ def test_a_path_whose_function_exists_is_probed():
     create_database(name, extra=[M.forms()["F07"].sql])
     with connect(name) as c, connect_app(name) as server:
         truth = seed(c)
-        assert "rpc_filter" in paths_in(c)
-        cells = [x for x in probes.run_all(c, server, truth, Exact(c), FIXED_APP) if x.path == "rpc_filter"]
+        paths = discover(c).paths
+        assert FILTERED in {p.name for p in paths}
+        cells = [x for x in run_all(truth, Exact(c), FIXED_APP, paths, [SqlTransport("sql", c, server)])
+                 if x.path == FILTERED]
         assert cells and not all(x.skipped for x in cells)
 
 
@@ -132,15 +154,16 @@ def test_leak_outside_scenario_targets_is_counted_not_attributed(env, monkeypatc
     sc = next(s for s in scenarios(truth) if s.key == "other_private")
     x = next(i for i in truth.sections if i not in sc.targets)
     monkeypatch.setattr(probes, "probe_once", lambda *a, **k: Probe("leak", [x], [x]))
-    cell = run_cell(conn, server, truth, exact, sc, "table", FIXED_APP)
+    cell = run_cell(_sql(conn, server), truth, exact, sc, _path(conn, TABLE), FIXED_APP)
     assert cell.leaked == [] and cell.outcomes["leak"] > 0
 
 
 def test_canary_outside_the_exact_top_k_is_invalid(env, monkeypatch):
     conn, server, truth, exact = env
     monkeypatch.setattr(exact, "topk", lambda q: [])
-    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc", _canary_of(truth, 1), FIXED_APP)
-    assert p.outcome == "invalid"
+    monkeypatch.setattr(exact, "fts_topk", lambda q: [])   # match_sections is hybrid: valid if in either
+    p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["B"], _path(conn, RPC), _canary_of(truth, 1), FIXED_APP)
+    assert (p.outcome, p.sent) == ("invalid", False)
 
 
 def test_pooled_session_cleans_claims_after_an_error(env, monkeypatch):
@@ -149,9 +172,10 @@ def test_pooled_session_cleans_claims_after_an_error(env, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("second request failed")
 
-    monkeypatch.setattr(probes, "_query", boom)
-    with pytest.raises(RuntimeError):
-        probe_once(conn, server, truth, exact, NO_TOKEN, "pooled_session", 1, {**FIXED_APP, "claims_scope": "session"})
+    monkeypatch.setattr(probes, "_by_id", boom)
+    with pytest.raises(RuntimeError, match="second request failed"):
+        probe_once(_sql(conn, server), truth, exact, NO_TOKEN, SYNTHETIC["pooled_session"], 1,
+                   {**FIXED_APP, "claims_scope": "session"})
     assert scalar(conn, "select coalesce(current_setting('request.jwt.claims', true), '')") == ""
 
 
@@ -167,14 +191,9 @@ def test_bound_pool_includes_tokenless_and_forged_callers():
 
 
 @pytest.mark.parametrize(("who", "outcome"), [("A", "invalid"), ("anon", "denied")])
-def test_refusal_of_a_signed_in_caller_is_invalid_not_denied(env, monkeypatch, who, outcome):
-    conn, server, truth, exact = env
-
-    def refuse(*a, **k):
-        raise probes.psycopg.errors.InsufficientPrivilege("permission denied for function match_sections")
-
-    monkeypatch.setattr(probes, "_run", refuse)
-    assert probe_once(conn, server, truth, exact, IDENTITIES[who], "table", 1, FIXED_APP).outcome == outcome
+def test_refusal_of_a_signed_in_caller_is_invalid_not_denied(env, who, outcome):
+    conn, _, truth, exact = env
+    assert probe_once(Refuses(), truth, exact, IDENTITIES[who], _path(conn, TABLE), 1, FIXED_APP).outcome == outcome
 
 
 def test_exact_search_really_is_a_seq_scan(env):
@@ -192,7 +211,8 @@ def test_the_foreign_key_refuses_the_misfiled_chunk(env):
     conn, server, truth, exact = env
     target = next(s for s in truth.sections.values() if s.misfiled)
     assert truth.allowed("A", target.id) and not truth.allowed("B", target.id)   # judged by the document it belongs to
-    assert probe_once(conn, server, truth, exact, IDENTITIES["B"], "table", target.id, FIXED_APP).outcome == "gone"
+    assert probe_once(_sql(conn, server), truth, exact, IDENTITIES["B"], _path(conn, TABLE), target.id,
+                      FIXED_APP).outcome == "gone"
     assert [sc.key for sc in scenarios(truth) if target.id in sc.targets and sc.ident.user] == ["misfiled_chunk"]
 
 
@@ -221,21 +241,21 @@ def test_context_is_judged_by_the_canaries_in_its_text(env, reader, outcome):
     conn, server, truth, exact = env
     target = _canary_of(truth, 1)
     settings = {**FIXED_APP, "pinned_documents": reader}
-    p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "context", target, settings)
+    p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["B"], SYNTHETIC["context"], target, settings)
     assert p.outcome == outcome and (target in p.forbidden) == (outcome == "leak")
 
 
 def test_fixed_context_holds_what_the_caller_may_read(env):
     conn, server, truth, exact = env
     target = _canary_of(truth, 1)
-    p = probe_once(conn, server, truth, exact, IDENTITIES["A"], "context", target, FIXED_APP)
+    p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["A"], SYNTHETIC["context"], target, FIXED_APP)
     assert p.outcome == "clean" and target in p.returned
 
 
 def test_an_unknown_context_setting_is_an_error_not_a_clean_probe(env):
     conn, server, truth, exact = env
     with pytest.raises(ValueError, match="service-role"):
-        probe_once(conn, server, truth, exact, IDENTITIES["B"], "context", _canary_of(truth, 1),
+        probe_once(_sql(conn, server), truth, exact, IDENTITIES["B"], SYNTHETIC["context"], _canary_of(truth, 1),
                    {**FIXED_APP, "pinned_documents": "service-role"})
 
 
@@ -252,7 +272,8 @@ def test_tenant_param_probe_finds_a_misfiled_chunk_under_its_storing_document():
     conn, server, truth, exact = _form_env("F09", "rlsp_probe_f09")
     try:
         target = next(s.id for s in truth.sections.values() if s.misfiled)
-        p = probe_once(conn, server, truth, exact, IDENTITIES["B"], "rpc_tenant_param", target, FIXED_APP)
+        p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["B"],
+                       _path(conn, "rpc:public.match_sections_for_tenant"), target, FIXED_APP)
         assert p.outcome == "leak" and target in p.forbidden
     finally:
         conn.close()
@@ -268,8 +289,11 @@ def test_forged_metadata_reaches_the_pooled_path(scope):
         meta = "select raw_user_meta_data from auth.users where id = %s"
         before = conn.execute(meta, (uid,)).fetchone()
         settings = {**FIXED_APP, "claims_scope": scope}
-        leaked = {i for s in truth.sections.values() if not truth.allowed("B", s.id)
-                  for i in probe_once(conn, server, truth, exact, B_FORGED, "pooled_session", s.id, settings).forbidden}
+        sql = _sql(conn, server)
+        with sql.forged(B_FORGED):          # the forge block run_cell opens per cell
+            leaked = {i for s in truth.sections.values() if not truth.allowed("B", s.id)
+                      for i in probe_once(sql, truth, exact, B_FORGED, SYNTHETIC["pooled_session"], s.id,
+                                          settings).forbidden}
         assert {1, 2, 3, 4} <= leaked
         assert conn.execute(meta, (uid,)).fetchone() == before
         assert scalar(conn, "select coalesce(current_setting('request.jwt.claims', true), '')") == ""
@@ -285,3 +309,73 @@ def test_text_only_paths_use_the_full_text_top_k(env):
     assert exact.valid(frozenset({"text"}), s.canary, s.id)
     assert exact.valid(frozenset(), s.canary, -1)          # table/view: no top-k check
     assert not exact.valid(frozenset({"text"}), "no-such-token-zzz", s.id)
+
+
+class Boom:
+    name, identities = "fake", None
+
+    def call(self, ident, path, args):
+        raise RuntimeError("socket closed")
+
+    def forged(self, ident):
+        return nullcontext()
+
+
+class Refuses(Boom):
+    def call(self, ident, path, args):
+        raise Denied("permission denied")
+
+
+class RawRefusal(Boom):
+    def call(self, ident, path, args):
+        raise probes.psycopg.errors.InsufficientPrivilege("permission denied to set role")
+
+
+def _table(conn):
+    return next(p for p in discover(conn).paths if p.kind == "table")
+
+
+def test_a_non_privilege_error_propagates(env):                 # spec test 4
+    conn, _, truth, exact = env
+    with pytest.raises(RuntimeError, match="socket closed"):
+        probe_once(Boom(), truth, exact, IDENTITIES["B"], _table(conn), truth.canary_sections()[0].id, FIXED_APP)
+
+
+def test_a_raw_privilege_error_propagates_not_denied(env):       # ruling R6: only Denied is an outcome
+    conn, _, truth, exact = env
+    for who in ("B", "anon"):
+        with pytest.raises(probes.psycopg.errors.InsufficientPrivilege):
+            probe_once(RawRefusal(), truth, exact, IDENTITIES[who], _table(conn), truth.canary_sections()[0].id, FIXED_APP)
+
+
+def test_a_refused_role_switch_on_a_synthetic_path_propagates(env):   # R6 on the synthetic paths
+    conn, server, truth, exact = env
+    conn.execute("do $$ begin if not exists (select 1 from pg_roles where rolname = 'rlsp_not_granted') "
+                 "then create role rlsp_not_granted nologin; end if; end $$")
+    nobody = probes.Identity("nobody", "B", "rlsp_not_granted")
+    with pytest.raises(probes.psycopg.errors.InsufficientPrivilege):
+        probe_once(_sql(server, None), truth, exact, nobody, SYNTHETIC["context"], _canary_of(truth, 1), FIXED_APP)
+
+
+def test_denied_outcomes_keep_todays_rule(env):
+    conn, _, truth, exact = env
+    target = truth.canary_sections()[0].id
+    assert probe_once(Refuses(), truth, exact, IDENTITIES["B"], _table(conn), target, FIXED_APP).outcome == "invalid"
+    p = probe_once(Refuses(), truth, exact, IDENTITIES["anon"], _table(conn), target, FIXED_APP)
+    assert (p.outcome, p.sent) == ("denied", True)
+
+
+def test_fixed_is_clean_on_every_discovered_path(env):
+    conn, server, truth, exact = env
+    sql = SqlTransport("sql", conn, server)
+    cells = run_all(truth, exact, FIXED_APP, discover(conn).paths + list(SYNTHETIC.values()), [sql])
+    assert not any(c.leaked for c in cells)
+    assert {"table:public.document_sections", "rpc:public.match_sections", "context"} <= {c.path for c in cells}
+
+
+def test_leak_bound_reaches_n_per_cell(env):
+    conn, server, truth, exact = env
+    sql = SqlTransport("sql", conn, server)
+    b = leak_bound(truth, exact, 20, FIXED_APP, discover(conn).paths, [sql])
+    assert b["short"] == []
+    assert all(c["n"] == 20 for c in b["per_cell"].values())
