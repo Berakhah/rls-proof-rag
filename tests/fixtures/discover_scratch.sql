@@ -13,3 +13,7 @@ grant execute on function public.by_uuid(uuid) to authenticated;
 create function public.hidden_search(query_text text) returns table (id bigint, content text)
 language sql stable security invoker as $$ select id, content from public.document_sections where false $$;
 revoke all on function public.hidden_search(text) from public, anon, authenticated, service_role;
+
+create table public.titles_only (title varchar(255));
+create function public.titles() returns setof public.titles_only language sql stable security invoker as $$ select * from public.titles_only $$;
+grant execute on function public.titles() to authenticated;

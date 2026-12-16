@@ -38,6 +38,7 @@ SYNTHETIC = {k: Path(k, k) for k in ("context", "owner_role", "pooled_session")}
 
 @dataclass
 class Discovery:
+    schemas: list[str] = field(default_factory=list)       # the exposed schemas that were read
     paths: list[Path] = field(default_factory=list)
     ignored: list[str] = field(default_factory=list)       # set-returning, not chunk-shaped
     unprobed: list[str] = field(default_factory=list)      # chunk-shaped, an argument cannot be filled
@@ -48,9 +49,21 @@ def fillable(a: Arg) -> bool:   # Task 2 replaces this with the full argument ta
     return a.has_default or a.type.split(".")[-1].startswith("vector") or a.type in TEXT_TYPES or a.type in INT_TYPES
 
 
+_ROLE_SCHEMAS = """
+select unnest(s.setconfig) from pg_db_role_setting s join pg_roles r on r.oid = s.setrole
+ where r.rolname = 'authenticator'
+   and s.setdatabase in (0, (select oid from pg_database where datname = current_database()))
+"""
+
+
 def exposed_schemas(conn: psycopg.Connection) -> list[str]:
+    """pgrst.db_schemas from the session, else from the `authenticator` role (where Supabase sets it), else public."""
     row = conn.execute("select current_setting('pgrst.db_schemas', true)").fetchone()
     raw = (row[0] if row else None) or ""
+    if not raw.strip():
+        for (entry,) in conn.execute(_ROLE_SCHEMAS):
+            if entry.startswith("pgrst.db_schemas="):
+                raw = entry.split("=", 1)[1]
     return [s.strip() for s in raw.split(",") if s.strip()] or ["public"]
 
 
@@ -89,7 +102,7 @@ select n.nspname, p.proname, p.pronargs, p.pronargdefaults, p.proretset,
 
 def _composite_cols(conn: psycopg.Connection, relid: int) -> list[tuple[str, str]]:
     return [(r[0], r[1]) for r in conn.execute(
-        "select attname, format_type(atttypid, atttypmod) from pg_attribute "
+        "select attname, format_type(atttypid, null) from pg_attribute "
         "where attrelid = %s and attnum > 0 and not attisdropped order by attnum", (relid,))]
 
 
@@ -112,13 +125,15 @@ def chunk_shaped(out: tuple[tuple[str, str], ...]) -> bool:
 
 def discover(conn: psycopg.Connection, schemas: list[str] | None = None) -> Discovery:
     schemas = schemas or exposed_schemas(conn)
-    d = Discovery()
+    d = Discovery(schemas=schemas)
     for schema, rel, relkind, exposed in conn.execute(_RELS, {"table": CHUNK_TABLE, "schemas": schemas}):
         qualified, kind = f"{schema}.{rel}", "table" if relkind in ("r", "p") else "view"
         if (kind == "table" and rel != CHUNK_TABLE) or not exposed:
             d.not_exposed.append(qualified)
         else:
             d.paths.append(Path(f"{kind}:{qualified}", kind, schema, rel))
+    if not any(p.obj == CHUNK_TABLE for p in d.paths) and CHUNK_TABLE not in {n.split(".")[1] for n in d.not_exposed}:
+        raise ValueError(f"{CHUNK_TABLE} not found in exposed schemas {schemas}")
     for row in conn.execute(_FUNCS, {"schemas": schemas}).fetchall():
         schema, proname, retset, exposed = row[0], row[1], row[4], row[10]
         if not retset:
@@ -133,4 +148,9 @@ def discover(conn: psycopg.Connection, schemas: list[str] | None = None) -> Disc
             d.unprobed.append(qualified)
         else:
             d.paths.append(Path(f"rpc:{qualified}", "rpc", schema, proname, args, out))
+    names = [p.name for p in d.paths]
+    # shortcut: overloads raise; qualify names with the argument signature when a real schema has overloaded chunk functions
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise ValueError(f"duplicate path names (overloaded functions): {dup}")
     return d
