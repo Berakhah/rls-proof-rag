@@ -13,18 +13,26 @@ CONFIG = ROOT / "baselines" / "rlsgrid.toml"
 
 def parse(code: int, stdout: str) -> ToolResult:
     # exit 1 means a breach, but a Python traceback also exits 1: only the JSON decides
+    def err(why: str) -> ToolResult:
+        return ToolResult("rlsgrid", "error", error=f"{why} (exit {code}): {stdout[-500:]}")
+
     try:
         data = json.loads(stdout)
         breaches, iterations, skipped = data["breaches"], data["iterations"], data["skipped"]
-    except (ValueError, KeyError, TypeError):
-        return ToolResult("rlsgrid", "error", error=f"exit {code}: {stdout[-500:]}")
+        findings = [Finding("rlsgrid", f"breach:{b['operation']}:{b['actor_role']}", f"{b['schema']}.{b['table']}",
+                            "ERROR", b) for b in breaches]
+        skip_reasons = list(data.get("skip_reasons", {}).items())
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        return err(f"unreadable output ({type(e).__name__})")
     if code not in (0, 1):
-        return ToolResult("rlsgrid", "error", error=f"exit {code}")
-    findings = [Finding("rlsgrid", f"breach:{b['operation']}:{b['actor_role']}", f"{b['schema']}.{b['table']}",
-                        "ERROR", b) for b in breaches]
+        return err("unexpected exit code")
+    if not findings and (code == 1 or data.get("ok") is False):
+        return err("reported failure but no breaches")
+    if iterations < skipped:
+        return err("skipped exceeds iterations")
     status = "inapplicable" if iterations == skipped else "ok"
     return ToolResult("rlsgrid", status, findings, probed=iterations - skipped, skipped=skipped,
-                      skip_reasons=list(data.get("skip_reasons", {}).items()))
+                      skip_reasons=skip_reasons)
 
 
 def run(dsn: str, exe: str) -> ToolResult:
