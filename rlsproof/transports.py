@@ -98,6 +98,8 @@ class PostgrestTransport:
 
     def __init__(self, api: str, anon_key: str, tokens: dict[str, str], db: psycopg.Connection | None,
                  password: str) -> None:
+        if db is not None and not db.autocommit:   # else GoTrue still sees the forged row after the restore
+            raise ValueError("the forge restore needs an autocommit database connection")
         self.api, self.anon_key, self.tokens, self.db, self.password = api, anon_key, tokens, db, password
         self.identities: frozenset[str] | None = frozenset({"A", "A2", "B", "revoked", "anon", "B_forged"})
         self.active_forge: str | None = None
@@ -116,7 +118,10 @@ class PostgrestTransport:
             r = self.http.post(f"{self.api}/rest/v1/rpc/{path.obj}", headers=h, json=args)
         else:
             r = self.http.get(f"{self.api}/rest/v1/{path.obj}", headers=h, params={"id": f"eq.{args['id']}"})
-        body = r.json() if r.content else None
+        try:
+            body = r.json() if r.content else None
+        except ValueError:                           # an HTML error page from a gateway
+            body = None
         code = body.get("code") if isinstance(body, dict) else None
         if r.status_code in (401, 403) and code == "42501":
             raise Denied(str(body.get("message", "")) if isinstance(body, dict) else "")
@@ -139,15 +144,17 @@ class PostgrestTransport:
         if before is None:
             raise RuntimeError(f"user {ident.user} is not in auth.users")
         try:
-            h = {"apikey": self.anon_key, "Authorization": f"Bearer {self.tokens[ident.user]}"}
-            self.http.put(f"{self.api}/auth/v1/user", headers=h,
-                          json={"data": {"tenant_id": str(ident.forge_tenant)}}).raise_for_status()
-            self.tokens[ident.user] = sign_in(self.api, self.anon_key, ident.user, self.password)
-            self.active_forge = ident.name
-            try:
+            try:   # restore even if the PUT took but the sign-in after it failed
+                h = {"apikey": self.anon_key, "Authorization": f"Bearer {self.tokens[ident.user]}"}
+                self.http.put(f"{self.api}/auth/v1/user", headers=h,
+                              json={"data": {"tenant_id": str(ident.forge_tenant)}}).raise_for_status()
+                self.tokens[ident.user] = sign_in(self.api, self.anon_key, ident.user, self.password)
+                self.active_forge = ident.name
                 yield
             finally:
-                self.db.execute("update auth.users set raw_user_meta_data = %s where id = %s", (Jsonb(before[0]), uid))
+                old = None if before[0] is None else Jsonb(before[0])
+                self.db.execute("update auth.users set raw_user_meta_data = %s where id = %s", (old, uid))
+                # if this raises, tokens[B] still holds the forged JWT: callers must not catch it (the run exits 4)
                 self.tokens[ident.user] = sign_in(self.api, self.anon_key, ident.user, self.password)
                 after = self.db.execute("select raw_user_meta_data from auth.users where id = %s",
                                         (uid,)).fetchone()

@@ -111,12 +111,15 @@ def test_anon_sends_the_anon_key_as_bearer():
 class _StubDb:
     """Stands in for the auth.users reads and the restore write."""
 
-    def __init__(self) -> None:
-        self.meta: object = {}
+    def __init__(self, meta: object = None, autocommit: bool = True) -> None:
+        self.meta: object = {} if meta is None else meta
+        self.autocommit = autocommit
+        self.updates: list[object] = []
 
     def execute(self, q, params):
         if q.startswith("update"):
-            self.meta = params[0].obj
+            self.updates.append(params[0])
+            self.meta = getattr(params[0], "obj", params[0])
         return self
 
     def fetchone(self):
@@ -155,3 +158,69 @@ def test_postgrest_forge_block_clears_active_forge_when_restore_fails(monkeypatc
     with pytest.raises(RuntimeError, match="restoring B"), t.forged(B_FORGED):
         pass
     assert t.active_forge is None
+
+
+def _forging(handler, db=None, sign_in=lambda *a: "new-tok", monkeypatch=None):
+    monkeypatch.setattr("rlsproof.transports.sign_in", sign_in)
+    t = PostgrestTransport("http://api.test", "anon-key", {"B": "tok"}, db=db or _StubDb(), password="x")
+    t.http = httpx.Client(transport=httpx.MockTransport(handler))
+    return t
+
+
+def test_forge_restores_when_sign_in_after_put_fails(monkeypatch):
+    n = iter(range(9))
+
+    def boom(*a):   # the sign-in after the PUT fails; the restore's sign-in works
+        if next(n) == 0:
+            raise httpx.ConnectError("auth down")
+        return "tok-again"
+
+    db = _StubDb()
+    t = _forging(lambda r: httpx.Response(200, json={}), db=db, sign_in=boom, monkeypatch=monkeypatch)
+    with pytest.raises(httpx.ConnectError, match="auth down"), t.forged(B_FORGED):
+        pass
+    assert db.updates and t.active_forge is None and t.tokens["B"] == "tok-again"
+
+
+def test_forge_put_500_raises_and_clears(monkeypatch):
+    t = _forging(lambda r: httpx.Response(500, json={}), monkeypatch=monkeypatch)
+    with pytest.raises(httpx.HTTPStatusError), t.forged(B_FORGED):
+        pass
+    assert t.active_forge is None
+
+
+def test_forge_restores_when_the_block_raises(monkeypatch):
+    db = _StubDb()
+    t = _forging(lambda r: httpx.Response(200, json={}), db=db, monkeypatch=monkeypatch)
+    with pytest.raises(KeyError), t.forged(B_FORGED):
+        raise KeyError("probe")
+    assert db.updates and t.active_forge is None
+
+
+def test_forge_restores_sql_null_as_null(monkeypatch):
+    class _NullDb(_StubDb):
+        def fetchone(self):
+            return (None,) if not self.updates or self.updates[-1] is None else ({"x": 1},)
+
+    db = _NullDb()
+    t = _forging(lambda r: httpx.Response(200, json={}), db=db, monkeypatch=monkeypatch)
+    with t.forged(B_FORGED):
+        pass
+    assert db.updates == [None]
+
+
+def test_non_autocommit_db_is_refused():
+    with pytest.raises(ValueError, match="autocommit"):
+        PostgrestTransport("http://api.test", "anon-key", {}, db=_StubDb(autocommit=False), password="x")
+
+
+def test_401_without_42501_is_not_denied():
+    t = _pg(lambda r: httpx.Response(401, json={"code": "PGRST301", "message": "JWT expired"}))
+    with pytest.raises(RuntimeError, match="401 PGRST301"):
+        t.call(IDENTITIES["A"], RPC, {})
+
+
+def test_502_html_body_raises():
+    t = _pg(lambda r: httpx.Response(502, text="<html>bad gateway</html>"))
+    with pytest.raises(RuntimeError, match="502"):
+        t.call(IDENTITIES["A"], RPC, {})
