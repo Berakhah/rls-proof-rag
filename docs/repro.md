@@ -373,7 +373,9 @@ one backend pid throughout. The twin was clean in all 2500 rounds and the flaw l
 **One CI run so far.** That the CI round was this race is inferred: the pid check is the only path to
 "invalid" without an error line, and the overlap test shows pool size 1 can hold a second backend. On a
 GitHub runner the fix has one run: CI run 49832416738 (PR #9) passed `make leakyrag-stack` with
-`default_pool_size` 0, F05-supavisor 50 leak, 0 invalid, ids 1, 2, 3, 4, 7, 8; twin 50 clean. The old
+`default_pool_size` 0, F05-supavisor 50 leak, 0 invalid, ids 1, 2, 3, 4, 7, 8; twin 50 clean
+([job log](../results/2026-12-16-68dd431/stack/pool-race/ci-49832416738-leakyrag-stack.log); head 376cc15,
+merge commit bb6c8e5, no code change since 68dd431). The old
 failure was 1 invalid round in about 100, so one clean run of 50 rounds does not show the race is gone on
 CI. The stronger evidence is the local 50-iteration run above and the fact that a second backend can no
 longer exist.

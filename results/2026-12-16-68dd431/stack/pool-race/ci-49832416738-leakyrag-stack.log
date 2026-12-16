@@ -1,0 +1,914 @@
+leakyrag-stack	Set up job	﻿2026-12-16T15:25:58.4969633Z Current runner version: '2.338.2'
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4992891Z ##[group]Runner Image Provisioner
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4993635Z Hosted Compute Agent
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4994240Z Version: 20261111.635
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4994760Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4995421Z Build Date: 2026-11-11T01:49:01Z
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4995977Z Worker ID: {4a0f6f56-230b-489c-a039-66512879a8e5}
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4996530Z Region: westus3
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4997032Z Cloud: Azure
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4997467Z ##[endgroup]
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4999065Z ##[group]Operating System
+leakyrag-stack	Set up job	2026-12-16T15:25:58.4999614Z Ubuntu
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5000047Z 26.04.1
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5000536Z LTS
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5000962Z ##[endgroup]
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5001468Z ##[group]Runner Image
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5001969Z Image: ubuntu-26.04
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5002463Z Version: 20261129.15.1
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5003359Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5004816Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5005601Z ##[endgroup]
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5006547Z ##[group]GITHUB_TOKEN Permissions
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5008417Z Contents: read
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5008953Z Metadata: read
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5009488Z ##[endgroup]
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5011296Z Secret source: Actions
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5012131Z Cache mode: write
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5012731Z Prepare workflow directory
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5301566Z Prepare all required actions
+leakyrag-stack	Set up job	2026-12-16T15:25:58.5344932Z Getting action download info
+leakyrag-stack	Set up job	2026-12-16T15:25:58.9535431Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+leakyrag-stack	Set up job	2026-12-16T15:25:59.0733845Z Download action repository 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951' (SHA:36300bab3f61b84e19f32b6bd26b7897f3c7e951)
+leakyrag-stack	Set up job	2026-12-16T15:25:59.8547729Z Download action repository 'supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13' (SHA:689adcfb80d947100a1eab127289b97d1fb07b13)
+leakyrag-stack	Set up job	2026-12-16T15:26:00.2676339Z Getting action download info
+leakyrag-stack	Set up job	2026-12-16T15:26:00.5087584Z Download action repository 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' (SHA:949feb2413d6458794dcd2491c4babbbce0c15c1)
+leakyrag-stack	Set up job	2026-12-16T15:26:00.8918390Z Download action repository 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6' (SHA:0c5077e51419868618aeaa5fe8019c62421857d6)
+leakyrag-stack	Set up job	2026-12-16T15:26:01.4152638Z Complete job name: leakyrag-stack
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	﻿2026-12-16T15:26:01.4985770Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4988560Z with:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4988922Z   persist-credentials: false
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4989299Z   repository: Berakhah/rls-proof-rag
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4992434Z   token: ***
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4992737Z   ssh-strict: true
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4992995Z   ssh-user: git
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4993261Z   clean: true
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4993519Z   sparse-checkout-cone-mode: true
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4993744Z   fetch-depth: 1
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4993939Z   fetch-tags: false
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4994124Z   show-progress: true
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4994314Z   lfs: false
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4994488Z   submodules: false
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4994672Z   set-safe-directory: true
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4994889Z   allow-unsafe-pr-checkout: false
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.4995511Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.8825638Z Syncing repository: Berakhah/rls-proof-rag
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.8827661Z ##[group]Getting Git version info
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.8828636Z Working directory is '/home/runner/work/rls-proof-rag/rls-proof-rag'
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.8829573Z [command]/usr/bin/git version
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.8991330Z git version 2.56.1
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9008575Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9019961Z Temporarily overriding HOME='/home/runner/work/_temp/a3e66bf9-9a19-4b1a-a938-68a12965df28' before making global git config changes
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9021239Z Adding repository directory to the temporary git global config as a safe directory
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9025499Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/rls-proof-rag/rls-proof-rag
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9972179Z Deleting the contents of '/home/runner/work/rls-proof-rag/rls-proof-rag'
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9993972Z ##[group]Determining repository object format
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9995281Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9995766Z ##[group]Initializing the repository
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:01.9999783Z [command]/usr/bin/git init /home/runner/work/rls-proof-rag/rls-proof-rag
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0260957Z hint: Using 'master' as the name for the initial branch. This default branch name
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0261696Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0262166Z hint: to use in all of your new repositories, which will suppress this warning,
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0262500Z hint: call:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0262667Z hint:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0262979Z hint: 	git config --global init.defaultBranch <name>
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0263259Z hint:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0263531Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0263956Z hint: 'development'. The just-created branch can be renamed via this command:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0264261Z hint:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0264439Z hint: 	git branch -m <name>
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0264636Z hint:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0264915Z hint: Disable this message with "git config set advice.defaultBranchName false"
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0821753Z Initialized empty Git repository in /home/runner/work/rls-proof-rag/rls-proof-rag/.git/
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.0831464Z [command]/usr/bin/git remote add origin https://github.com/Berakhah/rls-proof-rag
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1087953Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1088708Z ##[group]Disabling automatic garbage collection
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1092273Z [command]/usr/bin/git config --local gc.auto 0
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1125637Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1126141Z ##[group]Setting up auth
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1126738Z Removing SSH command configuration
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1131517Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.1163480Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.2561671Z Removing HTTP extra header
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.2566464Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.2602095Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.2866344Z Removing includeIf entries pointing to credentials config files
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.2871026Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.2906764Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3174488Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3213014Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git.path /home/runner/work/_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3246515Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3282785Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3330021Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3358615Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3359222Z ##[group]Fetching the repository
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:02.3367098Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +bb6c8e5afc95ba20d0252fff2fe41931b25c145f:refs/remotes/pull/9/merge
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.1860999Z From https://github.com/Berakhah/rls-proof-rag
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.1866267Z  * [new ref]         bb6c8e5afc95ba20d0252fff2fe41931b25c145f -> pull/9/merge
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.1867784Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.1868306Z ##[group]Determining the checkout info
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.1868867Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.1870086Z [command]/usr/bin/git sparse-checkout disable
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2063973Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2099976Z ##[group]Checking out the ref
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2104524Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/9/merge
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2317519Z Note: switching to 'refs/remotes/pull/9/merge'.
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2317942Z 
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2318315Z You are in 'detached HEAD' state. You can look around, make experimental
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2318862Z changes and commit them, and you can discard any commits you make in this
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2319387Z state without impacting any branches by switching back to a branch.
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2319718Z 
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2320026Z If you want to create a new branch to retain commits you create, you may
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2320516Z do so (now or later) by using -c with the switch command. Example:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2320917Z 
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2321049Z   git switch -c <new-branch-name>
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2321250Z 
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2321368Z Or undo this operation with:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2321631Z 
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2321742Z   git switch -
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2321919Z 
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2322199Z Turn off this advice by setting config variable advice.detachedHead to false
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2325216Z 
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2325887Z HEAD is now at bb6c8e5 Merge 376cc156ae4bb06fad15dea623c0f979554cb306 into a97116bade9c56fa7b037b32e086c4b948b5a11e
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2334465Z ##[endgroup]
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2391236Z [command]/usr/bin/git log -1 --format=%H
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2422118Z bb6c8e5afc95ba20d0252fff2fe41931b25c145f
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2437548Z ##[group]Removing auth
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2438415Z Removing SSH command configuration
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2438952Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2476722Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2824194Z Removing HTTP extra header
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2828602Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.2866217Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3125344Z Removing includeIf entries pointing to credentials config files
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3128873Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3154847Z includeif.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3155561Z includeif.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git/worktrees/*.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3155949Z includeif.gitdir:/github/workspace/.git.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3156235Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3163553Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3186997Z /home/runner/work/_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3197100Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-e6d2b4f2\-f38d\-4978\-a849\-31df723e8940\.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3234596Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git/worktrees/*.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3258640Z /home/runner/work/_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3266594Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/rls-proof-rag/rls-proof-rag/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-e6d2b4f2\-f38d\-4978\-a849\-31df723e8940\.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3300872Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3324277Z /github/runner_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3339628Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-e6d2b4f2\-f38d\-4978\-a849\-31df723e8940\.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3370121Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3393827Z /github/runner_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3401058Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-e6d2b4f2\-f38d\-4978\-a849\-31df723e8940\.config
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3434670Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3684739Z Removing credentials config '/home/runner/work/_temp/git-credentials-e6d2b4f2-f38d-4978-a849-31df723e8940.config'
+leakyrag-stack	Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:26:03.3694884Z ##[endgroup]
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	﻿2026-12-16T15:26:03.3943685Z ##[group]Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3944027Z with:
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3944212Z   activate-environment: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3944420Z   no-project: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3944676Z   working-directory: /home/runner/work/rls-proof-rag/rls-proof-rag
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3944977Z   require-checksums: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3946842Z   github-token: ***
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3947025Z   enable-cache: auto
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3947457Z   cache-dependency-glob: **/*requirements*.txt
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	**/*requirements*.in
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	**/*constraints*.txt
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	**/*constraints*.in
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	**/pyproject.toml
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	**/uv.lock
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	**/*.py.lock
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3947921Z   restore-cache: true
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3948229Z   save-cache: auto
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3948412Z   prune-cache: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3948607Z   cache-python: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3948800Z   ignore-nothing-to-cache: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3949017Z   ignore-empty-workdir: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3949234Z   download-from-astral-mirror: true
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3949507Z   add-problem-matchers: true
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3949708Z   quiet: false
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3949887Z   resolution-strategy: highest
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.3950090Z ##[endgroup]
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.5521327Z Trying to find version for uv in: /home/runner/work/rls-proof-rag/rls-proof-rag/uv.toml
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.5522436Z Could not find file: /home/runner/work/rls-proof-rag/rls-proof-rag/uv.toml
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.5523295Z Trying to find version for uv in: /home/runner/work/rls-proof-rag/rls-proof-rag/pyproject.toml
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.5528945Z Could not determine uv version from uv.toml or pyproject.toml. Falling back to latest.
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.5531197Z Fetching manifest data from https://releases.astral.sh/github/versions/main/v1/uv.ndjson ...
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.7034349Z Downloading uv from "https://releases.astral.sh/github/uv/releases/download/0.13.16/uv-x86_64-unknown-linux-gnu.tar.gz" ...
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:03.9205669Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/1498cbe8-d48e-4ae4-b98f-2fd416f3983a -f /home/runner/work/_temp/dfd53d0c-994d-4104-8041-6d000b9e28d3
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.2138819Z Added /home/runner/.local/bin to the path
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.2141439Z Added /opt/hostedtoolcache/uv/0.13.16/x86_64 to the path
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.2142719Z Set UV_PYTHON_INSTALL_DIR to /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.2143130Z Added /home/runner/work/_temp/uv-python-dir to the path
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.2164231Z Set UV_CACHE_DIR to /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.2164699Z Successfully installed uv version 0.13.16
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.4051196Z Searching files using cache dependency glob: /home/runner/work/rls-proof-rag/rls-proof-rag/**/*requirements*.txt,/home/runner/work/rls-proof-rag/rls-proof-rag/**/*requirements*.in,/home/runner/work/rls-proof-rag/rls-proof-rag/**/*constraints*.txt,/home/runner/work/rls-proof-rag/rls-proof-rag/**/*constraints*.in,/home/runner/work/rls-proof-rag/rls-proof-rag/**/pyproject.toml,/home/runner/work/rls-proof-rag/rls-proof-rag/**/uv.lock,/home/runner/work/rls-proof-rag/rls-proof-rag/**/*.py.lock
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.4213718Z /home/runner/work/rls-proof-rag/rls-proof-rag/baselines/requirements-rlsgrid.txt
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.5309398Z /home/runner/work/rls-proof-rag/rls-proof-rag/pyproject.toml
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.5482179Z /home/runner/work/rls-proof-rag/rls-proof-rag/uv.lock
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.5490126Z Found 3 files to hash.
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.5555558Z Trying to restore cache from GitHub Actions cache with key: setup-uv-2-x86_64-unknown-linux-gnu-ubuntu-26.04-unknown-ee801cdb8dfed3036e70ebce1dabbf2b502b983bbcfb8837fb5dbbd21597ec23
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:04.7504657Z Cache hit for: setup-uv-2-x86_64-unknown-linux-gnu-ubuntu-26.04-unknown-ee801cdb8dfed3036e70ebce1dabbf2b502b983bbcfb8837fb5dbbd21597ec23
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:06.1373081Z Received 37748736 of 94533202 (39.9%), 36.0 MBs/sec
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:06.5102450Z Received 94533202 of 94533202 (100.0%), 65.6 MBs/sec
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:06.5103468Z Cache Size: ~90 MB (94533202 B)
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:06.5167911Z [command]/usr/bin/tar -xf /home/runner/work/_temp/2f45b383-c58b-4fe4-9ee6-71be1b5d2cb4/cache.tzst -P -C /home/runner/work/rls-proof-rag/rls-proof-rag --use-compress-program unzstd
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:07.0134809Z Cache restored successfully
+leakyrag-stack	Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:26:07.0176781Z cache restored from GitHub Actions cache with key: setup-uv-2-x86_64-unknown-linux-gnu-ubuntu-26.04-unknown-ee801cdb8dfed3036e70ebce1dabbf2b502b983bbcfb8837fb5dbbd21597ec23
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	﻿2026-12-16T15:26:07.1446195Z ##[group]Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1446551Z with:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1446721Z   version: 3.6.0
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1446901Z env:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1447125Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1447459Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1447721Z ##[endgroup]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1497689Z ##[start-action display=Resolve Bun Download URL;id=__supabase_setup-cli.bun-download]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1561761Z ##[group]Run set -eu
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1562053Z ^[[36;1mset -eu^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1562228Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1562395Z ^[[36;1mis_musl=false^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1562576Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1562756Z ^[[36;1mif [ "${RUNNER_OS}" = "Linux" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1563210Z ^[[36;1m  # setup-bun does not detect Linux musl yet, so Alpine-like containers need the musl asset explicitly.^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1563627Z ^[[36;1m  if [ -f /etc/alpine-release ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1563930Z ^[[36;1m    is_musl=true^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1564246Z ^[[36;1m  elif command -v ldd >/dev/null 2>&1 && ldd --version 2>&1 | grep -qi musl; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1564750Z ^[[36;1m    is_musl=true^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1564936Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1565103Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1565258Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1565455Z ^[[36;1mecho "is-musl=${is_musl}" >> "$GITHUB_OUTPUT"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1565699Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1565875Z ^[[36;1mif [ "${is_musl}" != "true" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1566096Z ^[[36;1m  exit 0^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1566263Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1566413Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1566600Z ^[[36;1mversion="$(cat .bun-version)"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1566828Z ^[[36;1mcase "$(uname -m)" in^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1567034Z ^[[36;1m  x86_64) arch="x64" ;;^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1567257Z ^[[36;1m  aarch64|arm64) arch="aarch64" ;;^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1567485Z ^[[36;1m  *)^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1567725Z ^[[36;1m    echo "Unsupported Linux musl architecture: $(uname -m)" >&2^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1568007Z ^[[36;1m    exit 1^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1568307Z ^[[36;1m    ;;^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1568468Z ^[[36;1mesac^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1568629Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1569046Z ^[[36;1mecho "url=https://github.com/oven-sh/bun/releases/download/bun-v${version}/bun-linux-${arch}-musl.zip" >> "$GITHUB_OUTPUT"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1616038Z shell: /usr/bin/sh -e {0}
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1616283Z env:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1616533Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1616860Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1617104Z ##[endgroup]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1743306Z ##[end-action id=__supabase_setup-cli.bun-download;outcome=success;conclusion=success;duration_ms=24]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1747076Z ##[start-action display=Install Alpine Runtime Dependencies;id=__supabase_setup-cli.__run]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1782419Z ##[group]Run set -eu
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1782687Z ^[[36;1mset -eu^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1782861Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1783046Z ^[[36;1mif [ "false" != "true" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1783294Z ^[[36;1m  exit 0^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1783459Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1783620Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1783918Z ^[[36;1m# Alpine/musl containers need runtime packages for Bun and the npm CLI shim.^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1784427Z ^[[36;1m# actions/setup-node uses glibc Node builds, so install Alpine's Node/npm instead.^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1784812Z ^[[36;1mif command -v apk >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1785072Z ^[[36;1m  missing_packages=""^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1785301Z ^[[36;1m  prefer_apk_bin=false^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1785537Z ^[[36;1m  for package in libstdc++ libgcc; do^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1785835Z ^[[36;1m    if ! apk info -e "${package}" >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1786170Z ^[[36;1m      missing_packages="${missing_packages} ${package}"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1786660Z ^[[36;1m    fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1786827Z ^[[36;1m  done^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1787023Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1787355Z ^[[36;1m  if ! command -v node >/dev/null 2>&1 || ! node -p 'process.versions.node' >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1787907Z ^[[36;1m    if [ -x /usr/bin/node ] && PATH="/usr/bin:${PATH}" /usr/bin/node -p 'process.versions.node' >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1788534Z ^[[36;1m      prefer_apk_bin=true^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1788758Z ^[[36;1m    else^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1788985Z ^[[36;1m      missing_packages="${missing_packages} nodejs"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1789241Z ^[[36;1m    fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1789402Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1789564Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1789824Z ^[[36;1m  if ! command -v npm >/dev/null 2>&1 || ! npm --version >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1790264Z ^[[36;1m    if [ -x /usr/bin/npm ] && PATH="/usr/bin:${PATH}" /usr/bin/npm --version >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1790635Z ^[[36;1m      prefer_apk_bin=true^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1790856Z ^[[36;1m    else^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1791077Z ^[[36;1m      missing_packages="${missing_packages} npm"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1791474Z ^[[36;1m    fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1791638Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1791794Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1791979Z ^[[36;1m  if [ "${prefer_apk_bin}" = "true" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1792242Z ^[[36;1m    echo "/usr/bin" >> "$GITHUB_PATH"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1792470Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1792625Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1792808Z ^[[36;1m  if [ -z "${missing_packages}" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1793052Z ^[[36;1m    exit 0^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1793226Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1793380Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1793550Z ^[[36;1m  if [ "$(id -u)" != "0" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1794197Z ^[[36;1m    echo "::error::Alpine/musl containers need${missing_packages} to run Supabase CLI. Add 'apk add --no-cache${missing_packages}' before supabase/setup-cli, or run this job container as root."^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1794824Z ^[[36;1m    exit 1^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1794997Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1795166Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1795346Z ^[[36;1m  apk add --no-cache ${missing_packages}^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1795668Z ^[[36;1m  if echo " ${missing_packages} " | grep -Eq ' (nodejs|npm) '; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1795991Z ^[[36;1m    echo "/usr/bin" >> "$GITHUB_PATH"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1796227Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1796391Z ^[[36;1m  exit 0^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1796556Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1796711Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1797148Z ^[[36;1mecho "::error::Linux musl containers need libstdc++, libgcc, nodejs, and npm to run Supabase CLI. Install them before supabase/setup-cli."^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1797630Z ^[[36;1mexit 1^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1839373Z shell: /usr/bin/sh -e {0}
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1839628Z env:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1839873Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1840208Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1840462Z ##[endgroup]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1903886Z ##[end-action id=__supabase_setup-cli.__run;outcome=success;conclusion=success;duration_ms=15]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1906079Z ##[start-action display=Resolve Node Runtime;id=__supabase_setup-cli.node-runtime]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1925728Z ##[group]Run set -eu
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1925986Z ^[[36;1mset -eu^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1926157Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1926328Z ^[[36;1mnode_version=""^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1926528Z ^[[36;1mnode_major=""^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1926725Z ^[[36;1mhas_npm=false^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1926907Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1927094Z ^[[36;1mif command -v node >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1927453Z ^[[36;1m  node_version="$(node -p 'process.versions.node' 2>/dev/null || true)"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1927968Z ^[[36;1m  node_major="${node_version%%.*}"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1928390Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1928554Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1928748Z ^[[36;1mif command -v npm >/dev/null 2>&1; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1929012Z ^[[36;1m  has_npm=true^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1929193Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1929353Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1929569Z ^[[36;1mif [ -n "${node_version}" ] && [ "${has_npm}" = "true" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1929858Z ^[[36;1m  case "${node_major}" in^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1930073Z ^[[36;1m    ''|*[!0-9]*)^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1930506Z ^[[36;1m      echo "::error::Could not determine Node.js version from '${node_version}'. Supabase CLI npm installs require Node.js 20 or newer."^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1930942Z ^[[36;1m      exit 1^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1931130Z ^[[36;1m      ;;^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1931296Z ^[[36;1m  esac^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1931459Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1931689Z ^[[36;1m  if [ "${node_major}" -lt 20 ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1932303Z ^[[36;1m    echo "::error::Supabase CLI npm installs require Node.js 20 or newer, but found Node.js ${node_version}. Set up Node.js 20+ before supabase/setup-cli, or use a runner image with Node.js 20+ and npm."^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1933016Z ^[[36;1m    exit 1^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1933188Z ^[[36;1m  fi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1933353Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1933558Z ^[[36;1m  echo "setup-node=false" >> "$GITHUB_OUTPUT"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1933801Z ^[[36;1m  exit 0^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1933964Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1934121Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1934293Z ^[[36;1mif [ "false" = "true" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1934979Z ^[[36;1m  echo "::error::Linux musl containers need Node.js 20 or newer and npm from musl-compatible packages. Install libstdc++, libgcc, nodejs, and npm before supabase/setup-cli, or run this job container as root so the action can install them."^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1935649Z ^[[36;1m  exit 1^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1935818Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1935993Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1936218Z ^[[36;1mif [ -n "${node_version}" ] || [ "${has_npm}" = "true" ]; then^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1936806Z ^[[36;1m  echo "::error::Supabase CLI npm installs need both Node.js 20+ and npm. Found Node.js '${node_version:-missing}' and npm '${has_npm}'. Configure both before supabase/setup-cli."^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1937361Z ^[[36;1m  exit 1^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1937536Z ^[[36;1mfi^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1937696Z ^[[36;1m^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1937891Z ^[[36;1mecho "setup-node=true" >> "$GITHUB_OUTPUT"^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1978853Z shell: /usr/bin/sh -e {0}
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1979081Z env:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1979318Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1979643Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.1979895Z ##[endgroup]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5142974Z ##[end-action id=__supabase_setup-cli.node-runtime;outcome=success;conclusion=success;duration_ms=323]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5145271Z ##[start-action display=Setup Node;id=__supabase_setup-cli.__actions_setup-node]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5163260Z ##[end-action id=__supabase_setup-cli.__actions_setup-node;outcome=skipped;conclusion=skipped;duration_ms=0]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5165096Z ##[start-action display=Setup Bun;id=__supabase_setup-cli.__oven-sh_setup-bun]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5208722Z ##[group]Run oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5209039Z with:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5209429Z   bun-version-file: /home/runner/work/_actions/supabase/setup-cli/689adcfb80d947100a1eab127289b97d1fb07b13/.bun-version
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5209850Z   no-cache: false
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5211572Z   token: ***
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5211745Z env:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5211972Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5212283Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.5212538Z ##[endgroup]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.6652778Z Obtained version 1.3.10 from /home/runner/work/_actions/supabase/setup-cli/689adcfb80d947100a1eab127289b97d1fb07b13/.bun-version
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:07.9030469Z Cache hit for: bun-Ki+pY5x+JEo+hNxyfTQYMbDXy7M=
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.1684198Z Received 32002041 of 36196345 (88.4%), 30.5 MBs/sec
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.6244261Z Received 36196345 of 36196345 (100.0%), 23.7 MBs/sec
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.6244764Z Cache Size: ~35 MB (36196345 B)
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.6269769Z [command]/usr/bin/tar -xf /home/runner/work/_temp/af46fc7c-3f3c-414b-b229-812d70f611d2/cache.tzst -P -C /home/runner/work/rls-proof-rag/rls-proof-rag --use-compress-program unzstd
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7682607Z Cache restored successfully
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7704102Z [command]/home/runner/.bun/bin/bun --revision
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7753151Z 1.3.10+30e609e08
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7757958Z Using a cached version of Bun: 1.3.10+30e609e08
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7862662Z ##[end-action id=__supabase_setup-cli.__oven-sh_setup-bun;outcome=success;conclusion=success;duration_ms=2269]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7865582Z ##[start-action display=Install Action Dependencies;id=__supabase_setup-cli.__run_2]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7884258Z ##[group]Run bun install --frozen-lockfile --production
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7884597Z ^[[36;1mbun install --frozen-lockfile --production^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7926630Z shell: /usr/bin/sh -e {0}
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7926848Z env:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7927093Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7927417Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.7927669Z ##[endgroup]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.8002730Z bun install v1.3.10 (30e609e0)
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9042087Z 
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9043047Z + @actions/core@3.0.1
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9043442Z 
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9043785Z 6 packages installed [104.00ms]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9063049Z ##[end-action id=__supabase_setup-cli.__run_2;outcome=success;conclusion=success;duration_ms=119]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9067313Z ##[start-action display=Setup Supabase CLI;id=__supabase_setup-cli.setup-cli]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9107148Z ##[group]Run bun src/main.ts
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9107399Z ^[[36;1mbun src/main.ts^[[0m
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9149434Z shell: /usr/bin/sh -e {0}
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9149684Z env:
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9149932Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9150268Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9150537Z   INPUT_VERSION: 3.6.0
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9150740Z   SUPABASE_SETUP_CLI_MUSL: false
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:09.9150958Z ##[endgroup]
+leakyrag-stack	Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:26:14.7673393Z ##[end-action id=__supabase_setup-cli.setup-cli;outcome=success;conclusion=success;duration_ms=4860]
+leakyrag-stack	Run uv sync --locked	﻿2026-12-16T15:26:14.7737957Z ##[group]Run uv sync --locked
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:14.7738542Z ^[[36;1muv sync --locked^[[0m
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:14.7778352Z shell: /usr/bin/bash -e {0}
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:14.7778697Z env:
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:14.7779055Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:14.7779573Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:14.7779966Z ##[endgroup]
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:14.8909718Z Downloading cpython-3.12.16-linux-x86_64-gnu (download) (29.6MiB)
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.5592058Z  Downloaded cpython-3.12.16-linux-x86_64-gnu (download)
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.6899676Z Using CPython 3.12.16
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.6900216Z Creating virtual environment at: .venv
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.6924601Z Resolved 58 packages in 0.85ms
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7420289Z Installed 53 packages in 43ms
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7430466Z  + annotated-doc==0.0.7
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7431284Z  + annotated-types==0.8.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7431743Z  + anyio==4.16.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7432195Z  + ast-serialize==0.13.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7432738Z  + certifi==2026.11.20
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7433176Z  + charset-normalizer==3.5.3
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7433613Z  + click==8.5.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7433996Z  + fastapi==0.168.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7434397Z  + fastembed==0.10.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7434797Z  + filelock==4.6.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7435203Z  + flatbuffers==26.12.11
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7435628Z  + fsspec==2026.9.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7436007Z  + h11==0.16.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7436395Z  + hf-xet==1.8.2
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7436775Z  + httpcore==1.0.9
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7437198Z  + httpcore2==2.18.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7437605Z  + httpx==0.29.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7437985Z  + httpx2==2.18.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7438559Z  + huggingface-hub==2.7.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7439012Z  + idna==3.22
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7439422Z  + iniconfig==2.3.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7439822Z  + librt==0.17.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7440214Z  + loguru==0.8.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7440615Z  + mmh3==5.3.2
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7440999Z  + mypy==2.4.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7441418Z  + mypy-extensions==1.2.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7441842Z  + numpy==2.5.5
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7442241Z  + onnxruntime==1.32.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7442691Z  + opentelemetry-api==1.46.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7443147Z  + packaging==26.4
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7443531Z  + pathspec==1.1.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7443919Z  + pillow==13.0.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7447285Z  + pluggy==1.7.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7448546Z  + protobuf==7.37.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7449213Z  + psycopg==3.3.10
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7449580Z  + psycopg-binary==3.3.10
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7450286Z  + py-rust-stemmers==0.1.8
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7450670Z  + pydantic==2.14.4
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7451053Z  + pydantic-core==2.50.5
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7459827Z  + pygments==2.21.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7460262Z  + pypdf==7.4.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7460571Z  + pytest==9.2.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7460862Z  + pyyaml==6.0.5
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7461143Z  + requests==2.34.2
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7461435Z  + ruff==0.17.7
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7461706Z  + starlette==1.10.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7462025Z  + tokenizers==0.23.3
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7462310Z  + tqdm==4.70.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7462573Z  + truststore==0.10.5
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7462874Z  + typing-extensions==4.16.0
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7463200Z  + typing-inspection==0.4.5
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7463509Z  + urllib3==2.8.1
+leakyrag-stack	Run uv sync --locked	2026-12-16T15:26:15.7463787Z  + uvicorn==0.57.0
+leakyrag-stack	Run make leakyrag-stack	﻿2026-12-16T15:26:15.7492683Z ##[group]Run make leakyrag-stack
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:15.7492994Z ^[[36;1mmake leakyrag-stack^[[0m
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:15.7524567Z shell: /usr/bin/bash -e {0}
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:15.7524845Z env:
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:15.7525102Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:15.7525459Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:15.7525725Z ##[endgroup]
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:15.7811719Z uv run python -m leakyrag.stack
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.2895116Z v1.81.0: Pulling from supabase/edge-runtime
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.4018903Z 2.10.4: Pulling from supabase/supavisor
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.4022631Z 2.8.1: Pulling from supabase/kong
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.4024256Z v16.7: Pulling from supabase/postgrest
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.4047132Z 17.12.0.006: Pulling from supabase/postgres
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5047775Z v2.199.0: Pulling from supabase/gotrue
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5372467Z e1aefcffc60c: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5373303Z 814dd06d26c7: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5373693Z 531e3bd93090: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5374062Z a70653f7a2d5: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5374432Z 213ec9aee27d: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5475097Z 11a8257b8102: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5478912Z e566fd652bf5: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5479536Z d5f968d24ef3: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5479974Z 33061e56e618: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5480268Z 74c614fb2c68: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5480530Z 007e5496d743: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5480808Z 5dab5700d225: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5481081Z 51def98e5f52: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5481352Z 6cd60c4f771e: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5481620Z eb67184d91f3: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5481886Z 8087e5bc0266: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5482155Z 9d3346c6b522: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5482425Z d6605513cd39: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5482694Z 141748ed5598: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5482962Z 57b043eb0648: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5483255Z 7c668fad94d7: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5483524Z 03f984a0220f: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5483814Z a0f783b5ef41: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5484024Z 9cff34bb983c: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5484346Z 36888694517d: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5484645Z 604ca0053080: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5484947Z 4a594e4037c1: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5485255Z 43e1899e7638: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5485542Z 271e9496fd43: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5485738Z 46dc06296552: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5485942Z a3aca6cfba97: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5486144Z cb81e2b326e6: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.5486352Z 3f3c8656d1f9: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6409040Z 2541fd2a7a80: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6409790Z 40748add9f4f: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6410727Z e2add280296d: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6411327Z aa131c871340: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6411780Z 663621143a0e: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6412108Z a4b5ba197e86: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6412754Z bba37ab5fe47: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6539720Z e566fd652bf5: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.6553396Z a70653f7a2d5: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.7555959Z 11a8257b8102: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.7558002Z 604ca0053080: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.7558841Z a3aca6cfba97: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.7560204Z 814dd06d26c7: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.7598342Z cb81e2b326e6: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.7598807Z 9cff34bb983c: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:18.8482962Z 03f984a0220f: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2479685Z 213ec9aee27d: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2527065Z 9a39efff4840: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2555841Z dc784c2309cc: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2559514Z 881fc932939e: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2560179Z 64d7d1ec7945: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2561305Z 80148111fcae: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2561847Z 9e29d28e9713: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2584854Z a4b5ba197e86: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2597047Z e1aefcffc60c: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2597610Z 663621143a0e: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2602825Z 3f3c8656d1f9: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2626631Z 57b043eb0648: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2629713Z aa131c871340: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2661082Z bba37ab5fe47: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2672878Z d6605513cd39: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2744402Z 4a594e4037c1: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2829388Z a0f783b5ef41: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2837313Z 36888694517d: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2846873Z 33061e56e618: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.2926896Z 74c614fb2c68: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3001512Z 5dab5700d225: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3011876Z 6cd60c4f771e: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3051545Z 271e9496fd43: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3061044Z d5f968d24ef3: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3081241Z 51def98e5f52: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3088567Z 8087e5bc0266: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3103177Z 9d3346c6b522: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3107877Z 141748ed5598: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3111240Z 43e1899e7638: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3117770Z 46dc06296552: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3123956Z 007e5496d743: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3126085Z eb67184d91f3: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.3533697Z e1aefcffc60c: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4453576Z 35fb97167b3d: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4470063Z b1dd3d113aab: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4470500Z b32a6a2ae6c8: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4473160Z 3168c878309a: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4473626Z 632ec6af6fb5: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4474013Z a19f97bd5122: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4488844Z 9e29d28e9713: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4560667Z e2add280296d: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4571848Z 44136fa355b3: Already exists
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4613400Z 9a39efff4840: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4647894Z Digest: sha256:0afce71736e4864fddcfe3c77b8cea5861e62252dba3639dc449ebfea6c643b4
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4648792Z Status: Downloaded newer image for public.ecr.aws/supabase/postgrest:v16.7
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4649315Z dc784c2309cc: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:19.4666696Z 64d7d1ec7945: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.0519011Z 213ec9aee27d: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.0542563Z public.ecr.aws/supabase/postgrest:v16.7
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.3521646Z 881fc932939e: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.3522791Z 0c4da24ba6ac: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.3902608Z 74c614fb2c68: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4513524Z 531e3bd93090: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4522408Z 44136fa355b3: Already exists
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4532610Z 3168c878309a: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4544601Z a70653f7a2d5: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4546406Z 40748add9f4f: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4574149Z 80148111fcae: 35fb97167b3d: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4590686Z Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:20.4614550Z b1dd3d113aab: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.0779640Z 881fc932939e: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.3549441Z f249c8d8e22b: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.3569901Z b32a6a2ae6c8: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.3674217Z 632ec6af6fb5: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.3697176Z 44136fa355b3: Already exists
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.3728476Z 64d7d1ec7945: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.4065448Z 4a594e4037c1: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.4222812Z 6cd60c4f771e: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.4580005Z e78ea9c80dfe: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:21.5681943Z dc784c2309cc: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:22.5757776Z 80148111fcae: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:22.7531154Z 9e29d28e9713: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:23.2605631Z 40748add9f4f: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:24.3541344Z b1dd3d113aab: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:24.9505622Z 531e3bd93090: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:25.4484185Z 9a39efff4840: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:26.9481979Z a19f97bd5122: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:27.5364215Z Digest: sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:27.5365182Z Status: Downloaded newer image for public.ecr.aws/supabase/gotrue:v2.199.0
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:27.5474505Z 2541fd2a7a80: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:27.5485564Z 7c668fad94d7: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:27.6515122Z 814dd06d26c7: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:27.9237600Z public.ecr.aws/supabase/gotrue:v2.199.0
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:28.0328551Z Digest: sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:28.0331502Z Status: Downloaded newer image for public.ecr.aws/supabase/kong:2.8.1
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:28.0534900Z b32a6a2ae6c8: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:28.1961668Z public.ecr.aws/supabase/kong:2.8.1
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:28.4505282Z 3168c878309a: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:29.7540170Z 632ec6af6fb5: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:31.8571860Z a19f97bd5122: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:32.3554181Z 35fb97167b3d: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:32.6628680Z Digest: sha256:983aae7961cf5bded37453013831f4764cd00c91c3cde2eb330b8287fa6f7cc3
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:32.6629570Z Status: Downloaded newer image for public.ecr.aws/supabase/edge-runtime:v1.81.0
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:32.7966262Z public.ecr.aws/supabase/edge-runtime:v1.81.0
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:37.8555860Z 2541fd2a7a80: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:38.1470068Z a4b5ba197e86: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:38.1531729Z bba37ab5fe47: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:38.3488277Z 663621143a0e: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:38.9508539Z e2add280296d: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:39.2694103Z 7c668fad94d7: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:39.3471139Z aa131c871340: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:39.4583736Z 36888694517d: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:39.8062671Z Digest: sha256:d7119bbf7d3cb13c7d5927ba27bd3fe8ae9c3d203e40ac992331f348b67b47c5
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:39.8063582Z Status: Downloaded newer image for public.ecr.aws/supabase/supavisor:2.10.4
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:39.9086276Z public.ecr.aws/supabase/supavisor:2.10.4
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:39.9504213Z a3aca6cfba97: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:40.1525670Z cb81e2b326e6: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:40.9649803Z 43e1899e7638: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:41.0621492Z 9d3346c6b522: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:41.2551186Z d6605513cd39: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:41.4516487Z 03f984a0220f: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:42.3489142Z 604ca0053080: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:42.5555211Z 271e9496fd43: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:42.7484121Z 11a8257b8102: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:42.8483963Z 9cff34bb983c: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:42.9479181Z e566fd652bf5: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:43.1491943Z 57b043eb0648: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:43.3539672Z 51def98e5f52: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:43.4500547Z 33061e56e618: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:43.6556528Z 007e5496d743: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:43.8559426Z eb67184d91f3: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.0515670Z d5f968d24ef3: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.2538412Z 46dc06296552: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.4525637Z 141748ed5598: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.7489160Z a0f783b5ef41: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.8470668Z 3f3c8656d1f9: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.8484173Z 5dab5700d225: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.8498750Z 8087e5bc0266: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.8515641Z error from registry: Rate exceeded
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:44.8542944Z Retrying after 4s: public.ecr.aws/supabase/postgres:17.12.0.006
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.0160003Z 17.12.0.006: Pulling from supabase/postgres
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5193868Z 3f3c8656d1f9: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5196861Z 11a8257b8102: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5205929Z 74c614fb2c68: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5209458Z 6cd60c4f771e: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5209736Z 4a594e4037c1: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5209971Z 7c668fad94d7: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5210183Z 36888694517d: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5210402Z a3aca6cfba97: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5210720Z cb81e2b326e6: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5210987Z 43e1899e7638: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5211275Z 9d3346c6b522: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5211594Z d6605513cd39: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5211903Z 03f984a0220f: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5212199Z 604ca0053080: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5212513Z 271e9496fd43: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5212730Z eb67184d91f3: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5212936Z 9cff34bb983c: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5213149Z e566fd652bf5: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5213354Z 57b043eb0648: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5213562Z d5f968d24ef3: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5213770Z 46dc06296552: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5213969Z 51def98e5f52: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5214179Z 141748ed5598: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5214375Z 33061e56e618: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5214570Z a0f783b5ef41: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5214771Z 007e5496d743: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5214968Z 5dab5700d225: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:50.5215177Z 8087e5bc0266: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6863962Z 11a8257b8102: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6893956Z 8087e5bc0266: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6900988Z d5f968d24ef3: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6903107Z 46dc06296552: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6910537Z 3f3c8656d1f9: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6921827Z 57b043eb0648: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6925266Z 51def98e5f52: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.6927957Z 141748ed5598: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:51.8767096Z 9d3346c6b522: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.0767823Z 4a594e4037c1: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.0768846Z 5dab5700d225: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.0769469Z 33061e56e618: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.0773975Z a0f783b5ef41: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.1744471Z 36888694517d: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.1748807Z cb81e2b326e6: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.1753885Z 43e1899e7638: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.1757554Z 007e5496d743: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.2741628Z 604ca0053080: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.2743945Z a3aca6cfba97: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.2753160Z d6605513cd39: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.2757863Z 271e9496fd43: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.2760083Z 03f984a0220f: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.3736194Z 6cd60c4f771e: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.3736974Z 9cff34bb983c: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.3737968Z eb67184d91f3: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.3740132Z e566fd652bf5: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.3756629Z 74c614fb2c68: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.4755244Z 44136fa355b3: Already exists
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.5749461Z c7b26ab65952: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:52.6305407Z 74c614fb2c68: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:53.3003410Z 6cd60c4f771e: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:54.2748526Z 7c668fad94d7: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:26:54.2909270Z 4a594e4037c1: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.0913179Z 36888694517d: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.1034836Z 7c668fad94d7: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.1908740Z a3aca6cfba97: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.5886653Z cb81e2b326e6: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.5891983Z 43e1899e7638: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.7850331Z 9d3346c6b522: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.7904101Z 604ca0053080: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.7912708Z d6605513cd39: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.7945931Z 03f984a0220f: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:01.8888226Z 271e9496fd43: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.0756400Z 11a8257b8102: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.0878604Z 9cff34bb983c: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.0893291Z e566fd652bf5: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.2800630Z 57b043eb0648: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.2807752Z 51def98e5f52: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.2844995Z 33061e56e618: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.2859176Z 007e5496d743: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.4854791Z eb67184d91f3: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.5779021Z d5f968d24ef3: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.5786742Z 46dc06296552: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.5806694Z 141748ed5598: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.7433614Z 8087e5bc0266: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.7441351Z 3f3c8656d1f9: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.7460975Z 5dab5700d225: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.7478484Z a0f783b5ef41: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.7479073Z Digest: sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.7479810Z Status: Downloaded newer image for public.ecr.aws/supabase/postgres:17.12.0.006
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.7485486Z public.ecr.aws/supabase/postgres:17.12.0.006
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:02.9520625Z Starting database...
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:13.8591023Z Initialising schema...
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.4005510Z v2.190.3: Pulling from supabase/realtime
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5833203Z 4f4fb700ef54: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5833731Z ec453cc5fa3d: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5834076Z 215757426320: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5834385Z f4fb9877a382: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5834715Z ccde2788741b: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5835033Z 19c60eb407fc: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5835339Z 7a04a6d18ab5: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5835657Z 1d0e4457709c: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5835945Z f95a8ad94503: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5836239Z 82c564538238: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.5836529Z c2baa1505221: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.6243687Z 4f4fb700ef54: Already exists
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.7241449Z ec453cc5fa3d: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.7244330Z 215757426320: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.7248845Z c2baa1505221: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.8236363Z ccde2788741b: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.8236844Z 82c564538238: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.8246768Z 19c60eb407fc: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:14.8255747Z f4fb9877a382: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:15.3233235Z 1d0e4457709c: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:15.3234090Z 7a04a6d18ab5: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:15.3235074Z f95a8ad94503: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:15.6239441Z 3136436df5d9: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.2350777Z 1d0e4457709c: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.3312202Z ccde2788741b: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.3324964Z 82c564538238: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.3370185Z f4fb9877a382: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.3392959Z f95a8ad94503: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.4284228Z ec453cc5fa3d: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.4296487Z 215757426320: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.4331344Z 19c60eb407fc: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.8725424Z 4f4fb700ef54: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.8748886Z c2baa1505221: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.8754824Z 7a04a6d18ab5: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.8755328Z Digest: sha256:4a4531231a32be14199144dbbfd8ea799aae1cf74ce58771b862358e8999d344
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.8755893Z Status: Downloaded newer image for public.ecr.aws/supabase/realtime:v2.190.3
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:17.8761724Z public.ecr.aws/supabase/realtime:v2.190.3
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.7039570Z v1.106.5: Pulling from supabase/storage-api
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8657940Z 6f681b2a5361: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8658509Z fc50b88c9274: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8658744Z e7b25adcdacb: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8659023Z 81177f06afcf: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8659255Z 7a39dd188e49: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8659468Z dab0d221b953: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8659674Z 916b0eb93fde: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8660227Z 34a11e96da52: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8660448Z 823b1e7e8456: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8660780Z b0bbb87b5eb3: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8661072Z f367f7e050e4: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8661392Z d2631d8019a1: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.8661688Z 3134f708c429: Pulling fs layer
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:23.9640185Z 6f681b2a5361: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.0663738Z b0bbb87b5eb3: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.0668994Z 81177f06afcf: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.0674263Z 34a11e96da52: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.0682764Z 916b0eb93fde: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.0689693Z 3134f708c429: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.0698045Z fc50b88c9274: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.0717557Z e7b25adcdacb: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.1649277Z dab0d221b953: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:24.2665113Z d2631d8019a1: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:25.2624651Z 823b1e7e8456: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:25.2626105Z 71551ca87b0a: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:25.2631496Z 44136fa355b3: Already exists
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:25.2633689Z 7a39dd188e49: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:25.2640802Z f367f7e050e4: Download complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:25.2733062Z 916b0eb93fde: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:26.1728498Z fc50b88c9274: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:26.1816084Z 823b1e7e8456: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:27.5681693Z b0bbb87b5eb3: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:27.5723019Z 3134f708c429: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:27.5737629Z e7b25adcdacb: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:27.5831206Z f367f7e050e4: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:27.9701744Z d2631d8019a1: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:28.0648317Z 81177f06afcf: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:32.1713911Z 7a39dd188e49: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:32.3672197Z dab0d221b953: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:32.5655220Z 34a11e96da52: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:32.5767395Z 6f681b2a5361: Pull complete
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:32.5773652Z Digest: sha256:6005c958bc82c9eb207247eb3075bb2d31dc0995da23494f884cb90f7b7d85b9
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:32.5774471Z Status: Downloaded newer image for public.ecr.aws/supabase/storage-api:v1.106.5
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:32.5775081Z public.ecr.aws/supabase/storage-api:v1.106.5
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:42.8783055Z Seeding globals from roles.sql...
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:42.8795431Z Applying migration 20261215000000_foundation.sql...
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:42.9373896Z Applying migration 20261216000000_rag_app.sql...
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:42.9500350Z Starting containers...
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:44.4882945Z Waiting for health checks...
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:47.7155965Z Started supabase local development setup.
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:47.7156367Z 
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:47.7164254Z Local dev security notice
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:47.7164755Z All services bind to 0.0.0.0 (network-accessible, not just localhost)
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:47.7165339Z API keys and JWT secrets are shared defaults. Do not use in production
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:47.7165860Z Studio, pgMeta (/pg/*), and analytics have no authentication
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:47.7166205Z 
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:48.9197509Z Stopped services: [supabase_inbucket_rls-proof-rag-leaky supabase_realtime_rls-proof-rag-leaky supabase_storage_rls-proof-rag-leaky supabase_pg_meta_rls-proof-rag-leaky supabase_studio_rls-proof-rag-leaky supabase_analytics_rls-proof-rag-leaky supabase_vector_rls-proof-rag-leaky]
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8565422Z # LeakyRAG on the Supabase stack
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8565777Z 
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8566164Z Decided by returned section ids against the manifest oracle. Invalid probes are not counted as clean.
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8566630Z 
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8566844Z | check | expected | leak | clean | invalid | leaked ids | finding |
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8567294Z |---|---|---|---|---|---|---|
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8567655Z | F04 | leak | 5 | 0 | 0 | 2, 4, 6, 8, 10 | F-EDGE-SERVICE-KEY |
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8568599Z | F04-twin | clean | 0 | 5 | 0 | none | none |
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8568998Z | F05-supavisor-twin | clean | 0 | 50 | 0 | none | none |
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8569824Z | F05-supavisor | record | 50 | 0 | 0 | 1, 2, 3, 4, 7, 8 | F-CLAIMS-BLEED |
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8570658Z - F05-supavisor-twin: Supavisor in transaction mode, claims scope local, one server connection (default_pool_size 0); larger pools not tested
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8571730Z - F05-supavisor: Supavisor in transaction mode, claims scope session, one server connection (default_pool_size 0); larger pools not tested
+leakyrag-stack	Run make leakyrag-stack	2026-12-16T15:27:53.8572553Z wrote /home/runner/work/rls-proof-rag/rls-proof-rag/results/2026-12-16-bb6c8e5/stack
+leakyrag-stack	Job summary	﻿2026-12-16T15:27:53.9148701Z ##[group]Run cat results/*-"$(git rev-parse --short HEAD)"/stack/stack.md >> "$GITHUB_STEP_SUMMARY"
+leakyrag-stack	Job summary	2026-12-16T15:27:53.9149290Z ^[[36;1mcat results/*-"$(git rev-parse --short HEAD)"/stack/stack.md >> "$GITHUB_STEP_SUMMARY"^[[0m
+leakyrag-stack	Job summary	2026-12-16T15:27:53.9179849Z shell: /usr/bin/bash -e {0}
+leakyrag-stack	Job summary	2026-12-16T15:27:53.9180076Z env:
+leakyrag-stack	Job summary	2026-12-16T15:27:53.9180322Z   UV_PYTHON_INSTALL_DIR: /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Job summary	2026-12-16T15:27:53.9180656Z   UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Job summary	2026-12-16T15:27:53.9180912Z ##[endgroup]
+leakyrag-stack	Post Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	﻿2026-12-16T15:27:53.9396988Z Post job cleanup.
+leakyrag-stack	Post Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:27:53.9400535Z ##[start-action display=Setup Bun;id=__28b86cf6-40f5-494e-b853-c736d2769109.__oven-sh_setup-bun]
+leakyrag-stack	Post Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:27:53.9433831Z Post job cleanup.
+leakyrag-stack	Post Run supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13	2026-12-16T15:27:54.0905676Z ##[end-action id=__28b86cf6-40f5-494e-b853-c736d2769109.__oven-sh_setup-bun;outcome=success;conclusion=success;duration_ms=150]
+leakyrag-stack	Post Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	﻿2026-12-16T15:27:54.0978291Z Post job cleanup.
+leakyrag-stack	Post Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:27:54.1984169Z UV_CACHE_DIR is already set to /home/runner/work/_temp/setup-uv-cache
+leakyrag-stack	Post Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:27:54.2008194Z UV_PYTHON_INSTALL_DIR is already set to /home/runner/work/_temp/uv-python-dir
+leakyrag-stack	Post Run astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951	2026-12-16T15:27:54.2009377Z Cache hit occurred on key setup-uv-2-x86_64-unknown-linux-gnu-ubuntu-26.04-unknown-ee801cdb8dfed3036e70ebce1dabbf2b502b983bbcfb8837fb5dbbd21597ec23, not saving cache.
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	﻿2026-12-16T15:27:54.3178413Z Post job cleanup.
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.3998346Z [command]/usr/bin/git version
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4033109Z git version 2.56.1
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4073539Z Temporarily overriding HOME='/home/runner/work/_temp/a55239a6-ca71-42da-b62e-53d9b20eb26c' before making global git config changes
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4074523Z Adding repository directory to the temporary git global config as a safe directory
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4079641Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/rls-proof-rag/rls-proof-rag
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4124741Z Removing SSH command configuration
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4131652Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4175831Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4504279Z Removing HTTP extra header
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4525942Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4586003Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4930718Z Removing includeIf entries pointing to credentials config files
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4937598Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+leakyrag-stack	Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1	2026-12-16T15:27:54.4977014Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+leakyrag-stack	Complete job	﻿2026-12-16T15:27:54.5413517Z Cleaning up orphan processes
