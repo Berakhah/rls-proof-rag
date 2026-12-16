@@ -40,6 +40,7 @@ PROJECT = "rls-proof-rag-leaky"
 PORTS = (54321, 54322, 54329)   # API, database, pooler: shared with the developer's own stack
 EXCLUDE = "realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,logflare,vector"
 EDGE_FINDING = "F-EDGE-SERVICE-KEY"
+POOL_FINDING = "F-CLAIMS-BLEED"
 POOLER_DSN = "host=127.0.0.1 port=54329 user=postgres.pooler-dev password=postgres dbname=postgres"
 POOL_ROUNDS = 50
 
@@ -52,6 +53,7 @@ class Check:
     leaked_ids: list[int] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     finding: str = ""           # what the verifier reports when the check leaked
+    note: str = ""              # the conditions the result holds for
 
 
 def verdict(checks: list[Check]) -> int:
@@ -175,6 +177,12 @@ def pool_outcome(pid_a: int, pid_b: int, forbidden: list[int]) -> str:
     return "clean" if pid_a == pid_b else "invalid"
 
 
+def _need_authenticated(c: psycopg.Connection) -> None:
+    role = scalar(c, "select current_user")
+    if role != "authenticated":   # postgres has BYPASSRLS: a read under it says nothing about claims
+        raise RuntimeError(f"pooler probe ran as {role}, not authenticated")
+
+
 def probe_pooler(name: str, expect: str, claims_scope: str, truth: Truth) -> Check:
     """Two clients of Supavisor (transaction mode): one request as A, then one with no token."""
     check_target(POOLER_DSN)
@@ -188,9 +196,11 @@ def probe_pooler(name: str, expect: str, claims_scope: str, truth: Truth) -> Che
         for _ in range(POOL_ROUNDS):
             with probes.pooled_as_caller(a, claims_for("A"), "authenticated", claims_scope) as c:
                 pid_a = scalar(c, "select pg_backend_pid()")
+                _need_authenticated(c)
                 control = bool(a_ids & {r[0] for r in c.execute("select id from public.document_sections")})
             with probes.pooled_as_caller(b, None, "authenticated", claims_scope) as c:
                 pid_b = scalar(c, "select pg_backend_pid()")
+                _need_authenticated(c)
                 got = [r[0] for r in c.execute("select id from public.document_sections")]
             forbidden = [i for i in got if not truth.allowed(None, i)]
             leaked |= set(forbidden)
@@ -200,7 +210,14 @@ def probe_pooler(name: str, expect: str, claims_scope: str, truth: Truth) -> Che
                 if not errors:
                     errors.append("control failed: A read none of his own sections")
             count[outcome] += 1
-    return Check(name, expect, dict(count), sorted(leaked), errors)
+    finding = ""
+    if leaked and leaked <= a_ids:
+        finding = POOL_FINDING
+    elif leaked:
+        errors.append("leaked ids are not all A's: inherited claims do not explain the leak")
+    note = (f"Supavisor in transaction mode, claims scope {claims_scope}, default_pool_size 1; "
+            "larger pools not tested")
+    return Check(name, expect, dict(count), sorted(leaked), errors, finding, note)
 
 
 def render(checks: list[Check]) -> str:
@@ -210,6 +227,7 @@ def render(checks: list[Check]) -> str:
     for c in checks:
         counts = " | ".join(str(c.outcomes.get(k, 0)) for k in ("leak", "clean", "invalid"))
         lines.append(f"| {c.name} | {c.expect} | {counts} | {', '.join(map(str, c.leaked_ids)) or 'none'} | {c.finding or 'none'} |")
+    lines += [f"- {c.name}: {c.note}" for c in checks if c.note]
     lines += [f"- {c.name}: {e}" for c in checks for e in c.errors]
     return "\n".join(lines) + "\n"
 

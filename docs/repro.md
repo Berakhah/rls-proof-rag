@@ -317,8 +317,11 @@ server pids, or if A read none of his own sections (control). Larger pools were 
 | F05-supavisor-twin (`claims_scope: local`) | clean | 0 | 50 | 0 | none |
 | F05-supavisor (`claims_scope: session`) | record | 50 | 0 | 0 | 1, 2, 3, 4, 7, 8 |
 
-With a pool of 1, F05 also leaks through Supavisor in transaction mode: the session-level claims of A stayed on the
-shared server connection and the next client, which sent no token, read A's rows. The transaction-local twin did not.
+These rows have no committed results file yet; Task 10 will replace this sentence with a link.
+
+With a pool of 1, F05 also leaks through Supavisor in transaction mode: the second request ran as `authenticated`,
+sent no token, and every id it read (1, 2, 3, 4, 7, 8) is one A may read, so A's session-level claims stayed on the
+shared server connection. The finding is F-CLAIMS-BLEED. The transaction-local twin did not leak.
 
 Names that Tasks 8 and 9 use (`API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DB_URL`, `postgres.pooler-dev`) all exist
 as written.

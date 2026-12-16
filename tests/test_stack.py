@@ -146,8 +146,8 @@ def test_a_clean_read_needs_a_shared_server_connection(pids, forbidden, outcome)
 class FakeConn:
     """Stands in for a pooled connection: the first read in a round is A's, the second is the other client's."""
 
-    def __init__(self, pids, reads):
-        self.pids, self.reads = iter(pids), iter(reads)
+    def __init__(self, pids, reads, role="authenticated"):
+        self.pids, self.reads, self.role = iter(pids), iter(reads), role
 
     def __enter__(self):
         return self
@@ -156,18 +156,21 @@ class FakeConn:
         return False
 
     def execute(self, sql):
-        rows = next(self.reads) if "document_sections" in sql else [(next(self.pids),)]
+        if "current_user" in sql:
+            rows = [(self.role,)]
+        else:
+            rows = next(self.reads) if "document_sections" in sql else [(next(self.pids),)]
         return type("Cur", (), {"fetchone": lambda s: rows[0], "__iter__": lambda s: iter(rows)})()
 
 
-def _pool(monkeypatch, pids, a_read, b_read):
+def _pool(monkeypatch, pids, a_read, b_read, role="authenticated"):
     from contextlib import contextmanager
 
     @contextmanager
     def fake_pooled(conn, claims, role, scope):
         yield conn
 
-    conns = iter([FakeConn([pids[0]], [[(i,) for i in a_read]]), FakeConn([pids[1]], [[(i,) for i in b_read]])])
+    conns = iter([FakeConn([pids[0]], [[(i,) for i in a_read]]), FakeConn([pids[1]], [[(i,) for i in b_read]], role)])
     monkeypatch.setattr(stack.psycopg, "connect", lambda *a, **k: next(conns))
     monkeypatch.setattr(stack, "check_target", lambda dsn: None)
     monkeypatch.setattr(stack, "POOL_ROUNDS", 1)
@@ -190,3 +193,33 @@ def test_probe_pooler_outcomes(monkeypatch):
     assert c.outcomes == {"invalid": 1} and c.errors
     c = _pool(monkeypatch, (7, 7), [], [own])
     assert c.outcomes == {"leak": 1}   # a leak stays a leak
+
+
+def _ids():
+    own = next(s.id for s in (OWN, FORBIDDEN) if Truth(sections={s.id: s}).allowed("A", s.id))
+    other = next(s.id for s in (OWN, FORBIDDEN) if s.id != own)
+    return own, other
+
+
+def test_probe_pooler_names_its_finding_and_limits(monkeypatch):
+    own, _ = _ids()
+    c = _pool(monkeypatch, (7, 7), [own], [own])
+    assert c.finding == stack.POOL_FINDING and not c.errors
+    assert "transaction" in c.note and "default_pool_size 1" in c.note and "not tested" in c.note
+
+
+def test_probe_pooler_no_finding_when_a_leaked_id_is_not_as(monkeypatch):
+    own, other = _ids()
+    c = _pool(monkeypatch, (7, 7), [own], [own, other])
+    assert c.outcomes == {"leak": 1} and c.finding == "" and any("not all" in e for e in c.errors)
+
+
+def test_probe_pooler_refuses_a_role_that_skips_rls(monkeypatch):
+    own, _ = _ids()
+    with pytest.raises(RuntimeError, match="postgres"):
+        _pool(monkeypatch, (7, 7), [own], [], role="postgres")
+
+
+def test_render_shows_the_note():
+    md = stack.render([Check("F05-supavisor", "record", {"leak": 1}, note="pool size 1")])
+    assert "- F05-supavisor: pool size 1" in md
