@@ -104,6 +104,16 @@ def report(out: Path, runs: dict[str, dict[str, ToolResult]]) -> int:
     return EXIT_INVALID if blocked else EXIT_CLEAN
 
 
+def installed_versions() -> dict[str, str]:
+    """What is actually installed, not what pins.json declares (CLAUDE.md rule 6). Any failure raises."""
+    py = BIN / ("python.exe" if sys.platform == "win32" else "python")
+    show = subprocess.run(["uv", "pip", "show", "--python", str(py), "rlsgrid"], capture_output=True, text=True,
+                          check=True).stdout
+    rlsgrid = next(line.split(":", 1)[1].strip() for line in show.splitlines() if line.startswith("Version:"))
+    pkg = json.loads((SUPASHIELD.parents[1] / "package.json").read_text(encoding="utf-8"))
+    return {"rlsgrid": rlsgrid, "supashield": pkg["version"]}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixed-only", action="store_true")
@@ -137,7 +147,8 @@ def main(argv: list[str] | None = None) -> int:
                     "node": subprocess.run(["node", "--version"], capture_output=True, text=True,
                                            check=True).stdout.strip(),
                     "supabase_cli": subprocess.run([stack.CLI, "--version"], capture_output=True, text=True,
-                                                   check=True).stdout.strip()}
+                                                   check=True).stdout.strip(),
+                    "installed": installed_versions()}
             (out / "env.json").write_text(json.dumps(env, indent=2), encoding="utf-8")
         finally:
             stack._cli(work, "stop", "--project-id", stack.PROJECT, "--no-backup")
