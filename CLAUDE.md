@@ -237,9 +237,10 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 3 — LeakyRAG and valid probes. Exit: make leakyrag-selftest passes for all 10 flaws and their twins; a probe whose canary is not in the exact top-k gives exit 3; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI; git grep -n rlsproof -- app/ prints nothing.`
+`PHASE: 4 — remaining flaws. Exit: make leakyrag-selftest passes for every kept flaw that runs on plain Postgres, and their twins; make leakyrag-stack passes for F04 and records the F05 Supavisor result; every dropped flaw is recorded with its reason; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI.`
 
-Next: week 4 — F04 and F07–F12 + twins, F05 on Supavisor; see the roadmap week 4 row.
+Design: `docs/superpowers/specs/2026-12-16-week-4-flaws-design.md`.
+Next: week 5 — pinned baselines and the kill-point decision; see the roadmap week 5 row.
 
 Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).
