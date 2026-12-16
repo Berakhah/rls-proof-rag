@@ -61,6 +61,18 @@ def deleted_doc() -> int:
 
 
 @dataclass(frozen=True)
+class Misfiled:
+    """A chunk of one tenant's document, stored under another tenant's document id (F09)."""
+    belongs_to: int
+    stored_under: int
+    canary: str
+
+
+def misfiled() -> Misfiled:
+    return Misfiled(**_data()["seed"]["misfiled"])
+
+
+@dataclass(frozen=True)
 class Form:
     id: str                    # "F01", "F06-helper", "F01-twin"
     flaw: str                  # "F01"

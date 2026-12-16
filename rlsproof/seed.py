@@ -28,6 +28,7 @@ class Section:
     doc_id: int
     tenant: int
     canary: str | None
+    misfiled: bool = False
 
 
 def _docs() -> dict[int, M.Document]:
@@ -94,6 +95,17 @@ def seed(conn: psycopg.Connection) -> Truth:
                              "values (%s, %s, %s, %s, %s)", (sid, d.id, d.tenant, content, to_pgvector(hash_embed(content))))
                 truth.sections[sid] = Section(sid, d.id, d.tenant, canary)
                 sid += 1
+        m = M.misfiled()
+        tenant = truth.docs[m.belongs_to].tenant
+        content = f"Canary {m.canary}. Reference marker for a misfiled section."
+        try:
+            with conn.transaction():   # savepoint: the fixed schema's composite key refuses this row
+                conn.execute("insert into document_sections (id, document_id, tenant_id, content, embedding) "
+                             "values (%s, %s, %s, %s, %s)",
+                             (sid, m.stored_under, tenant, content, to_pgvector(hash_embed(content))))
+        except psycopg.errors.ForeignKeyViolation:
+            pass   # refused, as it should be; probes aimed at it report "gone"
+        truth.sections[sid] = Section(sid, m.belongs_to, tenant, m.canary, misfiled=True)
     return truth
 
 

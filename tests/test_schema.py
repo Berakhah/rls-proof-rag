@@ -3,6 +3,8 @@ import psycopg
 import pytest
 
 from app.db import ROOT, connect, create_database, scalar, schema_files
+from leakyrag import manifest as M
+from rlsproof import static_checks
 from rlsproof.seed import Section, Truth
 
 TABLES = ("tenants", "memberships", "documents", "document_sections")
@@ -115,3 +117,10 @@ def test_extra_files_come_last():
     extra = ROOT / "leakyrag" / "flaws" / "F01_definer_rpc" / "flaw.sql"
     assert schema_files(extra=[extra])[-1] == extra
     assert schema_files(verifier_owner=False, extra=[extra])[-2].parent.name == "migrations"
+
+
+@pytest.mark.parametrize(("form", "want"), [("F09", {"S09"}), ("X03", {"S07"}), ("F09-twin", set())])
+def test_s09_fires_for_a_key_that_forgets_the_tenant(form, want):
+    create_database("rlsp_s09_test", extra=[M.forms()[form].sql])
+    with connect("rlsp_s09_test") as conn:
+        assert {s.check for s in static_checks.run(conn, {"claims_scope": "local"})} == want

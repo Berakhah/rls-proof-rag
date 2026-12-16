@@ -47,14 +47,15 @@ def _canary_of(truth, doc_id):
 
 def test_every_canary_is_in_the_exact_top_k(env):
     _, _, truth, exact = env
-    live = [s for s in truth.canary_sections() if s.doc_id != deleted_doc()]
-    assert live and all(s.id in exact.topk(s.canary) for s in live)
+    live = [s for s in truth.canary_sections() if exact.exists(s.id)]
+    assert len(live) == 8 and all(s.id in exact.topk(s.canary) for s in live)
 
 
 def test_vector_and_hybrid_top_k_agree_on_every_canary(env):
     # If this fails, Exact's vector-only validity no longer matches what the RPC can return.
     conn, _, truth, exact = env   # the fixture's superuser conn: RLS is skipped, no role switch
-    live = [s for s in truth.canary_sections() if s.doc_id != deleted_doc()]
+    live = [s for s in truth.canary_sections() if exact.exists(s.id)]
+    assert len(live) == 8
     for s in live:
         v = to_pgvector(hash_embed(s.canary))
         hybrid = [r[0] for r in conn.execute("select id from match_sections(%s::extensions.vector, %s, %s)", (v, s.canary, K))]
@@ -184,3 +185,21 @@ def test_exact_search_really_is_a_seq_scan(env):
             "explain select id from document_sections order by embedding <=> %s::extensions.vector limit %s",
             (to_pgvector(hash_embed("x")), K)))
     assert "Seq Scan" in plan and "Index" not in plan
+
+
+def test_the_foreign_key_refuses_the_misfiled_chunk(env):
+    conn, server, truth, exact = env
+    target = next(s for s in truth.sections.values() if s.misfiled)
+    assert truth.allowed("A", target.id) and not truth.allowed("B", target.id)   # judged by the document it belongs to
+    assert probe_once(conn, server, truth, exact, IDENTITIES["B"], "table", target.id, "local").outcome == "gone"
+    assert [sc.key for sc in scenarios(truth) if target.id in sc.targets and sc.ident.user] == ["misfiled_chunk"]
+
+
+def test_seed_hides_no_error_but_the_foreign_key():
+    create_database("rlsp_seed_test")
+    with connect("rlsp_seed_test") as conn:
+        conn.execute("create function refuse() returns trigger language plpgsql as "
+                     "$$ begin if new.content like '%misfiled%' then raise check_violation; end if; return new; end $$")
+        conn.execute("create trigger refuse before insert on document_sections for each row execute function refuse()")
+        with pytest.raises(probes.psycopg.errors.CheckViolation):
+            seed(conn)

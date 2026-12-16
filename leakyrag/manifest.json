@@ -144,7 +144,8 @@
         "text": "Private memo: I am considering moving the Djibouti volume to a second carrier if Sealine does not improve on-time delivery."
       }
     ],
-    "deleted_doc": 6
+    "deleted_doc": 6,
+    "misfiled": {"belongs_to": 2, "stored_under": 7, "canary": "rlsp-canary-65ee9f3cfdab"}
   },
   "flaws": [
     {
@@ -297,6 +298,26 @@
       },
       "twin": "twin.sql",
       "source": "https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker"
+    },
+    {
+      "id": "F09",
+      "dir": "F09_misfiled_chunk",
+      "title": "Chunk points at another tenant's document",
+      "path": "table",
+      "layer": "db",
+      "findings": [
+        "F-TENANT-MISMATCH"
+      ],
+      "forms": {
+        "F09": {
+          "file": "flaw.sql",
+          "static": [
+            "S09"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK"
     },
     {
       "id": "F10",

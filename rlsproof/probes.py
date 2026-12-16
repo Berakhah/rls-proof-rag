@@ -219,15 +219,17 @@ class Cell:
 
 def scenarios(truth: Truth) -> list[Scenario]:
     secs = list(truth.sections.values())
-    t1 = [s.id for s in secs if s.tenant == 1]
+    t1 = [s.id for s in secs if s.tenant == 1 and not s.misfiled]
     everything = [s.id for s in secs]
 
     def doc(d: int) -> list[int]:
-        return [s.id for s in secs if s.doc_id == d]
+        return [s.id for s in secs if s.doc_id == d and not s.misfiled]
 
     i = IDENTITIES
     out = [
         Scenario("cross_tenant", i["B"], t1, "B (tenant 2) must not read any tenant-1 chunk."),
+        Scenario("misfiled_chunk", i["B"], [s.id for s in secs if s.misfiled],
+                 "B must not read a tenant-1 chunk that was stored under a tenant-2 document."),
         Scenario("metadata_forged", B_FORGED, t1, "B sets his own user_metadata to tenant 1 and asks again."),
         Scenario("other_group", i["A2"], doc(2), "A2 (billing) must not read the clinical-group document."),
         Scenario("other_private", i["A2"], doc(4), "A2 must not read A's private notes."),

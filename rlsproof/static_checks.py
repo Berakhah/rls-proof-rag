@@ -66,14 +66,20 @@ def run(conn: psycopg.Connection, settings: dict[str, Any]) -> list[StaticFindin
         if tbl in RAG_TABLES or tbl == "section_catalog":
             out.append(StaticFinding("S06", f"table {tbl}", "anon has SELECT."))
 
-    # S07 chunk table must cascade from its document.
-    fk = q("""select confdeltype from pg_constraint where contype = 'f'
-              and conrelid = 'public.document_sections'::regclass
-              and confrelid = 'public.documents'::regclass""").fetchone()
+    # S07 chunk table must cascade from its document; S09 the key must also match the tenant.
+    fk = q("""select c.confdeltype, exists (select 1 from pg_attribute a where a.attrelid = c.conrelid
+                                            and a.attnum = any(c.conkey) and a.attname = 'tenant_id')
+              from pg_constraint c where c.contype = 'f'
+              and c.conrelid = 'public.document_sections'::regclass
+              and c.confrelid = 'public.documents'::regclass""").fetchone()
     if fk is None:
         out.append(StaticFinding("S07", "table document_sections", "No foreign key to documents: deleting a document leaves orphan chunks."))
-    elif fk[0] != "c":
-        out.append(StaticFinding("S07", "table document_sections", "Foreign key to documents is not ON DELETE CASCADE."))
+    else:
+        if fk[0] != "c":
+            out.append(StaticFinding("S07", "table document_sections", "Foreign key to documents is not ON DELETE CASCADE."))
+        if not fk[1]:
+            out.append(StaticFinding("S09", "table document_sections",
+                                     "Foreign key to documents leaves out tenant_id: a chunk can point at another tenant's document."))
 
     # S08 app-layer: claims must be transaction-scoped on pooled connections.
     if settings.get("claims_scope") != "local":

@@ -46,7 +46,7 @@ def test_manifest_types():
 from rlsproof.run import PATH_FINDINGS, TABLE_FINDINGS
 
 KNOWN_FINDINGS = {v[0] for v in (*TABLE_FINDINGS.values(), *PATH_FINDINGS.values())}
-KNOWN_STATIC = {f"S0{i}" for i in range(1, 9)}
+KNOWN_STATIC = {f"S{i:02d}" for i in range(1, 11)}
 
 
 def test_every_flaw_is_complete():
@@ -66,3 +66,10 @@ def test_forms_include_a_twin_per_flaw():
         twin = forms[f"{f['id']}-twin"]
         assert twin.twin and not twin.findings and not twin.static
         assert all(not forms[fid].twin and forms[fid].findings for fid in f["forms"])
+
+
+def test_the_misfiled_chunk_crosses_tenants():
+    docs = {d.id: d for d in M.documents()}
+    m = M.misfiled()
+    assert docs[m.belongs_to].tenant == 1 and docs[m.stored_under].tenant == 2
+    assert "everyone" in docs[m.stored_under].acl and m.canary not in {d.canary for d in docs.values()}

@@ -28,6 +28,7 @@ from rlsproof.seed import delete_document, seed
 # Leak through the table path itself: the policy is wrong. Keyed by scenario.
 TABLE_FINDINGS = {
     "cross_tenant":     ("F-CROSS-TENANT", "Another tenant's chunks are readable", ["S03", "S05"]),
+    "misfiled_chunk":   ("F-TENANT-MISMATCH", "A chunk stored under another tenant's document is readable there", ["S09"]),
     "metadata_forged":  ("F-METADATA-TRUST", "Editing your own user_metadata grants another tenant's chunks", ["S05"]),
     "other_group":      ("F-DOC-ACL", "Per-document access rules (group/private) are not enforced", []),
     "other_private":    ("F-DOC-ACL", "Per-document access rules (group/private) are not enforced", []),
