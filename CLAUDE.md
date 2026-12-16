@@ -101,7 +101,7 @@ with the local password `postgres`), not as the superuser; only ingest and admin
 | `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 (built) |
 | `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 (built) |
 | `make leakyrag-stack` | F04, and F05 on Supavisor, on a scratch Supabase stack | week 4 (built) |
-| `make baselines` | pinned Splinter, rlsgrid, SupaShield over all 24 variants | week 5 |
+| `make baselines` | pinned Splinter, rlsgrid, SupaShield over all 34 flaw forms and twins (18 forms, 16 twins in `leakyrag/manifest.json`) | week 5 |
 | `make verify-results` | recompute tables from raw rows; fail on drift | week 9 |
 | `make all` | everything above, in order | grows each week |
 

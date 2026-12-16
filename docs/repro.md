@@ -320,7 +320,7 @@ server pids, or if A read none of his own sections (control). Larger pools were 
 | F05-supavisor-twin (`claims_scope: local`) | clean | 0 | 50 | 0 | none |
 | F05-supavisor (`claims_scope: session`) | record | 50 | 0 | 0 | 1, 2, 3, 4, 7, 8 |
 
-Source: [stack.md](../results/2026-12-16-93d675a/stack/stack.md) (raw counts in [stack.json](../results/2026-12-16-93d675a/stack/stack.json)), a local run of `leakyrag.stack` (the code behind `make leakyrag-stack`) at commit 93d675a, on a scratch project with the same shifted ports; a small uncommitted driver moved the ports. The 50 rounds share one server connection, so they are not independent trials; no rate or bound is given.
+Source: [stack.md](../results/2026-12-16-44a6039/stack/stack.md) (raw counts in [stack.json](../results/2026-12-16-44a6039/stack/stack.json)), a local run of `leakyrag.stack` (the code behind `make leakyrag-stack`) at commit 44a6039, on a scratch project with the same shifted ports; a small uncommitted driver moved the ports. The 50 rounds share one server connection, so they are not independent trials; no rate or bound is given.
 
 With a pool of 1, F05 also leaks through Supavisor in transaction mode: the second request ran as `authenticated`,
 sent no token, and every id it read (1, 2, 3, 4, 7, 8) is one A may read, so A's session-level claims stayed on the

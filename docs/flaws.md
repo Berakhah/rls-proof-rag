@@ -1,6 +1,6 @@
 # LeakyRAG: planted flaws (12 headline + 4 extended)
 
-Each flaw lives in `leakyrag/flaws/<ID>_<name>/` as `flaw.sql` (`settings.json` for the app-layer F05 and F11, `index.ts` for the Edge Function F04), a fixed twin and a README with mechanism, path and source. `leakyrag/manifest.json` is the source of truth for the seed and for every flaw's expected findings and static checks. A flaw form is applied on top of the fixed schema in `supabase/migrations/`; `make leakyrag-selftest` checks that every form raises exactly its listed findings and every twin raises nothing (`tests/test_manifest.py`, `tests/test_selftest.py` guard the same). Per-form reports of the week 4 run (commit 93d675a): [results/2026-12-16-93d675a](../results/2026-12-16-93d675a/). F04 needs the real Supabase stack, so `make leakyrag-stack` checks it instead ([stack.md](../results/2026-12-16-93d675a/stack/stack.md)).
+Each flaw lives in `leakyrag/flaws/<ID>_<name>/` as `flaw.sql` (`settings.json` for the app-layer F05 and F11, `index.ts` for the Edge Function F04), a fixed twin and a README with mechanism, path and source. `leakyrag/manifest.json` is the source of truth for the seed and for every flaw's expected findings and static checks. A flaw form is applied on top of the fixed schema in `supabase/migrations/`; `make leakyrag-selftest` checks that every form raises exactly its listed findings and every twin raises nothing (`tests/test_manifest.py`, `tests/test_selftest.py` guard the same). Per-form reports of the week 4 run (commit 44a6039): [results/2026-12-16-44a6039](../results/2026-12-16-44a6039/). F04 needs the real Supabase stack, so `make leakyrag-stack` checks it instead ([stack.md](../results/2026-12-16-44a6039/stack/stack.md)).
 
 | Target ID | v0.1 ID | Flaw | Where (flaw folder) | Finding | Static check | Fix in `supabase/migrations/` |
 |---|---|---|---|---|---|---|
@@ -61,7 +61,7 @@ forms and 16 twins. F06 and F07 have two forms each. No flaw was dropped.
 | X03 | F-DELETION, F-DOC-ACL | S07 | `twin.sql`: no findings |
 | X04 | F-ANON | S04, S06 | `twin.sql`: no findings |
 
-`make leakyrag-selftest` runs 32 of these 34 forms and twins on plain Postgres. In the week 4 run all 32 behaved as the manifest says ([selftest.txt](../results/2026-12-16-93d675a/selftest.txt)). F04 and its twin run only in `make leakyrag-stack`.
+`make leakyrag-selftest` runs 32 of these 34 forms and twins on plain Postgres. In the week 4 run all 32 behaved as the manifest says ([selftest.txt](../results/2026-12-16-44a6039/selftest.txt)). F04 and its twin run only in `make leakyrag-stack`.
 
 F01 expects only F-RPC-BYPASS: `match_sections_for_tenant` stays SECURITY INVOKER and joins `documents`, which re-applies the caller's RLS. F-TENANT-PARAM belongs to F07.
 
