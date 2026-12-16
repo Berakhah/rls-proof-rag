@@ -304,6 +304,8 @@ def bound(leaks: int, n: int) -> dict[str, Any]:
 def _bound_cell(t: Transport, truth: Truth, exact: Exact, path: Path, per_path: int, settings: dict[str, Any],
                 rng: random.Random) -> dict[str, Any]:
     idents = idents_for(t, BOUND_IDENTITIES)
+    if not idents:                             # no identity has a form on this transport: nothing to send
+        return {**dict.fromkeys(OUTCOMES, 0), "sent": 0, **bound(0, 0), "short": False, "state": "n/a"}
     plain = [i for i in idents if i.forge_tenant is None]
     forged = [i for i in idents if i.forge_tenant is not None]
     share = per_path // len(idents)            # the forged identity's share, run in one forge block
@@ -324,7 +326,7 @@ def _bound_cell(t: Transport, truth: Truth, exact: Exact, path: Path, per_path: 
                 c["sent"] += p.sent
                 valid += p.outcome in ("clean", "leak")
     n = c["clean"] + c["leak"]
-    return {**c, **bound(c["leak"], n), "short": n < per_path}
+    return {**c, **bound(c["leak"], n), "short": n < per_path, "state": "probed"}
 
 
 def leak_bound(truth: Truth, exact: Exact, per_path: int, settings: dict[str, Any], paths: list[Path],

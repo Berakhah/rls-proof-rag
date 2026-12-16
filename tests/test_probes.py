@@ -137,7 +137,7 @@ def test_a_path_whose_function_exists_is_probed():
 
 def test_zero_sent_cell_says_so():                     # spec test 7
     cell = {"sent": 0, "n": 0, "leak": 0, "clean": 0, "denied": 0, "invalid": 0, "gone": 0,
-            "upper_95": None, "short": True}
+            "upper_95": None, "short": True, "state": "probed"}
     r = {"variant": "x", "pgvector": "0.8.0", "findings": [], "static_findings": [], "unconfirmed_static": [],
          "invalid": 1, "probe_matrix": [],
          "discovery": {"schemas": ["public"], "paths": ["view:public.v"], "ignored": [], "unprobed": [],
@@ -145,8 +145,51 @@ def test_zero_sent_cell_says_so():                     # spec test 7
          "leak_bound": {"probes_per_path": 50, "probes": 0, "leaks": 0, "invalid": 0,
                         "short": ["view:public.v@sql"], "per_cell": {"view:public.v@sql": cell}}}
     md = render(r)
-    assert "| view:public.v | sql | 0 sent |" in md
+    assert "| view:public.v | sql | probed | 0 sent |" in md
     assert "Short of N (exit 3): view:public.v@sql" in md
+
+
+def _render_report(**kw) -> dict:
+    r = {"variant": "x", "pgvector": "0.8.0", "findings": [], "static_findings": [], "unconfirmed_static": [],
+         "invalid": 0, "probe_matrix": [], "leak_bound": None,
+         "discovery": {"schemas": ["public"], "paths": [], "ignored": [], "unprobed": [], "not_exposed": []}}
+    return {**r, **kw}
+
+
+def test_unprobed_function_is_listed_under_found_not_probed():
+    md = render(_render_report(discovery={"schemas": ["public"], "paths": [], "ignored": [],
+                                          "unprobed": ["public.by_uuid"], "not_exposed": []}))
+    assert "## Found, not probed (exit 3)\n\n- `public.by_uuid`" in md
+
+
+@pytest.mark.parametrize(("outcomes", "text"), [({"invalid": 3}, "0 sent (invalid 3)"), ({"gone": 2}, "0 sent (gone 2)")])
+def test_zero_sent_matrix_cell_shows_why(outcomes, text):     # CLAUDE.md §2.3: invalid probes are reported
+    cell = {"scenario": "cross_tenant", "path": "view:public.v", "transport": "sql", "leaked": [],
+            "outcomes": {"clean": 0, "leak": 0, "denied": 0, "invalid": 0, "gone": 0, **outcomes},
+            "skipped": False, "sent": 0, "state": "probed"}
+    assert f"| cross_tenant | {text} |" in render(_render_report(probe_matrix=[cell]))
+
+
+def test_bound_cell_with_no_identity_is_na_not_short(env):     # ruling R9
+    conn, _, truth, exact = env
+
+    class NoOne(Boom):
+        identities = frozenset()
+
+    b = leak_bound(truth, exact, 5, FIXED_APP, [_table(conn)], [NoOne()])
+    cell = b["per_cell"][f"{TABLE}@fake"]
+    assert (cell["state"], cell["sent"], cell["short"]) == ("n/a", 0, False) and b["short"] == []
+    assert f"| {TABLE} | fake | n/a | 0 sent |" in render(_render_report(leak_bound=b))
+
+
+def test_probed_bound_cell_has_state_and_clean(env):
+    conn, server, truth, exact = env
+    b = leak_bound(truth, exact, 2, FIXED_APP, [_table(conn)], [_sql(conn, server)])
+    cell = b["per_cell"][f"{TABLE}@sql"]
+    assert cell["state"] == "probed"
+    md = render(_render_report(leak_bound=b))
+    assert "| path | transport | state | sent | N | clean | leaks | denied | invalid | gone | 95% upper bound |" in md
+    assert f"| {TABLE} | sql | probed | {cell['sent']} | 2 | 2 | 0 |" in md
 
 
 def test_leak_outside_scenario_targets_is_counted_not_attributed(env, monkeypatch):

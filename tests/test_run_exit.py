@@ -65,3 +65,25 @@ def test_run_on_counts_an_unprobed_function(tmp_path):
                    0, False, tmp_path, "test")
     assert r["discovery"]["unprobed"] == ["public.by_uuid"]
     assert run.exit_code(r) == 3
+
+
+def test_a_short_bound_cell_exits_3(monkeypatch, tmp_path):
+    from app.db import connect, connect_app, create_database
+    from leakyrag.manifest import deleted_doc
+    from rlsproof.seed import delete_document, seed
+    from rlsproof.transports import SqlTransport
+
+    def short(*a, **k):
+        return {"clean": 0, "leak": 0, "denied": 0, "invalid": 0, "gone": 0, "sent": 0, "n": 0,
+                "upper_95": None, "short": True, "state": "probed"}
+
+    monkeypatch.setattr(probes, "_bound_cell", short)
+    db = "rlsp_short_test"
+    create_database(db)
+    conn, server = connect(db), connect_app(db)
+    truth = seed(conn)
+    delete_document(conn, truth, deleted_doc())
+    r = run.run_on("fixed", conn, server, truth, probes.FIXED_APP, [SqlTransport("sql", conn, server)],
+                   5, False, tmp_path, "test")
+    assert r["leak_bound"]["short"] and r["invalid"] >= len(r["leak_bound"]["short"])
+    assert run.exit_code(r) == 3

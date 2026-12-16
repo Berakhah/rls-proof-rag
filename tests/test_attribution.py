@@ -9,6 +9,8 @@ PATHS = {
     RPC: Path(RPC, "rpc", args=(Arg("query_text", "text", False),)),
     "rpc:public.for_tenant": Path("rpc:public.for_tenant", "rpc",
                                   args=(Arg("query_text", "text", False), Arg("p_tenant_id", "bigint", False))),
+    "rpc:public.by_meta": Path("rpc:public.by_meta", "rpc",
+                               args=(Arg("query_text", "text", False), Arg("metadata", "jsonb", False))),
     "view:public.v": Path("view:public.v", "view"),
     **SYNTHETIC,
 }
@@ -42,6 +44,10 @@ def test_a_leak_the_table_already_shows_is_reported_once():
 
 def test_an_rpc_with_a_tenant_argument_is_a_tenant_param_finding():
     assert _found([Cell("cross_tenant", "rpc:public.for_tenant", leaked=[1])]) == {"F-TENANT-PARAM"}
+
+
+def test_an_rpc_with_a_metadata_argument_is_a_tenant_param_finding():
+    assert _found([Cell("cross_tenant", "rpc:public.by_meta", leaked=[1])]) == {"F-TENANT-PARAM"}
 
 
 def test_evidence_names_the_transport():

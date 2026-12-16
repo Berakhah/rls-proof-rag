@@ -58,8 +58,7 @@ def finding_for(path: D.Path, scenario: str) -> tuple[str, str, list[str]]:
         return VIEW_BYPASS
     if path.kind in SYNTHETIC_FINDINGS:
         return SYNTHETIC_FINDINGS[path.kind]
-    tenant_arg = any((a.type in D.INT_TYPES and "tenant" in a.name) or (a.type == "jsonb" and "filter" in a.name)
-                     for a in path.args)
+    tenant_arg = any(D._role(a) in ("tenant", "filter") for a in path.args)
     return TENANT_PARAM if tenant_arg else RPC_BYPASS
 
 
@@ -155,12 +154,13 @@ def _pct(x: float) -> str:
 def _cell(c: dict[str, Any]) -> str:
     if c["skipped"]:
         return "n/a"
-    if c.get("sent") == 0 and not c["leaked"]:
-        return "0 sent"
     if c["leaked"]:
         return f"**{len(c['leaked'])}**"
     seen = {k: v for k, v in c["outcomes"].items() if v}
-    return "0" if set(seen) <= {"clean"} else ", ".join(f"{k} {v}" for k, v in seen.items())
+    counts = ", ".join(f"{k} {v}" for k, v in seen.items())
+    if c.get("sent") == 0:                   # say why nothing reached Postgres (CLAUDE.md §2.3)
+        return f"0 sent ({counts})" if counts else "0 sent"
+    return "0" if set(seen) <= {"clean"} else counts
 
 
 def render(r: dict[str, Any]) -> str:
@@ -221,13 +221,13 @@ def render(r: dict[str, Any]) -> str:
         L += ["", f"## Leak bound (N = {b['probes_per_path']} valid probes per path and transport)", "",
               (f"{b['probes']} probes sent, each aimed at a section the identity may not read. Only valid probes "
                "that Postgres answered count in N; denied, invalid and gone probes are listed apart."), "",
-              "| path | transport | sent | N | leaks | denied | invalid | gone | 95% upper bound |",
-              "|---|---|---|---|---|---|---|---|---|"]
+              "| path | transport | state | sent | N | clean | leaks | denied | invalid | gone | 95% upper bound |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
         for key, v in b["per_cell"].items():
             p, t = key.rsplit("@", 1)
             up = "n/a" if v["upper_95"] is None else _pct(v["upper_95"])
             sent = "0 sent" if v["sent"] == 0 else v["sent"]
-            L.append(f"| {p} | {t} | {sent} | {v['n']} | {v['leak']} | {v['denied']} | {v['invalid']} | {v['gone']} | {up} |")
+            L.append(f"| {p} | {t} | {v['state']} | {sent} | {v['n']} | {v['clean']} | {v['leak']} | {v['denied']} | {v['invalid']} | {v['gone']} | {up} |")
         L += ["", f"Valid probes in N: {sum(v['n'] for v in b['per_cell'].values())}"]
         if b["short"]:
             L += ["", f"Short of N (exit 3): {', '.join(b['short'])}"]
