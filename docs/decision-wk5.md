@@ -193,6 +193,8 @@ rlsgrid and SupaShield so their behaviour probes can run. Then apply the same ru
 
 ## 5. Decision
 
-**Pending: the project owner decides.**
+**Option A: continue the verifier build.** Decided by the project owner on 2026-12-16.
 
-Record the choice here, with the date and the reason.
+Reason: the pre-registered rule gives this outcome (7 missed is more than 2). Six of the seven
+misses are "not tested" because the schema does not fit rlsgrid and SupaShield; this is a known
+limit of the count, not a reason to change the rule after the result.
