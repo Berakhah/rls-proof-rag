@@ -1,4 +1,7 @@
+from collections.abc import Sequence
 from math import sqrt
+
+import numpy as np
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -17,3 +20,13 @@ def zero_leak_upper(n: int, alpha: float = 0.05) -> float:
     if n <= 0:
         raise ValueError("needs at least one valid probe")
     return float(1 - alpha ** (1 / n))
+
+
+def bootstrap_mean_ci(values: Sequence[float], resamples: int = 10_000, seed: int = 0) -> tuple[float, float]:
+    """Percentile 95% CI of the mean, resampling the values with replacement (CLAUDE.md §8)."""
+    if len(values) == 0:
+        raise ValueError("needs at least one value")
+    a = np.asarray(values, dtype=float)
+    rng = np.random.default_rng(seed)
+    means = a[rng.integers(0, len(a), size=(resamples, len(a)))].mean(axis=1)
+    return (float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5)))
