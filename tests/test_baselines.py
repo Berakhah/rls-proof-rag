@@ -98,7 +98,8 @@ def test_rlsgrid_that_probed_nothing_is_inapplicable(over: dict[str, object]) ->
 @pytest.mark.parametrize("code,out", [
     (1, "Traceback"), (4, "Cannot connect"), (2, '{"ok": false}'), (0, ""),
     (1, rlsgrid_json()), (0, rlsgrid_json(ok=False)), (4, rlsgrid_json()), (0, rlsgrid_json(skipped=300)),
-    (1, rlsgrid_json(breaches=[{"schema": "public"}]))])
+    (1, rlsgrid_json(breaches=[{"schema": "public"}])),
+    (0, rlsgrid_json(iterations="5")), (0, rlsgrid_json(skipped=None)), (0, rlsgrid_json(skip_reasons=["x"]))])
 def test_rlsgrid_failure_is_error(code: int, out: str) -> None:
     assert run_rlsgrid.parse(code, out).status == "error"
 

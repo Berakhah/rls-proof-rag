@@ -28,6 +28,8 @@ def parse(code: int, stdout: str) -> ToolResult:
         return err("unexpected exit code")
     if not findings and (code == 1 or data.get("ok") is False):
         return err("reported failure but no breaches")
+    if any(type(n) is not int for n in (iterations, skipped)):
+        return err("non-integer counts")
     if iterations < skipped:
         return err("skipped exceeds iterations")
     status = "inapplicable" if iterations == skipped else "ok"
