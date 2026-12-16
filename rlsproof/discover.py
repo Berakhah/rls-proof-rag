@@ -6,6 +6,7 @@ built on it, and every set-returning function with an `id` or text output column
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -84,13 +85,15 @@ def _attack_tenant(truth: Truth, target: int) -> int:
 def fill_args(path: Path, truth: Truth, target: int, k: int) -> dict[str, Any]:
     if path.kind in ("table", "view"):
         return {"id": target}
-    canary = truth.sections[target].canary or ""
+    canary = truth.sections[target].canary
+    if not canary:
+        raise ValueError(f"{path.name}: target {target} has no canary")
     out: dict[str, Any] = {}
     for a in path.args:
         role = _role(a)
-        if a.has_default and role != "count":
-            continue                                   # left out: the function's own default applies
         if role is None:
+            if a.has_default:
+                continue                               # nothing to attack with: the function's default applies
             raise ValueError(f"{path.name}: argument {a.name} ({a.type}) cannot be filled")
         if role == "vector":
             out[a.name] = to_pgvector(hash_embed(canary))
@@ -109,7 +112,7 @@ def query_kinds(path: Path) -> frozenset[str]:
     if path.kind == "context":
         return frozenset({"vector", "text"})
     return frozenset(r for a in path.args
-                     if not a.has_default and (r := _role(a)) in ("vector", "text"))
+                     if (r := _role(a)) in ("vector", "text"))
 
 
 def ids_in_rows(rows: list[dict[str, Any]], truth: Truth) -> set[int]:
@@ -124,8 +127,8 @@ def ids_in_rows(rows: list[dict[str, Any]], truth: Truth) -> set[int]:
         if isinstance(row.get("id"), int):
             found.add(row["id"])
         for v in row.values():
-            if isinstance(v, str):
-                found |= {sid for c, sid in by_canary.items() if c in v}
+            text = v if isinstance(v, str) else json.dumps(v, default=str)   # jsonb and arrays arrive as dict/list
+            found |= {sid for c, sid in by_canary.items() if c in text}
     return found
 
 

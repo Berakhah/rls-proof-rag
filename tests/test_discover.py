@@ -132,3 +132,27 @@ def test_query_kinds():
 def test_ids_from_id_column_and_canary_scan():
     rows = [{"id": 1, "content": "x"}, {"title": "has rlsp-canary-bbbb inside"}]
     assert ids_in_rows(rows, _truth()) == {1, 2}
+
+
+def test_ids_scan_nested_jsonb_and_arrays():
+    assert ids_in_rows([{"meta": {"x": ["has rlsp-canary-bbbb"]}}], _truth()) == {2}
+    assert ids_in_rows([{"tags": ["rlsp-canary-aaaa"]}], _truth()) == {1}
+
+
+def test_defaulted_roles_are_still_filled():
+    p = _rpc(Arg("p_tenant_id", "bigint", True), Arg("filter", "jsonb", True), Arg("query_text", "text", True))
+    got = fill_args(p, _truth(), 1, k=5)
+    assert got == {"p_tenant_id": 1, "filter": {"tenant_id": 1}, "query_text": "rlsp-canary-aaaa"}
+    assert query_kinds(p) == {"text"}
+
+
+def test_unfillable_required_argument_raises():
+    with pytest.raises(ValueError, match="cannot be filled"):
+        fill_args(_rpc(Arg("owner", "uuid", False)), _truth(), 1, k=5)
+
+
+def test_missing_canary_raises():
+    t = _truth()
+    t.sections[1] = Section(1, 1, 1, None)
+    with pytest.raises(ValueError, match="no canary"):
+        fill_args(_rpc(Arg("q", "text", False)), t, 1, k=5)
