@@ -1,0 +1,83 @@
+# Recall methodology
+
+This page explains how `make recall` measures recall under row-level security (RLS). It states rules and settings only. Measured numbers live in `results/<date>-<sha>/`.
+
+## 1. What is measured
+
+Question: when a tenant's user searches through the fixed app, how many of the true top 10 rows does an HNSW index scan return?
+
+For each query and each tenant:
+
+1. Run `match_sections_vector` as that tenant's own user. The function is SECURITY INVOKER, so RLS applies. This is the HNSW result.
+2. Run the same search as the same user with an exact sequential scan (index and bitmap scans off). RLS shapes this result too. This is the truth.
+3. Recall@10 is the share of the truth rows found in the HNSW result. A query has full recall when every truth row is found.
+
+Each tenant is measured in five cells. A setting is applied with `set local` inside the transaction.
+
+| Cell | What is set |
+|---|---|
+| `ef40` | `hnsw.ef_search = 40`, the default |
+| `ef200` | `hnsw.ef_search = 200` |
+| `iterative` | `hnsw.iterative_scan = relaxed_order`. `match_sections` ships this setting. It is the gated cell. |
+| `partial_rls` | A partial HNSW index exists for the tenant. The query is the same as above, with RLS alone. |
+| `partial_literal` | Same index. The query reads `document_sections` directly with `tenant_id = <tenant>` added, still as the tenant's user. |
+
+The partial indexes are built after the first three cells run, so they cannot change those plans. For both partial cells, one `EXPLAIN` per tenant records whether the partial index appears in the plan (`index_used`).
+
+An unfiltered reference cell (tenant `all`) runs HNSW on all rows as the superuser at the default `ef_search`, against the exact scan. It shows what the index does without a filter.
+
+Two more measurements are saved. `EXPLAIN (ANALYZE, BUFFERS)` of one `iterative` query per tenant goes to `explain/<tenant>.txt`; it shows the cost of the `memberships` policy per row. The short-result rate counts queries where `match_sections_for_tenant` returned fewer rows than the exact top 10, because it filters by tenant after fusion.
+
+## 2. Data
+
+- The corpus is generated from a seed: 16 domains, each with 4 aspects. A row is a short paragraph from one domain and aspect. Queries are drawn the same way and never copy a stored row.
+- 40,000 rows and 200 queries per tenant.
+- Tenant shares are 0.5% (tiny), 3% (small) and 25% (large), plus a filler tenant that holds the rest. Each bench tenant has one user in the group `everyone` and one document shared with that group.
+- Vectors come from the pinned fastembed model `BAAI/bge-small-en-v1.5` (384 dimensions). They are cached under `.cache/recall/`. A cache file whose name does not match the corpus hash is never read. The sha256 of the corpus and of the vectors file are written to `env.json`.
+- Tests use the hashing embedder and a small size. Only `make recall` uses the real model and the full size.
+
+## 3. Statistics
+
+All statistics come from `rlsproof/stats.py`. Every number in the report is recomputed from the raw rows in `recall.jsonl`: one row per query per cell.
+
+- Mean recall@10: percentile bootstrap 95% confidence interval over queries, 10,000 resamples, seed 2026.
+- Full-recall rate: Wilson 95% interval over queries (queries with full recall out of all queries).
+- Short-result rate: Wilson 95% interval over queries.
+- Latency: one untimed warm-up pass over all queries in the cell, then 5 timed passes. Only the `select` is timed, not the transaction or `set_config`. p50 and p95 are taken over all timings in the cell.
+
+Latency is the client's wall time for the statement against a local container. It is not a production figure.
+
+## 4. Gate
+
+The gate covers the `iterative` setting only, for all three tenants. If any tenant's lower Wilson bound for full recall is below 0.90, `rlsproof.run` exits 2.
+
+The other cells are findings, not gate inputs. The default `ef40` cell can fail for the tiny tenant without failing CI.
+
+When several conditions hold, the highest in this order wins: crash 4 > leak 1 > invalid probes 3 > recall 2 > clean 0. Usage errors exit 4.
+
+## 5. Agreement between runs
+
+Two runs of `make recall` should agree. They agree when:
+
+- both runs have the same set of tenant and setting cells;
+- for every cell, the mean recall@10 differs by no more than that cell's tolerance, which is half the width of the bootstrap 95% CI in run A;
+- the gate verdict is the same in both runs.
+
+The only intended source of difference is the HNSW build. Both runs use the same queries and the same cached vectors. The index is rebuilt each run, and HNSW picks node levels from Postgres's own random state, which this study does not control. The tolerance measures that spread.
+
+To check:
+
+```
+make recall
+make recall OUT=results/<date>-<sha>/rerun
+uv run python -m rlsproof.recall_agree results/<date>-<sha> results/<date>-<sha>/rerun
+```
+
+`recall_agree` exits 0 when the runs agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows).
+
+## 6. Limits
+
+- One corpus and one embedding model. Results may differ for other data.
+- Latency is client wall time on a local container.
+- The partial-index cells show whether the planner used the index. They do not show that partial indexes are a fix.
+- Recall of the hybrid `match_sections` is not measured. Reciprocal rank fusion has no exact-scan ground truth.

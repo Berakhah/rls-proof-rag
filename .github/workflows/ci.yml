@@ -96,6 +96,17 @@ jobs:
       - name: Short bench and gate (pull requests)
         if: github.event_name == 'pull_request'
         run: make bench PROBES=50 && make probe TARGET=fixed PROBES=50
+      # The recall study embeds with the pinned model (CLAUDE.md §8); same key as the e2e job.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: .cache/fastembed
+          key: fastembed-bge-small-en-v1.5-51f1bd0addd6e859
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: .cache/recall
+          key: recall-vectors-${{ hashFiles('rlsproof/recall_corpus.py', 'app/embed.py') }}
       - name: Full bench, and gate with recall (main, nightly, manual)
         if: github.event_name != 'pull_request'
         run: make bench && make recall

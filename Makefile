@@ -54,8 +54,9 @@ bench:
 
 # Keeps the leak probes on: recall writes the same fixed.md as probe, and a run with
 # --probes-per-path 0 would replace the report that holds the leak bound.
+# OUT=<dir> writes a second run elsewhere, for python -m rlsproof.recall_agree.
 recall:
-	$(PY) -m rlsproof.run --variant fixed --probes-per-path $(PROBES) --recall
+	$(PY) -m rlsproof.run --variant fixed --probes-per-path $(PROBES) --recall $(if $(OUT),--out $(OUT))
 
 # Three pinned tools over every database-layer flaw and twin, on a scratch Supabase stack.
 baselines: export SUPABASE := $(SUPABASE)

@@ -80,7 +80,7 @@ The same index with no filter gets 99.50% (0.6.0) and 99.75% (1.0.0). On 0.6.0 a
 6. A returned section id is a leak if the **oracle** says this caller may not read it. The oracle is plain Python written from the seed manifest. It never asks the database, so a wrong policy can't make the oracle wrong too. No LLM is involved.
 7. Static checks read the catalog: definer functions on RAG tables (S01), views without `security_invoker` (S02), RLS not enabled or not forced (S03), `using (true)` policies (S04), policies on `user_metadata` (S05), anon grants (S06), chunks without a cascading foreign key (S07), session-scoped claims (S08), a chunk key that leaves out the tenant (S09), an answer step that reads with the service key (S10).
 
-`python -m rlsproof.run` exits 0 clean, 1 on any finding, leak or `probe_leaks`, 3 on invalid probes and 4 on a crash (2 is reserved for the recall gate), so it can gate a pull request.
+`python -m rlsproof.run` exits 0 clean, 1 on any finding, leak or `probe_leaks`, 3 on invalid probes, 2 when the recall gate fails (lower Wilson bound for full recall below 0.90 on the shipped setting, see [docs/methodology.md](docs/methodology.md)) and 4 on a crash or a usage error (precedence: crash 4 > leak 1 > invalid 3 > recall 2 > clean 0), so it can gate a pull request.
 
 ## Quickstart
 

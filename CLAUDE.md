@@ -98,7 +98,7 @@ with the local password `postgres`), not as the superuser; only ingest and admin
 | `make pgtap` | pgTAP on the local Supabase stack; run `supabase db start` first | week 1 |
 | `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean; N is per path and transport (`PROBES`, default 300) | Phase 0 |
 | `make bench` | every flaw form and twin, plus the leak bound per path and transport (`PROBES`, default 300) -> `results/` | week 3 (built) |
-| `make recall` | recall study -> `results/<date>-<sha>/` | Phase 0 (full study week 7) |
+| `make recall` | recall study: 3 tenants × 5 cells × 200 queries, real model -> results/ (recall.csv, recall.jsonl, explain/); exit 2 if the shipped setting's full-recall lower bound < 0.90; OUT=<dir> for a second run | week 7a (built) |
 | `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 (built) |
 | `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 (built) |
 | `make leakyrag-stack` | flaw forms on PostgREST and Supavisor (both pool modes), plus F04 and F05, on a scratch Supabase stack; `STACK_SET=smoke\|all` (smoke writes `stack-smoke/`) | week 6 (built) |
@@ -113,14 +113,14 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 | Part | Now (after week 6) | Target | Moved in |
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
-| Verifier | `rlsproof/` (discover, identities, probes, results, recall, run, seed, static_checks, stats, transports) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
+| Verifier | `rlsproof/` (discover, identities, probes, results, recall, recall_corpus, recall_agree, run, seed, static_checks, stats, transports) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
 | Fixed schema | `supabase/{config.jsonc,migrations/,tests/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
 | Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | `baselines/` (`run.py`, `run_splinter.py`, `run_rlsgrid.py`, `run_supashield.py`, `grid.py`, `common.py`, `pins.json`, `mapping.json`, `rlsgrid.toml`, `policy.yaml`, `overlay.sql`, `requirements-rlsgrid.txt`, `node/`); decision in `docs/decision-wk5.md` | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
-| Docs | `docs/flaws.md`, `docs/repro.md`, `docs/repro/` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
+| Docs | `docs/flaws.md`, `docs/repro.md`, `docs/repro/`, `docs/methodology.md` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
-| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py`, `tests/test_schema.py`, `tests/test_manifest.py`, `tests/test_probes.py`, `tests/test_selftest.py`, `tests/test_run_exit.py`, `tests/test_fixed_paths.py`, `tests/test_retrieval_rank.py`, `tests/test_attribution.py`, `tests/test_stack.py`, `tests/test_discover.py`, `tests/test_transports.py`, `supabase/tests/access_test.sql` | + pgTAP | Phase 0 on |
+| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py`, `tests/test_schema.py`, `tests/test_manifest.py`, `tests/test_probes.py`, `tests/test_selftest.py`, `tests/test_run_exit.py`, `tests/test_fixed_paths.py`, `tests/test_retrieval_rank.py`, `tests/test_attribution.py`, `tests/test_stack.py`, `tests/test_discover.py`, `tests/test_transports.py`, `tests/test_recall.py`, `tests/test_recall_agree.py`, `tests/test_stats.py`, `supabase/tests/access_test.sql` | + pgTAP | Phase 0 on |
 
 When a phase lands, update the "Now" column in the same commit.
 
@@ -188,7 +188,7 @@ v0.1 note: `rlsproof/stats.py` has the rule-of-three bound and Wilson only; v0.1
 SARIF 2.1.0 (one result per leaking path; ruleId = flaw class), pgTAP replay file for every
 failing probe, Markdown report with per-path N, leaks and upper bound.
 Exit: 0 clean, 1 leak, 2 recall gate failed, 3 invalid probes, 4 crash.
-(Emits Markdown + JSON; exits 0/1/3/4. Exit 2 is reserved for the recall gate.)
+(Emits Markdown + JSON; exits 0/1/2/3/4. Precedence: crash 4 > leak 1 > invalid 3 > recall 2 > clean 0; usage errors exit 4.)
 
 ## 10. How to work
 
