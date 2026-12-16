@@ -276,3 +276,12 @@ def test_forged_metadata_reaches_the_pooled_path(scope):
     finally:
         conn.close()
         server.close()
+
+
+def test_text_only_paths_use_the_full_text_top_k(env):
+    _, _, truth, exact = env
+    s = truth.canary_sections()[0]
+    assert s.id in exact.fts_topk(s.canary)
+    assert exact.valid(frozenset({"text"}), s.canary, s.id)
+    assert exact.valid(frozenset(), s.canary, -1)          # table/view: no top-k check
+    assert not exact.valid(frozenset({"text"}), "no-such-token-zzz", s.id)

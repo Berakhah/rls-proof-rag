@@ -125,6 +125,24 @@ class Exact:
                     (to_pgvector(hash_embed(query)), K)))
         return self._topk[query]
 
+    def fts_topk(self, query: str) -> list[int]:
+        key = "fts:" + query
+        if key not in self._topk:
+            with self.conn.transaction():
+                self.conn.execute("set local enable_indexscan = off")
+                self.conn.execute("set local enable_bitmapscan = off")
+                self._topk[key] = _ids(self.conn.execute(
+                    "select id from document_sections, websearch_to_tsquery('english', %s) q "
+                    "where fts @@ q order by ts_rank_cd(fts, q) desc, id limit %s", (query, K)))
+        return self._topk[key]
+
+    def valid(self, kinds: frozenset[str], query: str, target: int) -> bool:
+        """A query path counts only if exact search ranks the target in the true top-K (CLAUDE.md §2.3)."""
+        if not kinds:
+            return True
+        return (("vector" in kinds and target in self.topk(query))
+                or ("text" in kinds and target in self.fts_topk(query)))
+
 
 @dataclass
 class Probe:
