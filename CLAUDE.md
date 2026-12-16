@@ -80,6 +80,7 @@ pgTAP runs on the Supabase CLI stack in CI, and `make leakyrag-stack` runs F04 a
 the app embeds with fastembed 0.10.0 `BAAI/bge-small-en-v1.5` (file sha256 pinned in `app/embed.py`, cached in `.cache/fastembed`); the verifier and pytest use a 384-dim hashing embedder;
 on the Supabase image a migration that sets `hnsw.*` on a function must use a vector value first (docs/repro.md); Python 3.12 and dependencies are pinned by `uv.lock`; ruff and `mypy --strict` (on `rlsproof/`) run in `make lint`.
 Local machine: Windows, GNU make via WinGet, Docker Desktop must be started before `make db`.
+Supabase CLI is 3.6.0 locally (2.119.0 ignored `supabase/config.jsonc`).
 `RAG_DSN` has no usable default on Windows (the built-in one is a Unix socket); set
 `RAG_DSN="host=localhost port=5432 user=postgres password=postgres dbname=postgres"`.
 A host that is not local must be in `ALLOWED_TARGETS`, or `app.db.connect` raises.
@@ -101,7 +102,7 @@ with the local password `postgres`), not as the superuser; only ingest and admin
 | `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 (built) |
 | `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 (built) |
 | `make leakyrag-stack` | F04, and F05 on Supavisor, on a scratch Supabase stack | week 4 (built) |
-| `make baselines` | pinned Splinter, rlsgrid, SupaShield over all 34 flaw forms and twins (18 forms, 16 twins in `leakyrag/manifest.json`) | week 5 |
+| `make baselines` | pinned Splinter, rlsgrid, SupaShield over the 13 database-layer flaws (15 forms, 13 twins) plus the fixed schema, on a scratch Supabase stack -> `results/<date>-<sha>/baselines/` | week 5 (built) |
 | `make verify-results` | recompute tables from raw rows; fail on drift | week 9 |
 | `make all` | everything above, in order | grows each week |
 
@@ -115,7 +116,7 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 | Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
 | Fixed schema | `supabase/{config.jsonc,migrations/,tests/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
 | Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
-| Baselines | none | `baselines/` (one pinned runner per tool) | week 5 |
+| Baselines | `baselines/` (`run.py`, `run_splinter.py`, `run_rlsgrid.py`, `run_supashield.py`, `grid.py`, `common.py`, `pins.json`, `mapping.json`, `rlsgrid.toml`, `policy.yaml`, `overlay.sql`, `requirements-rlsgrid.txt`, `node/`); decision in `docs/decision-wk5.md` | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
 | Docs | `docs/flaws.md`, `docs/repro.md`, `docs/repro/` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
@@ -238,10 +239,10 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 4 — remaining flaws. Exit: make leakyrag-selftest passes for every kept flaw that runs on plain Postgres, and their twins; make leakyrag-stack passes for F04 and records the F05 Supavisor result; every dropped flaw is recorded with its reason; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI.`
+`PHASE: 5 — baselines. Exit: make baselines writes grid.csv with no error cell, and docs/decision-wk5.md is committed.`
 
-Design: `docs/superpowers/specs/2026-12-16-week-4-flaws-design.md`.
+Design: `docs/superpowers/specs/2026-12-16-week-5-baselines-design.md`.
 Next: week 5 — pinned baselines and the kill-point decision; see the roadmap week 5 row.
 
-Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
+Kill point (week 5): if baselines miss <= 2 of the 13 database-layer flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

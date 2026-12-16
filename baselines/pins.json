@@ -1,0 +1,8 @@
+{
+  "splinter": {
+    "commit": "cc529aa9d3eeffd2e64576c7591e60b22abd205c",
+    "sql_sha256": "e652eb2be316eaf44ad523e8b0e6e76bb4952942be86692811064d0b72402b46"
+  },
+  "rlsgrid": {"version": "0.5.7", "wheel_sha256": "ccf5992c34bbf65377fde09f74b2396234d9cd521d40f86307f739ae38f9083d"},
+  "supashield": {"version": "0.3.0", "commit": "ab01656ba6e6664f6aca2879b3eec8270601b48d"}
+}

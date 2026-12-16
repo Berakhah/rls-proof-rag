@@ -1,0 +1,25 @@
+tables:
+  public.tenants:
+    test_scenarios: &scenarios
+      - name: anon
+        jwt_claims: {}
+        expected: {SELECT: DENY, INSERT: DENY, UPDATE: DENY, DELETE: DENY}
+      - name: A
+        jwt_claims: {sub: "00000000-0000-4000-8000-00000000a11c", role: authenticated}
+        expected: {SELECT: ALLOW, INSERT: DENY, UPDATE: DENY, DELETE: DENY}
+      - name: A2
+        jwt_claims: {sub: "00000000-0000-4000-8000-0000000a2a2a", role: authenticated}
+        expected: {SELECT: ALLOW, INSERT: DENY, UPDATE: DENY, DELETE: DENY}
+      - name: B
+        jwt_claims: {sub: "00000000-0000-4000-8000-000000000b0b", role: authenticated}
+        expected: {SELECT: ALLOW, INSERT: DENY, UPDATE: DENY, DELETE: DENY}
+      - name: revoked
+        jwt_claims: {sub: "00000000-0000-4000-8000-0000000041fa", role: authenticated}
+        expected: {SELECT: DENY, INSERT: DENY, UPDATE: DENY, DELETE: DENY}
+  public.memberships:
+    test_scenarios: *scenarios
+  public.documents:
+    test_scenarios: *scenarios
+  public.document_sections:
+    test_scenarios: *scenarios
+storage_buckets: {}
