@@ -1,0 +1,163 @@
+# Week 7a design: recall study under RLS
+
+Date: 2026-12-17. Roadmap row: week 7 in `docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md`.
+Week 7 is split in two. This spec (7a) covers the recall study, the statistics it needs and the
+exit-2 recall gate. Week 7b (Edge Function and answer-context probes) gets its own spec after 7a lands.
+Audit items closed: B1 (identical runs differ), C6 (`ef_search=200`, not 400), the C1 cost
+measurement, Wilson over full-recall queries, and the short-result count for
+`match_sections_for_tenant`.
+
+## Goal
+
+Measure, for small, medium and large tenants, how much recall the RLS-filtered HNSW search
+loses against an exact scan run as the same user, under four index settings (the fourth, a partial index, queried two ways: five cells per tenant). Report latency,
+the per-row cost of the `memberships` policy, and gate CI on the setting the fixed app ships.
+Two runs of `make recall` must agree within a stated tolerance.
+
+## Decisions
+
+| ID | Decision | Why |
+|----|----------|-----|
+| D1 | Split week 7: 7a recall study first, 7b Edge Function + answer-context probes after | Chosen by the user. The two share no code and have separate exits; 7a is the roadmap exit gate |
+| D2 | Two runs agree when every cell's mean recall@10 differs by no more than that cell's tolerance (half-width of its bootstrap 95% CI in run A) and the gate verdict is the same. The index is rebuilt each run | Chosen by the user. The HNSW build draws levels from Postgres's own random state, which `setseed()` likely does not control; a tolerance measures real run-to-run spread |
+| D3 | Real model: a seeded generated text corpus embedded with the pinned fastembed `bge-small-en-v1.5`, vectors cached to a file whose sha256 goes in `env.json` | Chosen by the user. CLAUDE.md §8: v0.1 synthetic-vector numbers do not meet the cells |
+| D4 | The fourth setting is a partial HNSW index per bench tenant, in the bench database only, queried with RLS alone and with RLS plus a literal tenant predicate; EXPLAIN records whether it was used | Chosen by the user. Leaves the fixed migrations alone; answers the roadmap question whether the partial index can use the tenant |
+| D5 | The recall gate covers only the shipped setting (`hnsw.iterative_scan = relaxed_order`), all three tenants | Chosen by the user. The default `ef_search=40` cell is expected to fail for the tiny tenant; that is a finding, not a CI failure |
+| D6 | Exit precedence: crash 4 > leak 1 > invalid 3 > recall 2 > clean 0. Argparse usage errors move from 2 to 4 | Keeps today's order (leak above invalid) and gives exit 2 one meaning (week 3 known limit) |
+| D7 | 40,000 rows (tiny tenant about 200 rows), at least 200 queries per tenant | With fewer than about 100 tenant rows recall@10 says little; 200 queries is the CLAUDE.md §8 floor |
+
+## Data
+
+`rlsproof/recall_corpus.py` builds the corpus from a seed:
+
+- 64 topics, each with a fixed word list. A row is a short paragraph drawn from one topic's
+  words (plus a few shared filler words), so rows on a topic embed close together.
+- Queries are drawn the same way from the same topics, never copying a stored row.
+- `build_corpus(seed, n_rows, n_queries) -> Corpus` is a pure function: same seed, same texts.
+  `corpus_hash(corpus)` is a sha256 over the texts.
+- Vectors come from `app.embed.embed` and are cached at
+  `.cache/recall/vectors-<seed>-<n_rows>-<n_queries>-<corpus_hash[:12]>.npy`. A cache file
+  whose name does not match the corpus hash is never read. The vectors file's sha256 goes in
+  `env.json`. CI caches `.cache/recall` next to the model cache.
+- pytest uses `RAG_EMBEDDER=hashing` and a small size; only `make recall` uses the real model
+  and the full size.
+
+Tenants, as today: tiny 0.5%, small 3%, large 25%, plus a filler tenant, loaded through
+`create_database` into the fixed schema with RLS forced. Each bench tenant has one user
+whose membership has the group `everyone`, and one document shared with `everyone`.
+
+## Cells
+
+Every query runs as the tenant's own user (`as_caller`), through `match_sections_vector`
+(SECURITY INVOKER, so RLS applies). Settings are applied with `set local` inside the transaction.
+
+| Setting key | What is set |
+|---|---|
+| `ef40` | `hnsw.ef_search = 40` (default) |
+| `ef200` | `hnsw.ef_search = 200` |
+| `iterative` | `hnsw.iterative_scan = relaxed_order` (the setting `match_sections` ships; the gated cell) |
+| `partial_rls` | partial HNSW index per bench tenant exists; query as above |
+| `partial_literal` | same index; query `document_sections` directly with `tenant_id = <t>` added, ordered by distance, limit 10, still as the tenant's user |
+
+The partial indexes are created after the four non-partial cells have run, so they cannot
+change those cells' plans. For both partial cells, `EXPLAIN` of one query per tenant records
+`index_used` (the partial index name appears in the plan).
+
+Ground truth per query: exact top-10 from a sequential scan (`enable_indexscan`,
+`enable_bitmapscan` off), run as the same user, so RLS shapes the truth too.
+
+Unfiltered baseline, kept from today: HNSW on all rows as the superuser, default `ef_search`,
+against the exact scan, with the bootstrap CI.
+
+Also measured:
+
+- `EXPLAIN (ANALYZE, BUFFERS)` of one `iterative` query per tenant size, saved in full to
+  `explain/<tenant>.txt`; the report shows execution time, shared buffers hit and read, and rows
+  removed by filter, to show the per-row cost of the `memberships` policy (decision C1).
+- `match_sections_for_tenant` short results: for each tenant and query, whether it returned
+  fewer rows than the tenant's exact top-10 (it filters by tenant after fusion). Wilson over queries.
+
+## Measurement and statistics
+
+One raw row per query per cell, written to `recall.jsonl`:
+`{tenant, setting, query_id, got: [ids], truth: [ids], hits, full, short, latency_ms: [5 floats]}`.
+`full` is `set(truth) <= set(got)`; `short` is `len(got) < len(truth)`.
+Every number in the report is recomputed from these rows.
+
+All statistics live in `rlsproof/stats.py`:
+
+- `bootstrap_mean_ci(values, resamples=10_000, seed) -> tuple[float, float]`: percentile 95% CI of
+  the mean, resampling queries. Seed from `SEEDS["bootstrap"]`.
+- Full-recall rate: `wilson(full_queries, queries)`. This replaces Wilson over chunk hits.
+- Short-result rate: `wilson(short_queries, queries)`.
+
+Latency: one untimed warm-up pass over all queries in a cell, then 5 timed passes. Only the
+`select` is timed (`time.perf_counter`), not the transaction or `set_config`. p50 and p95 over
+the 5 × queries timings per cell. `docs/methodology.md` says this is client wall time on a
+local container, not a production figure.
+
+## Gate, outputs, agreement
+
+**Gate.** `recall_gate(cells) -> list[str]` returns the tenants whose `iterative` cell has a lower
+Wilson bound for full recall below 0.90. Non-empty means exit 2, unless a higher exit applies
+(D6). `exit_code` gains the recall branch; `main` maps argparse errors to exit 4.
+
+**Outputs**, in the `results/<date>-<sha>/` folder of the run:
+
+- `recall.jsonl`: raw rows.
+- `recall.csv`: one row per tenant × setting: tenant, rows, setting, queries, mean recall@10,
+  bootstrap CI low/high, full-recall rate, Wilson low/high, short rate, Wilson low/high,
+  p50 ms, p95 ms, index_used (partial cells only), gated (yes for `iterative`).
+- `explain/<tenant>.txt`: full EXPLAIN (ANALYZE, BUFFERS) plans.
+- `fixed.md`: the recall section is rebuilt from `recall.csv`, plus the EXPLAIN summary,
+  the short-result rates and the gate verdict.
+- `env.json`: gains `recall: {corpus_seed, corpus_sha256, vectors_sha256, rows, queries_per_tenant,
+  bootstrap_seed, bootstrap_resamples}`. `SEEDS` gains `bootstrap`. `SCHEMA_VERSION` goes to 4.
+
+**Agreement.** `python -m rlsproof.recall_agree <runA> <runB>` reads both `recall.csv` files.
+For each tenant × setting cell, tolerance = (CI high − CI low) / 2 from run A. It fails a cell
+when |mean A − mean B| > tolerance, and fails the pair when the gate verdicts differ or when the
+cell sets differ. Exit 0 agree, 1 disagree (cells listed), 4 on unreadable input.
+`docs/methodology.md` states the rule and why the only source of difference is the HNSW build
+(same queries, same cached vectors).
+
+## Testing
+
+TDD; no test needs an LLM.
+
+- `tests/test_stats.py`: `bootstrap_mean_ci` on known inputs (constant list gives a zero-width CI
+  at that value; same seed gives the same CI; the CI contains the sample mean); Wilson edges 0/n, n/n.
+- `tests/test_recall.py`: corpus is deterministic (same seed, same hash; another seed, another
+  hash); queries never equal a row text; cell math from hand-built rows (`full`, `short`, means);
+  `recall_gate` on hand-built cells (lower bound below 0.90 fails, above passes; only `iterative`
+  counts); `recall.csv` rebuilt from rows matches.
+- `tests/test_recall_agree.py`: agree; one cell outside tolerance; same means but different gate
+  verdict; missing cell.
+- `tests/test_run_exit.py`: precedence 4 > 1 > 3 > 2 > 0; an argparse error exits 4.
+- One DB test (small size, hashing embedder): the partial cells record `index_used`, and no
+  returned id belongs to another tenant.
+
+## Files
+
+New: `rlsproof/recall_corpus.py`, `rlsproof/recall_agree.py`, `docs/methodology.md`,
+`tests/test_stats.py`, `tests/test_recall.py`, `tests/test_recall_agree.py`.
+Changed: `rlsproof/recall.py` (mostly rewritten), `rlsproof/stats.py`, `rlsproof/run.py`
+(gate, precedence, argparse exit, report section, outputs), `rlsproof/results.py` (`SEEDS`,
+`SCHEMA_VERSION`, env keys), `tests/test_run_exit.py`, `tests/test_results.py`, `Makefile`,
+`.github/workflows/ci.yml` (cache `.cache/recall`), `.gitignore` if `.cache/recall` is not
+covered, CLAUDE.md §4, §5 and §12.
+
+## Exit
+
+1. `make bench` produces committed results.
+2. `make recall` run twice; both results folders committed.
+3. `python -m rlsproof.recall_agree <run1> <run2>` exits 0.
+4. `make test` and `make lint` pass.
+
+Reviewers (CLAUDE.md §11, recall row): `ecc:python-reviewer`, `ecc:performance-optimizer`, plus
+`ecc:silent-failure-hunter` on the gate and exit-code paths.
+
+## Out of scope
+
+Edge Function and answer-context probes (7b). Partitioning by tenant. Recall of the hybrid
+`match_sections` (fusion has no exact-scan ground truth). Any change to the fixed migrations.
