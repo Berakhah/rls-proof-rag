@@ -51,19 +51,19 @@ class SqlTransport:
     @staticmethod
     def _rows(c: psycopg.Connection, path: Path, args: dict[str, Any]) -> list[dict[str, Any]]:
         q, params = statement(path, args)
-        with c.cursor(row_factory=dict_row) as cur:
-            return list(cur.execute(q, params))
+        try:
+            with c.cursor(row_factory=dict_row) as cur:
+                return list(cur.execute(q, params))
+        except psycopg.errors.InsufficientPrivilege as e:   # only the probed statement's refusal
+            raise Denied(e.diag.message_primary or "") from e
 
     def call(self, ident: Identity, path: Path, args: dict[str, Any]) -> list[dict[str, Any]]:
-        try:
-            if ident.role == "server" and self.server_conn is not None:
-                with self.server_conn.transaction():      # the app's login role as itself
-                    return self._rows(self.server_conn, path, args)
-            role = self.server_role if ident.role == "server" else ident.role
-            with as_caller(self.conn, ident.claims, role=role) as c:
-                return self._rows(c, path, args)
-        except psycopg.errors.InsufficientPrivilege as e:
-            raise Denied(e.diag.message_primary or "") from e
+        if ident.role == "server" and self.server_conn is not None:
+            with self.server_conn.transaction():      # the app's login role as itself
+                return self._rows(self.server_conn, path, args)
+        role = self.server_role if ident.role == "server" else ident.role
+        with as_caller(self.conn, ident.claims, role=role) as c:   # a role-switch refusal propagates
+            return self._rows(c, path, args)
 
     def forged(self, ident: Identity) -> AbstractContextManager[None]:
         return forged_metadata(self.conn, ident) if ident.forge_tenant is not None else nullcontext()
