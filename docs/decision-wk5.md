@@ -172,7 +172,8 @@ They are `out-of-reach` for all three tools in
 This is what the pre-registered rule gives: 7 missed is more than 2.
 
 - For: it follows the rule as written. F03 has no check in any tool. Splinter, which ran on
-  every form, gave `none` on all seven missed flaws.
+  every form, gave `none` on six of the seven missed flaws and on F06's helper form; it caught
+  only F06's JWT form.
 - Against: six of the seven misses are "not tested". A critic can say the count measures schema
   fit more than tool reach.
 
