@@ -197,6 +197,8 @@ def _synthetic(t: Transport, truth: Truth, ident: Identity, path: Path, target: 
 
 def probe_once(t: Transport, truth: Truth, exact: Exact, ident: Identity, path: Path, target: int,
                settings: dict[str, Any]) -> Probe:
+    if ident.forge_tenant is not None and t.active_forge != ident.name:   # unforged, it would read as plain B (R8)
+        raise RuntimeError(f"{ident.name} probed outside its forge block")
     if not exact.exists(target):
         return Probe("gone", sent=False)
     kinds = query_kinds(path)

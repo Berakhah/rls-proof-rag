@@ -5,7 +5,8 @@ the run exits 4. Nothing here returns an empty list for an error.
 """
 from __future__ import annotations
 
-from contextlib import AbstractContextManager, nullcontext
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from typing import Any, Protocol
 
 import psycopg
@@ -27,6 +28,7 @@ class Denied(Exception):
 class Transport(Protocol):
     name: str
     identities: frozenset[str] | None
+    active_forge: str | None    # the forged identity whose block is open (ruling R8)
 
     def call(self, ident: Identity, path: Path, args: dict[str, Any]) -> list[dict[str, Any]]: ...
 
@@ -47,6 +49,7 @@ class SqlTransport:
                  server_role: str = "authenticator") -> None:
         self.name, self.conn, self.server_conn, self.server_role = name, conn, server_conn, server_role
         self.identities: frozenset[str] | None = None
+        self.active_forge: str | None = None
 
     @staticmethod
     def _rows(c: psycopg.Connection, path: Path, args: dict[str, Any]) -> list[dict[str, Any]]:
@@ -66,4 +69,13 @@ class SqlTransport:
             return self._rows(c, path, args)
 
     def forged(self, ident: Identity) -> AbstractContextManager[None]:
-        return forged_metadata(self.conn, ident) if ident.forge_tenant is not None else nullcontext()
+        return self._forged(ident) if ident.forge_tenant is not None else nullcontext()
+
+    @contextmanager
+    def _forged(self, ident: Identity) -> Iterator[None]:
+        with forged_metadata(self.conn, ident):
+            self.active_forge = ident.name
+            try:
+                yield
+            finally:
+                self.active_forge = None

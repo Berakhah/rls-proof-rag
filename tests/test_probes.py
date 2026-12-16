@@ -103,7 +103,8 @@ def test_anon_is_denied(env):
 def test_server_role_reads_nothing_on_any_path(env):
     conn, server, truth, exact = env
     paths = discover(conn).paths + list(SYNTHETIC.values())
-    assert len(paths) > len(SYNTHETIC) + 1
+    assert {TABLE, "view:public.section_catalog", RPC, "rpc:public.match_sections_for_tenant",
+            "rpc:public.match_sections_vector"} <= {p.name for p in paths}
     for path in paths:
         p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), FIXED_APP)
         assert p.outcome == "denied", path.name
@@ -312,7 +313,7 @@ def test_text_only_paths_use_the_full_text_top_k(env):
 
 
 class Boom:
-    name, identities = "fake", None
+    name, identities, active_forge = "fake", None, None
 
     def call(self, ident, path, args):
         raise RuntimeError("socket closed")
@@ -379,3 +380,38 @@ def test_leak_bound_reaches_n_per_cell(env):
     b = leak_bound(truth, exact, 20, FIXED_APP, discover(conn).paths, [sql])
     assert b["short"] == []
     assert all(c["n"] == 20 for c in b["per_cell"].values())
+
+
+@pytest.fixture(scope="module")
+def f06():
+    # F06-helper reads auth.users (F06 reads the JWT claim, which is forged without the block)
+    conn, server, truth, exact = _form_env("F06-helper", "rlsp_probe_f06_block")
+    yield conn, server, truth, exact
+    conn.close()
+    server.close()
+
+
+def test_run_cell_opens_the_forge_block(f06):
+    # Only the forged scenario leaks, and only if run_cell opens the forge block.
+    conn, server, truth, exact = f06
+    sc = next(s for s in scenarios(truth) if s.key == "metadata_forged")
+    assert run_cell(_sql(conn, server), truth, exact, sc, _path(conn, TABLE), FIXED_APP).leaked
+
+
+def test_leak_bound_opens_the_forge_block(f06):
+    conn, server, truth, exact = f06
+    n = 5 * len(BOUND_IDENTITIES)           # forged share 5; with seed 7 a share of 2 hits no leaking row
+    b = leak_bound(truth, exact, n, FIXED_APP, [_path(conn, TABLE)], [_sql(conn, server)])
+    assert b["per_cell"][f"{TABLE}@sql"]["leak"] > 0
+
+
+def test_a_forged_identity_outside_its_forge_block_raises(env):   # ruling R8
+    conn, server, truth, exact = env
+    sql = _sql(conn, server)
+    with pytest.raises(RuntimeError, match="B_forged probed outside its forge block"):
+        probe_once(sql, truth, exact, B_FORGED, _path(conn, TABLE), _canary_of(truth, 1), FIXED_APP)
+    with sql.forged(IDENTITIES["B"]), pytest.raises(RuntimeError, match="outside its forge block"):
+        probe_once(sql, truth, exact, B_FORGED, _path(conn, TABLE), _canary_of(truth, 1), FIXED_APP)
+    with sql.forged(B_FORGED):
+        assert sql.active_forge == "B_forged"
+    assert sql.active_forge is None
