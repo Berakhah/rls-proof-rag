@@ -154,3 +154,10 @@ def test_mapping_covers_exactly_the_database_flaws() -> None:
     assert set(mapping) == {f["id"] for f in M.flaws() if f["layer"] == "db"}
     assert len(mapping) == 13 and all(m["objects"] for m in mapping.values())
 
+
+def test_untested_splits_missed_flaws() -> None:
+    cells = {("F01", "F01", "splinter"): "caught",
+             ("F02", "F02", "splinter"): "none", ("F02", "F02", "rlsgrid"): "inapplicable",
+             ("F03", "F03", "splinter"): "none", ("F03", "F03", "rlsgrid"): "wrong-reason"}
+    assert grid.missed(cells) == (["F02", "F03"], False)
+    assert grid.untested(cells) == ["F02"]

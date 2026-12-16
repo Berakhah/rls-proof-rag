@@ -33,3 +33,16 @@ def missed(cells: dict[tuple[str, str, str], str]) -> tuple[list[str], bool]:
         by_form[form] = by_form.get(form, False) or value == "caught"
     out = sorted(flaw for flaw, by_form in forms.items() if not all(by_form.values()))
     return out, "error" in cells.values()
+
+
+def untested(cells: dict[tuple[str, str, str], str]) -> list[str]:
+    """Missed flaws where an uncaught form has an inapplicable cell: the miss may be a tool not testing."""
+    out = []
+    for flaw in missed(cells)[0]:
+        by_form: dict[str, list[str]] = {}
+        for (f, form, _tool), value in cells.items():
+            if f == flaw:
+                by_form.setdefault(form, []).append(value)
+        if any("caught" not in v and "inapplicable" in v for v in by_form.values()):
+            out.append(flaw)
+    return out
