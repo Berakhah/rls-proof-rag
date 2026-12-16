@@ -36,6 +36,19 @@ def test_classifies_the_rest(found):
     assert "rpc:public.hidden_search" not in {p.name for p in found.paths}
 
 
+def test_column_only_grant_is_unprobed_not_unexposed(found):
+    assert "public.v_cols_only" in found.unprobed
+    assert "public.v_cols_only" not in found.not_exposed
+
+
+def test_text_tenant_function_is_discovered(found):
+    assert "rpc:public.by_text_tenant" in {p.name for p in found.paths}
+
+
+def test_non_set_returning_function_is_ignored(found):
+    assert "public.match_count_one" in found.ignored
+
+
 def test_other_tables_are_listed_not_probed(found):
     assert "public.documents" in found.not_exposed
     assert "table:public.documents" not in {p.name for p in found.paths}
@@ -82,7 +95,7 @@ def test_missing_chunk_table_raises():
 
 
 from leakyrag import manifest as M
-from rlsproof.discover import Arg, Path, fill_args, fillable, ids_in_rows, query_kinds
+from rlsproof.discover import Arg, Path, _role, fill_args, fillable, ids_in_rows, query_kinds
 from rlsproof.seed import Section, Truth
 
 VEC = "extensions.vector"
@@ -156,3 +169,10 @@ def test_missing_canary_raises():
     t.sections[1] = Section(1, 1, 1, None)
     with pytest.raises(ValueError, match="no canary"):
         fill_args(_rpc(Arg("q", "text", False)), t, 1, k=5)
+
+
+def test_text_tenant_argument_gets_the_tenant_as_text():
+    a = Arg("p_tenant", "text", False)
+    assert _role(a) == "tenant"
+    got = fill_args(_rpc(a, Arg("q", "text", False)), _truth(), 1, k=5)
+    assert got["p_tenant"] == "1" and got["q"] == "rlsp-canary-aaaa"

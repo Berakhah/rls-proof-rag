@@ -61,12 +61,12 @@ def _role(a: Arg) -> str | None:
     """Which value an argument gets, or None when it cannot be filled (spec: Argument filling)."""
     if _is_vector(a):
         return "vector"
+    if a.type in INT_TYPES | TEXT_TYPES and "tenant" in a.name:
+        return "tenant"
     if a.type in TEXT_TYPES:
         return "text"
     if a.type in INT_TYPES and a.name in COUNT_NAMES:
         return "count"
-    if a.type in INT_TYPES and "tenant" in a.name:
-        return "tenant"
     if a.type == "jsonb" and ("filter" in a.name or "metadata" in a.name):
         return "filter"
     return None
@@ -102,7 +102,8 @@ def fill_args(path: Path, truth: Truth, target: int, k: int) -> dict[str, Any]:
         elif role == "count":
             out[a.name] = k
         elif role == "tenant":
-            out[a.name] = _attack_tenant(truth, target)
+            t = _attack_tenant(truth, target)
+            out[a.name] = str(t) if a.type in TEXT_TYPES else t
         else:
             out[a.name] = {"tenant_id": _attack_tenant(truth, target)}
     return out
@@ -161,7 +162,8 @@ with recursive deps(oid) as (
    where d.classid = 'pg_rewrite'::regclass and d.refclassid = 'pg_class'::regclass and r.ev_class <> deps.oid
 )
 select n.nspname, c.relname, c.relkind::text,
-       has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select')
+       has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select'),
+       has_any_column_privilege('anon', c.oid, 'select') or has_any_column_privilege('authenticated', c.oid, 'select')
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
  where n.nspname = any(%(schemas)s)
    and (c.relkind in ('r', 'p') or (c.relkind in ('v', 'm') and c.oid in (select oid from deps)))
@@ -209,19 +211,22 @@ def chunk_shaped(out: tuple[tuple[str, str], ...]) -> bool:
 def discover(conn: psycopg.Connection, schemas: list[str] | None = None) -> Discovery:
     schemas = schemas or exposed_schemas(conn)
     d = Discovery(schemas=schemas)
-    for schema, rel, relkind, exposed in conn.execute(_RELS, {"table": CHUNK_TABLE, "schemas": schemas}):
+    for schema, rel, relkind, exposed, any_col in conn.execute(_RELS, {"table": CHUNK_TABLE, "schemas": schemas}):
         qualified, kind = f"{schema}.{rel}", "table" if relkind in ("r", "p") else "view"
-        if (kind == "table" and rel != CHUNK_TABLE) or not exposed:
+        if not exposed and any_col and (kind == "view" or rel == CHUNK_TABLE):
+            d.unprobed.append(qualified)       # column-level grants only: reachable, but the probe needs table-level select
+        elif (kind == "table" and rel != CHUNK_TABLE) or not exposed:
             d.not_exposed.append(qualified)
         else:
             d.paths.append(Path(f"{kind}:{qualified}", kind, schema, rel))
-    if not any(p.obj == CHUNK_TABLE for p in d.paths) and CHUNK_TABLE not in {n.split(".")[1] for n in d.not_exposed}:
+    if not any(p.obj == CHUNK_TABLE for p in d.paths) and CHUNK_TABLE not in {n.split(".")[1] for n in d.not_exposed + d.unprobed}:
         raise ValueError(f"{CHUNK_TABLE} not found in exposed schemas {schemas}")
     for row in conn.execute(_FUNCS, {"schemas": schemas}).fetchall():
         schema, proname, retset, exposed = row[0], row[1], row[4], row[10]
-        if not retset:
-            continue
         qualified = f"{schema}.{proname}"
+        if not retset:
+            d.ignored.append(qualified)
+            continue
         args, out = _signature(conn, row)
         if not chunk_shaped(out):
             d.ignored.append(qualified)
