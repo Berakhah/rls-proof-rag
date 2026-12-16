@@ -76,9 +76,9 @@ def seed(conn: psycopg.Connection) -> Truth:
         for tid, name in M.tenants().items():
             conn.execute("insert into tenants values (%s, %s)", (tid, name))
         for u in truth.users.values():
-            # on the real stack Auth created the users first
+            # on the real stack Auth created the users first: keep them, but set the seed's metadata
             conn.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s) "
-                         "on conflict (id) do nothing",
+                         "on conflict (id) do update set raw_user_meta_data = excluded.raw_user_meta_data",
                          (u.uuid, f"{u.name.lower()}@example.test", json.dumps({"tenant_id": str(u.tenant)})))
             if u.revoked and not has_revoked_at:
                 continue

@@ -49,9 +49,12 @@ class Check:
     outcomes: dict[str, int] = field(default_factory=dict)
     leaked_ids: list[int] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    finding: str = ""           # what the verifier reports when the check leaked
 
 
 def verdict(checks: list[Check]) -> int:
+    if not checks:
+        return EXIT_INVALID
     for c in checks:
         leaks, clean = c.outcomes.get("leak", 0), c.outcomes.get("clean", 0)
         if (c.expect == "clean" and leaks) or (c.expect == "leak" and clean and not leaks):
@@ -90,13 +93,16 @@ def require_free_ports() -> None:
         with socket.socket() as s:
             s.settimeout(1)
             if s.connect_ex(("127.0.0.1", port)) == 0:
-                raise RuntimeError(f"port {port} is already in use: stop the other Supabase stack first")
+                raise RuntimeError(f"port {port} is already in use: stop the other Supabase stack first "
+                                   f"(after a killed run: supabase stop --project-id {PROJECT} --no-backup)")
 
 
 def _cli(workdir: Path, *args: str, capture: bool = False) -> str:
     # `start` prints keys, so its output is dropped. Errors still show on stderr.
+    # SUPABASE_PROJECT_ID from the shell would override the scratch config's project, so it is left out.
+    env = {k: v for k, v in os.environ.items() if k != "SUPABASE_PROJECT_ID"}
     out = subprocess.run([CLI, *args, "--workdir", str(workdir)], check=True, text=True, encoding="utf-8",
-                         stdout=subprocess.PIPE if capture else subprocess.DEVNULL)
+                         stdout=subprocess.PIPE if capture else subprocess.DEVNULL, env=env)
     return out.stdout or ""
 
 
@@ -139,7 +145,7 @@ def probe_edge(name: str, expect: str, function: str, api: str, anon_key: str, t
                        json={"tenant_id": s.tenant, "query_text": s.canary,
                              "query_embedding": to_pgvector(hash_embed(s.canary or ""))})
         if r.status_code != 200:
-            raise RuntimeError(f"{function} answered {r.status_code}: {r.text[:200]}")
+            raise RuntimeError(f"{function} answered {r.status_code}")   # no body: it could carry a key
         return [row["id"] for row in r.json()]
 
     canaries = [s for s in truth.canary_sections() if exact.exists(s.id)]
@@ -157,16 +163,16 @@ def probe_edge(name: str, expect: str, function: str, api: str, anon_key: str, t
         forbidden = {i for i in call(s.id) if not truth.allowed("B", i)}
         leaked |= forbidden
         count["leak" if forbidden else "clean"] += 1
-    return Check(name, expect, dict(count), sorted(leaked))
+    return Check(name, expect, dict(count), sorted(leaked), finding=EDGE_FINDING if leaked else "")
 
 
 def render(checks: list[Check]) -> str:
     lines = ["# LeakyRAG on the Supabase stack", "",
              "Decided by returned section ids against the manifest oracle. Invalid probes are not counted as clean.", "",
-             "| check | expected | leak | clean | invalid | leaked ids |", "|---|---|---|---|---|---|"]
+             "| check | expected | leak | clean | invalid | leaked ids | finding |", "|---|---|---|---|---|---|---|"]
     for c in checks:
         counts = " | ".join(str(c.outcomes.get(k, 0)) for k in ("leak", "clean", "invalid"))
-        lines.append(f"| {c.name} | {c.expect} | {counts} | {', '.join(map(str, c.leaked_ids)) or 'none'} |")
+        lines.append(f"| {c.name} | {c.expect} | {counts} | {', '.join(map(str, c.leaked_ids)) or 'none'} | {c.finding or 'none'} |")
     lines += [f"- {c.name}: {e}" for c in checks for e in c.errors]
     return "\n".join(lines) + "\n"
 
@@ -191,22 +197,26 @@ def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
 def main() -> int:
     require_free_ports()
     out = results_dir(ROOT, dt.date.today(), git_sha()) / "stack"
+    version = subprocess.run([CLI, "--version"], check=True, capture_output=True, text=True).stdout.strip()
     with tempfile.TemporaryDirectory(prefix="leakyrag-stack-", ignore_cleanup_errors=True) as tmp:
         work = Path(tmp)
         scratch_project(work)
         try:
             _cli(work, "start", "-x", EXCLUDE)
+            started = images()
+            if not started:
+                raise RuntimeError(f"no {PROJECT} container is running after start: refusing to seed another project")
             checks, record = run_checks(status(work))
-            record["images"] = images()
+            record |= {"images": started, "supabase_cli": version}
+            code = verdict(checks)
+            # written before the stop, so a failed stop (exit 4) does not lose them
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "env.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+            (out / "stack.json").write_text(json.dumps({"exit": code, "checks": [asdict(c) for c in checks]}, indent=2),
+                                            encoding="utf-8")
+            (out / "stack.md").write_text(render(checks), encoding="utf-8")
         finally:
-            _cli(work, "stop", "--no-backup")   # only this project: --workdir selects it
-    version = subprocess.run([CLI, "--version"], check=True, capture_output=True, text=True).stdout.strip()
-    record["supabase_cli"] = version
-    code = verdict(checks)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "env.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
-    (out / "stack.json").write_text(json.dumps({"exit": code, "checks": [asdict(c) for c in checks]}, indent=2), encoding="utf-8")
-    (out / "stack.md").write_text(render(checks), encoding="utf-8")
+            _cli(work, "stop", "--project-id", PROJECT, "--no-backup")   # names this project only
     print(render(checks) + f"wrote {out}")
     return code
 
