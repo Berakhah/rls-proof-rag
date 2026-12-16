@@ -279,6 +279,26 @@
       "source": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
     },
     {
+      "id": "F08",
+      "dir": "F08_definer_fts",
+      "title": "Full-text branch of hybrid search runs in a definer function",
+      "path": "rpc",
+      "layer": "db",
+      "findings": [
+        "F-RPC-BYPASS"
+      ],
+      "forms": {
+        "F08": {
+          "file": "flaw.sql",
+          "static": [
+            "S01"
+          ]
+        }
+      },
+      "twin": "twin.sql",
+      "source": "https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker"
+    },
+    {
       "id": "F12",
       "dir": "F12_definer_vector",
       "title": "Low-recall fix: vector search switched to definer",
