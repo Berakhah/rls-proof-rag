@@ -51,3 +51,19 @@ def test_two_form_flaw_needs_both_forms() -> None:
 
 def test_any_error_blocks_the_call() -> None:
     assert grid.missed({("F01", "F01", "splinter"): "caught", ("F01", "F01", "rlsgrid"): "error"}) == ([], True)
+
+
+def test_inapplicable_in_any_run_is_inapplicable_not_caught() -> None:
+    skipped = ToolResult("splinter", "inapplicable")
+    hit = ok(f("definer_x"))
+    for runs in ((skipped, hit, ok()), (ok(), skipped, ok()), (ok(), hit, skipped)):
+        assert grid.cell("F01", MAP, *runs) == "inapplicable"
+    # baseline/twin inapplicable must not turn an untested run into a clean comparison
+    assert grid.cell("F01", MAP, skipped, ok(f("definer_x")), ok()) == "inapplicable"
+
+
+def test_error_beats_inapplicable() -> None:
+    bad = ToolResult("splinter", "error", error="boom")
+    skipped = ToolResult("splinter", "inapplicable")
+    assert grid.cell("F01", MAP, skipped, bad, ok()) == "error"
+    assert grid.cell("F01", MAP, ok(), skipped, bad) == "error"

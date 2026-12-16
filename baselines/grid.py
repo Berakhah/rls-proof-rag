@@ -15,7 +15,7 @@ def new_findings(run: ToolResult, base: ToolResult) -> list[Finding]:
 def cell(flaw: str, mapping: dict[str, Any], base: ToolResult, flawed: ToolResult, twin: ToolResult) -> str:
     if any(r.status == "error" for r in (base, flawed, twin)):
         return "error"
-    if flawed.status == "inapplicable":
+    if any(r.status == "inapplicable" for r in (base, flawed, twin)):
         return "inapplicable"
     on_twin = {f.key for f in twin.findings}
     on_objects = [f for f in new_findings(flawed, base) if f.object in mapping["objects"]]
