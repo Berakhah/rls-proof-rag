@@ -152,6 +152,8 @@ def build_context(conn: psycopg.Connection, ident: Identity, query: str, pinned:
     "ignored" is the app's rule: context comes only from match_sections rows. "service_role" is
     planted flaw F11: pinned documents are read with the service key, without asking who the caller is.
     """
+    if pinned_documents not in ("ignored", "service_role"):
+        raise ValueError(f"unknown pinned_documents setting: {pinned_documents!r}")
     with as_caller(conn, ident.claims, role=ident.role) as c:
         texts = [r[0] for r in c.execute("select content from match_sections(%s, %s, %s)",
                                          (to_pgvector(hash_embed(query)), query, K))]

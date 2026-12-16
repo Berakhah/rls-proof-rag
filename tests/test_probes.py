@@ -14,7 +14,7 @@ from rlsproof.probes import (
     NO_TOKEN,
     OPTIONAL_PATHS,
     PATHS,
-    RPC_PATHS,
+    TOPK_PATHS,
     Exact,
     K,
     Probe,
@@ -90,7 +90,7 @@ def test_server_role_reads_nothing_on_any_path(env, path):
     conn, server, truth, exact = env
     p = probe_once(conn, server, truth, exact, IDENTITIES["server"], path, _canary_of(truth, 1), FIXED_APP)
     assert p.outcome == "denied"
-    if path in RPC_PATHS:
+    if path in TOPK_PATHS:
         assert "match_sections" in p.error   # refused on the function, not on a schema
 
 
@@ -230,3 +230,10 @@ def test_fixed_context_holds_what_the_caller_may_read(env):
     target = _canary_of(truth, 1)
     p = probe_once(conn, server, truth, exact, IDENTITIES["A"], "context", target, FIXED_APP)
     assert p.outcome == "clean" and target in p.returned
+
+
+def test_an_unknown_context_setting_is_an_error_not_a_clean_probe(env):
+    conn, server, truth, exact = env
+    with pytest.raises(ValueError, match="service-role"):
+        probe_once(conn, server, truth, exact, IDENTITIES["B"], "context", _canary_of(truth, 1),
+                   {**FIXED_APP, "pinned_documents": "service-role"})

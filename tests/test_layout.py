@@ -24,7 +24,7 @@ def test_old_packages_are_gone():
 def test_app_holds_no_flaw_switch():
     for path in APP.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
-        assert "claims_scope" not in text and "variant_settings" not in text, path
+        assert "claims_scope" not in text and "variant_settings" not in text and "pinned_documents" not in text, path
 
 
 def test_app_never_imports_the_verifier():
@@ -34,3 +34,10 @@ def test_app_never_imports_the_verifier():
 
 def test_variants_folder_is_gone():
     assert not (ROOT / "variants").exists()
+
+
+def test_the_answer_step_reads_no_documents_itself():
+    """The context probe models app/answer.py; this guards the real file."""
+    assert ".execute(" not in (APP / "answer.py").read_text(encoding="utf-8")
+    for name in ("answer.py", "retrieve.py"):
+        assert "service_role" not in (APP / name).read_text(encoding="utf-8").lower(), name
