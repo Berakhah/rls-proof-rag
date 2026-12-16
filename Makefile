@@ -31,6 +31,11 @@ pgtap:
 probe:
 	$(PY) -m rlsproof.run --variant $(TARGET) --leak-probes $(PROBES)
 
+# env.json gets the digest of the image rlsp-pg really runs, not $(PG_IMAGE): an old container may
+# hold another one. CI sets the variable itself. With no container it is empty, recorded as null.
+# shortcut: assumes RAG_DSN points at rlsp-pg; set RLSPROOF_PG_IMAGE when it points elsewhere.
+probe bench recall: export RLSPROOF_PG_IMAGE ?= $(shell docker image inspect -f "{{index .RepoDigests 0}}" $(shell docker inspect -f "{{.Image}}" rlsp-pg))
+
 # Every flaw form must leak exactly as leakyrag/manifest.json says, every twin must be clean.
 leakyrag-selftest:
 	$(PY) -m leakyrag.selftest

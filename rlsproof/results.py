@@ -63,7 +63,7 @@ def env_record(pgvector: str, postgres: str, sha: str) -> dict[str, Any]:
         "lockfile_sha256": lockfile_sha256(),
         "python": platform.python_version(),
         "postgres": postgres,
-        "postgres_image": os.environ.get("RLSPROOF_PG_IMAGE"),
+        "postgres_image": os.environ.get("RLSPROOF_PG_IMAGE") or None,
         "pgvector": pgvector,
         "packages": packages,
         "embedder": "hashing",  # the verifier never uses the real model
