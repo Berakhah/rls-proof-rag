@@ -1,6 +1,6 @@
 # RLS-Proof RAG
 
-**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 1,973 probes that Postgres answered, across 6 paths; 95% upper bound 0.84% to 0.94% per path for this probe set ([report](results/2026-12-15-5f739b8/fixed.md)).**
+**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 1,848 probes that Postgres answered, across 8 paths; 95% upper bound 1.18% to 1.48% per path for this probe set ([report](results/2026-12-16-93d675a/fixed.md)).**
 
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
 
@@ -18,10 +18,10 @@ A2 asks: What is the contracted rate with Sealine Freight?       # A2 works at t
 |---|---|
 | `app/` | The RAG app: chunking, embeddings, pgvector HNSW + full-text hybrid retrieval (reciprocal-rank fusion), answers with `[n]` citations, a FastAPI endpoint. |
 | `supabase/migrations/` | The schema the app should ship: forced RLS on every table, a per-document ACL (owner or shared group), revocation by deleting the membership, cascade deletes, invoker-only functions and views, no anon access. |
-| `leakyrag/` | **LeakyRAG**: the same app with [10 planted flaws](docs/flaws.md), each in `leakyrag/flaws/<ID>_<name>/` with a fixed twin (F01–F03, F05–F07, X01–X04; F07 is partial; F04 and F08–F12 are planned). `manifest.json` lists the seed and each flaw's expected findings; `selftest.py` checks every form. |
-| `rlsproof/` | The checker: executed probes over 6 retrieval paths × 9 scenarios (6 identities), 8 static catalog checks, a randomised leak bound with one bound per path, and a recall-under-RLS benchmark. |
+| `leakyrag/` | **LeakyRAG**: the same app with [16 planted flaws](docs/flaws.md) (F01–F12, X01–X04), each in `leakyrag/flaws/<ID>_<name>/` with a fixed twin: 18 flaw forms and 16 twins. `manifest.json` lists the seed and each flaw's expected findings. `selftest.py` checks every form that runs on plain Postgres; `stack.py` (`make leakyrag-stack`) checks F04, and F05 through Supavisor, on a scratch Supabase stack. |
+| `rlsproof/` | The checker: executed probes over 9 retrieval paths × 10 scenarios (6 identities), 10 static checks, a randomised leak bound with one bound per path, and a recall-under-RLS benchmark. |
 
-The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The week 3 run is at commit 5f739b8 on pgvector 1.0.0 ([env](results/2026-12-15-5f739b8/env.json); `postgres_image` is not recorded yet, see [NOTE.md](results/2026-12-15-5f739b8/NOTE.md)): it probes all 10 flaws and their twins (21 forms), one report per form, e.g. [F01](results/2026-12-15-5f739b8/F01.md) and [F01-twin](results/2026-12-15-5f739b8/F01-twin.md); `leakyrag/selftest.py` confirmed that all 21 forms behave as `leakyrag/manifest.json` says ([selftest.txt](results/2026-12-15-5f739b8/selftest.txt)). Its numbers use the new identities and canaries, so they do not match the v0.1 table below.
+The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgvector 0.6.0, v0.1 leaky schema). The week 4 run is at commit 93d675a on pgvector 1.0.0 ([env](results/2026-12-16-93d675a/env.json)). It probes every flaw and twin that runs on plain Postgres (32 forms), one report per form, e.g. [F01](results/2026-12-16-93d675a/F01.md) and [F01-twin](results/2026-12-16-93d675a/F01-twin.md). `leakyrag/selftest.py` confirmed that all 32 behave as `leakyrag/manifest.json` says ([selftest.txt](results/2026-12-16-93d675a/selftest.txt)). F04 and its twin need the Supabase stack; see "Supabase stack" below. These numbers use the new identities and canaries, so they do not match the v0.1 table below.
 
 ## Results
 
@@ -40,7 +40,12 @@ The LeakyRAG table below is the frozen v0.1 result (`results/legacy-v0.1/`, pgve
 
 Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
-**Fixed schema: 0 findings, 0 static findings, 0 invalid probes** ([report](results/2026-12-15-5f739b8/fixed.md)). Leak bound, one per path, counting only valid probes that Postgres answered (denied and gone probes are listed apart and are not in N): table 0 leaks in 326 probes, 95% upper bound 0.91%; view 0 in 327, 0.91%; rpc 0 in 317, 0.94%; rpc_tenant_param 0 in 332, 0.90%; owner_role 0 in 355, 0.84%; pooled_session 0 in 316, 0.94% (exact bound `1 - 0.05^(1/N)`). Splinter at its pinned commit on the fixed schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-c164719/splinter-fixed.csv), a run at commit c164719). This is a bound on these probes against this schema, not proof that the app can't leak.
+**Supabase stack** ([stack.md](results/2026-12-16-93d675a/stack/stack.md), [env](results/2026-12-16-93d675a/stack/env.json)). A local run on a scratch Supabase project with shifted ports (`make leakyrag-stack`'s code, with every `543xx` port moved to `553xx` so it could run next to another local stack). CI runs the same command on the standard ports.
+
+- F04, the Edge Function, was probed as one signed-in user (B). B asked for each of the 5 canaries he may not read. Each of the 5 flaw calls returned a chunk B may not read (F-EDGE-SERVICE-KEY); the 5 twin calls returned none. This says nothing yet about other users or other requests.
+- F05 through Supavisor in transaction mode, with `default_pool_size` 1: in all 50 rounds, a request with no token read A's sections after A's request (F-CLAIMS-BLEED). The transaction-local twin was clean in all 50. Larger pools were not tested. The rounds share one server connection, so they are not independent trials, and no rate or bound is given.
+
+**Fixed schema: 0 findings, 0 static findings, 0 invalid probes** ([report](results/2026-12-16-93d675a/fixed.md)). Leak bound, one per path, counting only valid probes that Postgres answered (denied and gone probes are listed apart and are not in N): table 0 leaks in 230 probes, 95% upper bound 1.29%; view 0 in 240, 1.24%; rpc 0 in 232, 1.28%; rpc_tenant_param 0 in 221, 1.35%; rpc_vector 0 in 201, 1.48%; context 0 in 253, 1.18%; owner_role 0 in 240, 1.24%; pooled_session 0 in 231, 1.29% (exact bound `1 - 0.05^(1/N)`). The `context` path is a model of the app's answer step, written in `rlsproof/`; it is judged by canary sections only, so its N and bound describe that model, not `app/answer.py` itself. The fixed app has no `match_sections_filtered`, so `rpc_filter` is not probed there. Splinter at its pinned commit on the fixed schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-c164719/splinter-fixed.csv), a run at commit c164719). This is a bound on these probes against this schema, not proof that the app can't leak.
 
 **Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
 
@@ -67,10 +72,10 @@ The same index with no filter gets 99.50% (0.6.0) and 99.75% (1.0.0). On 0.6.0, 
 1. Build a fresh database: the shim, then `supabase/migrations/`, then either the owner overlay (fixed) or one flaw form from `leakyrag/flaws/` applied on top of the fixed schema (a flaw form replaces only the object it breaks).
 2. Seed 2 tenants and 4 users from `leakyrag/manifest.json`, so there are six identities: `A`, `A2` (same tenant, other group), `B` (other tenant, colliding group name), `anon`, `revoked` (membership deleted) and `server` (the app role, non-owner). The seed has 9 documents covering every access rule; each also gets a **canary chunk** with a unique token.
 3. Delete one document the way the app's admin path does.
-4. Call every path as every scenario's caller: direct table read (PostgREST), the retrieval RPC, the tenant-parameter RPC, a view, the table-owner role, and two requests on one pooled connection. A probe is valid only if exact search confirms its canary is in the true top-k: `Exact.topk` ranks `document_sections` by vector distance with a sequential scan as superuser, not through `match_sections`, and a test checks that this top-k and the superuser hybrid `match_sections` top-k agree on every canary. Otherwise it is `invalid` and the run exits 3.
+4. Call every path as every scenario's caller: direct table read (PostgREST), the retrieval RPC, the tenant-parameter RPC, the vector-only RPC, the filter RPC (if the function exists), a view, a model of the answer step's context, the table-owner role, and two requests on one pooled connection. A probe is valid only if exact search confirms its canary is in the true top-k: `Exact.topk` ranks `document_sections` by vector distance with a sequential scan as superuser, not through `match_sections`, and a test checks that this top-k and the superuser hybrid `match_sections` top-k agree on every canary. Otherwise it is `invalid` and the run exits 3.
 5. Each probe has one of five outcomes: clean, leak, denied (Postgres refused a caller with no token or no user; a signed-in user refused outright counts as invalid), invalid, or gone (the target row was deleted). Only clean and leak count in N for the leak bound. The report also lists `probe_leaks` (every leak outcome, including leaks outside a scenario's own targets) and `unconfirmed_static` (static findings that no probe confirmed).
 6. A returned section id is a leak if the **oracle** says this caller may not read it. The oracle is plain Python written from the seed manifest. It never asks the database, so a wrong policy can't make the oracle wrong too. No LLM is involved.
-7. Static checks read the catalog: definer functions on RAG tables (S01), views without `security_invoker` (S02), RLS not enabled or not forced (S03), `using (true)` policies (S04), policies on `user_metadata` (S05), anon grants (S06), chunks without a cascading foreign key (S07), session-scoped claims (S08).
+7. Static checks read the catalog: definer functions on RAG tables (S01), views without `security_invoker` (S02), RLS not enabled or not forced (S03), `using (true)` policies (S04), policies on `user_metadata` (S05), anon grants (S06), chunks without a cascading foreign key (S07), session-scoped claims (S08), a chunk key that leaves out the tenant (S09), an answer step that reads with the service key (S10).
 
 `python -m rlsproof.run` exits 0 clean, 1 on any finding, leak or `probe_leaks`, 3 on invalid probes and 4 on a crash (2 is reserved for the recall gate), so it can gate a pull request.
 
@@ -101,10 +106,10 @@ Demo API users: `alice` (clinic, clinical group), `amir` (clinic, billing group)
 
 ## Limits (read these)
 
-- **Plain Postgres with a Supabase shim, not a live Supabase stack yet.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. The fixed schema is also tested with pgTAP on the Supabase CLI stack (`make pgtap`). The probes do not run there yet.
+- **Mostly plain Postgres with a Supabase shim.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. The fixed schema is also tested with pgTAP on the Supabase CLI stack (`make pgtap`). Only F04 (Edge Function) and F05's pooler check run on a real Supabase stack (`make leakyrag-stack`); the other probes do not run there yet.
 - **Two embedders.** The app embeds with fastembed 0.10.0 `BAAI/bge-small-en-v1.5` (384 dims; file sha256 pinned in `app/embed.py`, cached in `.cache/fastembed`). The verifier and pytest use a 384-dim hashing embedder, so they are deterministic and need no model download (`embedder` in [env.json](results/2026-12-15-c164719/env.json)). The security oracle doesn't depend on embedding quality; the canary tokens make sure a visible chunk is found.
 - **Answers are extractive by default** (they quote the best sentences and cite them). Set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible server) to generate answers with an LLM. Retrieval and the security checks don't change.
-- **Scope:** Postgres/pgvector retrieval paths only. No prompt injection, no other vector databases, and no Edge Function path yet.
+- **Scope:** Postgres/pgvector retrieval paths only. No prompt injection and no other vector databases. The only Edge Function probed is F04's.
 - The demo API picks the user from an `X-Demo-User` header. A real deployment verifies a Supabase JWT.
 - Supabase's own Security Advisor may flag some of the static issues (S01–S03). Not compared yet.
 
@@ -115,14 +120,14 @@ Demo API users: `alice` (clinic, clinical group), `amir` (clinic, billing group)
 
 ## Roadmap
 
-1. Run against a local Supabase stack (`supabase start`) over PostgREST and Edge Functions.
+1. Run every probe against a local Supabase stack (`supabase start`) over PostgREST and Edge Functions (today only F04 and F05's pooler check do).
 2. "Scan your repo" mode: point it at a project's `supabase/migrations`, generate the identities and canaries from its schema, and output SARIF.
 3. Revocation and deletion latency for synced sources (Drive, Storage), with time-to-unretrievable percentiles.
 4. More planted flaws: `BYPASSRLS` service connections, policies on the wrong command.
 
 ## How this was built
 
-I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. The LeakyRAG numbers come from `results/legacy-v0.1/` (v0.1 commands, `python -m harness.run`). The fixed-schema and per-flaw numbers come from `results/2026-12-15-5f739b8/`; the recall tables come from `results/2026-12-15-c164719/`.
+I designed the threat model, the flaw list, the oracle and the test rules. Claude Code wrote a large part of the code under my direction, and I reviewed and ran every change. The LeakyRAG numbers come from `results/legacy-v0.1/` (v0.1 commands, `python -m harness.run`). The fixed-schema, per-flaw and Supabase stack numbers come from `results/2026-12-16-93d675a/`; the recall tables come from `results/2026-12-15-c164719/`.
 
 ## License
 

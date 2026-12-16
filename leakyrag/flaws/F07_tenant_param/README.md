@@ -1,7 +1,7 @@
 # F07: isolation only by a caller-supplied filter
 
-- **Mechanism:** the search function is SECURITY DEFINER, so RLS never applies and the filter the
-  caller sends is the only isolation. The caller can name another tenant.
+- **Mechanism:** the search function is SECURITY DEFINER and runs as its owner, who bypasses RLS, so RLS never
+  applies and the filter the caller sends is the only isolation. The caller can name another tenant.
 - **Forms:** `F07` is `match_sections_filtered` with a metadata filter. `F07-tenant` (v0.1) is
   `match_sections_for_tenant` with a tenant id.
 - **Path:** RPC.

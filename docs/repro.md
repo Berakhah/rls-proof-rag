@@ -258,8 +258,8 @@ Names printed by `status -o env` (names only): `ANON_KEY`, `API_URL`, `DB_URL`, 
 
 `POST {API_URL}/auth/v1/token?grant_type=password` with `apikey` = `ANON_KEY` or `PUBLISHABLE_KEY`: 200 for both,
 body `access_token`, `token_type`, `expires_in` 3600, `expires_at`, `refresh_token`, `user`, `weak_password`.
-The token's `sub` is the fixed id, `role` is `authenticated`, the header `alg` is `ES256` (so `JWT_SECRET` does not
-sign it). Claim names: `aal amr app_metadata aud email exp iat is_anonymous iss phone role session_id sub
+The token's `sub` is the fixed id, `role` is `authenticated`, the header `alg` is `ES256` (so, we infer, `JWT_SECRET` does not
+sign it; not tested directly). Claim names: `aal amr app_metadata aud email exp iat is_anonymous iss phone role session_id sub
 user_metadata`.
 
 **PostgREST** (`GET /rest/v1/tenants?select=id&limit=1`): `ANON_KEY` and `PUBLISHABLE_KEY` run as `anon`
@@ -289,7 +289,7 @@ edge-runtime container, so create every function before `start`.
 
 **Roles on the database** (`DB_URL`, user `postgres`: not a superuser, `rolcreaterole` and `rolbypassrls` true):
 `set local role authenticated` works. Inside that role `insert into auth.users` fails (`permission denied for table
-users`; `authenticated` has no insert or select on it). As `postgres` without `set role`, `insert into auth.users (id)
+users`; only the insert was tried). As `postgres` without `set role`, `insert into auth.users (id)
 values (...) on conflict (id) do nothing` works (rowcount 1, then 0 on the repeat). After `set local role` the same
 statement fails again, so seed users before switching role.
 
@@ -317,11 +317,11 @@ server pids, or if A read none of his own sections (control). Larger pools were 
 | F05-supavisor-twin (`claims_scope: local`) | clean | 0 | 50 | 0 | none |
 | F05-supavisor (`claims_scope: session`) | record | 50 | 0 | 0 | 1, 2, 3, 4, 7, 8 |
 
-These rows have no committed results file yet; Task 10 will replace this sentence with a link.
+Source: [stack.md](../results/2026-12-16-93d675a/stack/stack.md) (raw counts in [stack.json](../results/2026-12-16-93d675a/stack/stack.json)), a local run of `leakyrag.stack` (the code behind `make leakyrag-stack`) at commit 93d675a, on a scratch project with the same shifted ports; a small uncommitted driver moved the ports. The 50 rounds share one server connection, so they are not independent trials; no rate or bound is given.
 
 With a pool of 1, F05 also leaks through Supavisor in transaction mode: the second request ran as `authenticated`,
 sent no token, and every id it read (1, 2, 3, 4, 7, 8) is one A may read, so A's session-level claims stayed on the
 shared server connection. The finding is F-CLAIMS-BLEED. The transaction-local twin did not leak.
 
-Names that Tasks 8 and 9 use (`API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DB_URL`, `postgres.pooler-dev`) all exist
+Names that `leakyrag/stack.py` uses (`API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DB_URL`, `postgres.pooler-dev`) all exist
 as written.
