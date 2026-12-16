@@ -1,0 +1,136 @@
+"""Retrieval paths read from the catalog (spec: Discovery).
+
+A path is something an identity can call that may return chunks: `document_sections`, every view
+built on it, and every set-returning function with an `id` or text output column. Only objects that
+`anon` or `authenticated` can reach are probed; the rest are listed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+import psycopg
+
+TEXT_TYPES = frozenset({"text", "character varying", "character"})
+INT_TYPES = frozenset({"integer", "bigint", "smallint"})
+CHUNK_TABLE = "document_sections"
+
+
+@dataclass(frozen=True)
+class Arg:
+    name: str
+    type: str          # format_type output; schema-qualified when off the search_path
+    has_default: bool
+
+
+@dataclass(frozen=True)
+class Path:
+    name: str
+    kind: str
+    schema: str = ""
+    obj: str = ""
+    args: tuple[Arg, ...] = ()
+    out: tuple[tuple[str, str], ...] = ()
+
+
+SYNTHETIC = {k: Path(k, k) for k in ("context", "owner_role", "pooled_session")}
+
+
+@dataclass
+class Discovery:
+    paths: list[Path] = field(default_factory=list)
+    ignored: list[str] = field(default_factory=list)       # set-returning, not chunk-shaped
+    unprobed: list[str] = field(default_factory=list)      # chunk-shaped, an argument cannot be filled
+    not_exposed: list[str] = field(default_factory=list)   # no API role can reach it, or another table
+
+
+def fillable(a: Arg) -> bool:   # Task 2 replaces this with the full argument table
+    return a.has_default or a.type.split(".")[-1].startswith("vector") or a.type in TEXT_TYPES or a.type in INT_TYPES
+
+
+def exposed_schemas(conn: psycopg.Connection) -> list[str]:
+    row = conn.execute("select current_setting('pgrst.db_schemas', true)").fetchone()
+    raw = (row[0] if row else None) or ""
+    return [s.strip() for s in raw.split(",") if s.strip()] or ["public"]
+
+
+_RELS = """
+with recursive deps(oid) as (
+  select c.oid from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where c.relname = %(table)s and n.nspname = any(%(schemas)s)
+  union
+  select r.ev_class from pg_depend d
+    join pg_rewrite r on r.oid = d.objid
+    join deps on d.refobjid = deps.oid
+   where d.classid = 'pg_rewrite'::regclass and d.refclassid = 'pg_class'::regclass and r.ev_class <> deps.oid
+)
+select n.nspname, c.relname, c.relkind::text,
+       has_table_privilege('anon', c.oid, 'select') or has_table_privilege('authenticated', c.oid, 'select')
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = any(%(schemas)s)
+   and (c.relkind in ('r', 'p') or (c.relkind in ('v', 'm') and c.oid in (select oid from deps)))
+ order by 1, 2
+"""
+
+_FUNCS = """
+select n.nspname, p.proname, p.pronargs, p.pronargdefaults, p.proretset,
+       coalesce(p.proargnames, '{}'), coalesce(p.proargmodes::text[], '{}'),
+       array(select format_type(t, null) from unnest(coalesce(p.proallargtypes, p.proargtypes::oid[])) t),
+       format_type(p.prorettype, null),
+       (select t.typrelid::int from pg_type t where t.oid = p.prorettype),
+       has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = any(%(schemas)s) and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
+   and not exists (select 1 from pg_depend d
+                    where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+ order by 1, 2
+"""
+
+
+def _composite_cols(conn: psycopg.Connection, relid: int) -> list[tuple[str, str]]:
+    return [(r[0], r[1]) for r in conn.execute(
+        "select attname, format_type(atttypid, atttypmod) from pg_attribute "
+        "where attrelid = %s and attnum > 0 and not attisdropped order by attnum", (relid,))]
+
+
+def _signature(conn: psycopg.Connection, row: tuple[Any, ...]) -> tuple[tuple[Arg, ...], tuple[tuple[str, str], ...]]:
+    proname, nargs, ndefaults = row[1], row[2], row[3]
+    names, modes, types, rettype, relid = list(row[5]), list(row[6]), list(row[7]), row[8], row[9]
+    modes = modes or ["i"] * len(types)
+    names = names + [""] * (len(types) - len(names))
+    ins = [(n, t) for n, m, t in zip(names, modes, types) if m in ("i", "b", "v")]
+    outs = [(n, t) for n, m, t in zip(names, modes, types) if m in ("o", "b", "t")]
+    if not outs:   # setof <table type>, or setof <scalar>
+        outs = _composite_cols(conn, relid) if relid else [(proname, rettype)]
+    first_default = nargs - ndefaults
+    return tuple(Arg(n, t, i >= first_default) for i, (n, t) in enumerate(ins)), tuple(outs)
+
+
+def chunk_shaped(out: tuple[tuple[str, str], ...]) -> bool:
+    return any(n == "id" or t in TEXT_TYPES for n, t in out)
+
+
+def discover(conn: psycopg.Connection, schemas: list[str] | None = None) -> Discovery:
+    schemas = schemas or exposed_schemas(conn)
+    d = Discovery()
+    for schema, rel, relkind, exposed in conn.execute(_RELS, {"table": CHUNK_TABLE, "schemas": schemas}):
+        qualified, kind = f"{schema}.{rel}", "table" if relkind in ("r", "p") else "view"
+        if (kind == "table" and rel != CHUNK_TABLE) or not exposed:
+            d.not_exposed.append(qualified)
+        else:
+            d.paths.append(Path(f"{kind}:{qualified}", kind, schema, rel))
+    for row in conn.execute(_FUNCS, {"schemas": schemas}).fetchall():
+        schema, proname, retset, exposed = row[0], row[1], row[4], row[10]
+        if not retset:
+            continue
+        qualified = f"{schema}.{proname}"
+        args, out = _signature(conn, row)
+        if not chunk_shaped(out):
+            d.ignored.append(qualified)
+        elif not exposed:
+            d.not_exposed.append(qualified)
+        elif not all(fillable(a) for a in args):
+            d.unprobed.append(qualified)
+        else:
+            d.paths.append(Path(f"rpc:{qualified}", "rpc", schema, proname, args, out))
+    return d
