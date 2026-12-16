@@ -63,7 +63,7 @@ def test_run_on_counts_an_unprobed_function(tmp_path):
     delete_document(conn, truth, deleted_doc())
     r = run.run_on("scratch", conn, server, truth, probes.FIXED_APP, [SqlTransport("sql", conn, server)],
                    0, False, tmp_path, "test")
-    assert r["discovery"]["unprobed"] == ["public.by_uuid"]
+    assert r["discovery"]["unprobed"] == ["public.v_cols_only", "public.by_uuid"]
     assert run.exit_code(r) == 3
 
 

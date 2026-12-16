@@ -95,7 +95,15 @@ def test_missing_chunk_table_raises():
 
 
 from leakyrag import manifest as M
-from rlsproof.discover import Arg, Path, _role, fill_args, fillable, ids_in_rows, query_kinds
+from rlsproof.discover import (
+    Arg,
+    Path,
+    _role,
+    fill_args,
+    fillable,
+    ids_in_rows,
+    query_kinds,
+)
 from rlsproof.seed import Section, Truth
 
 VEC = "extensions.vector"
