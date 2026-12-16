@@ -96,12 +96,12 @@ with the local password `postgres`), not as the superuser; only ingest and admin
 | `make db` | local `pgvector/pgvector:pg17` (image pinned by digest) on :5432 | Phase 0 |
 | `make test` | pytest | Phase 0 |
 | `make pgtap` | pgTAP on the local Supabase stack; run `supabase db start` first | week 1 |
-| `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean | Phase 0 |
-| `make bench` | every flaw form and twin, plus the leak bound -> `results/` | week 3 (built) |
+| `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean; N is per path and transport (`PROBES`, default 300) | Phase 0 |
+| `make bench` | every flaw form and twin, plus the leak bound per path and transport (`PROBES`, default 300) -> `results/` | week 3 (built) |
 | `make recall` | recall study -> `results/<date>-<sha>/` | Phase 0 (full study week 7) |
 | `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 (built) |
 | `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 (built) |
-| `make leakyrag-stack` | F04, and F05 on Supavisor, on a scratch Supabase stack | week 4 (built) |
+| `make leakyrag-stack` | flaw forms on PostgREST and Supavisor (both pool modes), plus F04 and F05, on a scratch Supabase stack; `STACK_SET=smoke\|all` (smoke writes `stack-smoke/`) | week 6 (built) |
 | `make baselines` | pinned Splinter, rlsgrid, SupaShield over the 13 database-layer flaws (15 forms, 13 twins) plus the fixed schema, on a scratch Supabase stack -> `results/<date>-<sha>/baselines/` | week 5 (built) |
 | `make verify-results` | recompute tables from raw rows; fail on drift | week 9 |
 | `make all` | everything above, in order | grows each week |
@@ -113,14 +113,14 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 | Part | Now (after week 4) | Target | Moved in |
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
-| Verifier | `rlsproof/` (probes, results, recall, run, seed, static_checks, stats) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
+| Verifier | `rlsproof/` (discover, identities, probes, results, recall, run, seed, static_checks, stats, transports) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
 | Fixed schema | `supabase/{config.jsonc,migrations/,tests/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
 | Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | `baselines/` (`run.py`, `run_splinter.py`, `run_rlsgrid.py`, `run_supashield.py`, `grid.py`, `common.py`, `pins.json`, `mapping.json`, `rlsgrid.toml`, `policy.yaml`, `overlay.sql`, `requirements-rlsgrid.txt`, `node/`); decision in `docs/decision-wk5.md` | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
 | Docs | `docs/flaws.md`, `docs/repro.md`, `docs/repro/` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
 | Plans | `docs/superpowers/{specs,plans}/` | same | — |
-| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py`, `tests/test_schema.py`, `tests/test_manifest.py`, `tests/test_probes.py`, `tests/test_selftest.py`, `tests/test_run_exit.py`, `tests/test_fixed_paths.py`, `tests/test_retrieval_rank.py`, `tests/test_attribution.py`, `tests/test_stack.py`, `supabase/tests/access_test.sql` | + pgTAP | Phase 0 on |
+| Tests | `tests/test_rls_proof.py`, `tests/test_layout.py`, `tests/test_results.py`, `tests/test_target_guard.py`, `tests/test_encoding.py`, `tests/test_schema.py`, `tests/test_manifest.py`, `tests/test_probes.py`, `tests/test_selftest.py`, `tests/test_run_exit.py`, `tests/test_fixed_paths.py`, `tests/test_retrieval_rank.py`, `tests/test_attribution.py`, `tests/test_stack.py`, `tests/test_discover.py`, `tests/test_transports.py`, `supabase/tests/access_test.sql` | + pgTAP | Phase 0 on |
 
 When a phase lands, update the "Now" column in the same commit.
 
@@ -239,10 +239,10 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 5 — baselines. Exit: make baselines writes grid.csv with no error cell, and docs/decision-wk5.md is committed.`
+`PHASE: 7 — Edge Function + answer-context probes; recall study. Exit: make bench and make recall produce committed results; two make recall runs agree within the stated tolerance.`
 
-Design: `docs/superpowers/specs/2026-12-16-week-5-baselines-design.md`.
-Next: week 5 — pinned baselines and the kill-point decision; see the roadmap week 5 row.
+Design: write the week 7 plan in `docs/superpowers/plans/` first.
+Next: week 7; see the roadmap week 7 row.
 
 Kill point (week 5): if baselines miss <= 2 of the 13 database-layer flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

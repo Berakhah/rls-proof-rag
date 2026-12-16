@@ -60,9 +60,14 @@ jobs:
           version: 3.6.0
       - run: uv sync --locked
       - run: make leakyrag-stack
+        env:
+          STACK_SET: ${{ github.event_name == 'pull_request' && 'smoke' || 'all' }}
+          PROBES: ${{ github.event_name == 'pull_request' && '50' || '300' }}
       - name: Job summary
         if: always()
-        run: cat results/*-"$(git rev-parse --short HEAD)"/stack/stack.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          SHA="$(git rev-parse --short HEAD)"
+          cat results/*-"$SHA"/stack*/stack.md results/*-"$SHA"/stack*/*/fixed.md >> "$GITHUB_STEP_SUMMARY"
 
   rls-proof:
     needs: lint
