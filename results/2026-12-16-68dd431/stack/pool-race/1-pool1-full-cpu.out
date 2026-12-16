@@ -1,0 +1,57 @@
+Starting database...
+Initialising schema...
+Seeding globals from roles.sql...
+Applying migration 20261215000000_foundation.sql...
+Applying migration 20261216000000_rag_app.sql...
+Stopped services: [supabase_inbucket_rls-proof-rag-leaky supabase_realtime_rls-proof-rag-leaky supabase_storage_rls-proof-rag-leaky supabase_pg_meta_rls-proof-rag-leaky supabase_studio_rls-proof-rag-leaky supabase_analytics_rls-proof-rag-leaky supabase_vector_rls-proof-rag-leaky]
+it 0: twin {'clean': 50} flaw {'leak': 50}
+it 1: twin {'clean': 50} flaw {'leak': 50}
+it 2: twin {'clean': 50} flaw {'leak': 50}
+it 3: twin {'clean': 50} flaw {'leak': 50}
+it 4: twin {'clean': 50} flaw {'leak': 50}
+it 5: twin {'clean': 50} flaw {'leak': 50}
+it 6: twin {'clean': 50} flaw {'leak': 50}
+it 7: twin {'clean': 50} flaw {'leak': 50}
+it 8: twin {'clean': 50} flaw {'leak': 50}
+it 9: twin {'clean': 50} flaw {'leak': 50}
+it 10: twin {'clean': 50} flaw {'leak': 50}
+it 11: twin {'clean': 50} flaw {'leak': 50}
+it 12: twin {'clean': 50} flaw {'leak': 50}
+it 13: twin {'clean': 50} flaw {'leak': 50}
+it 14: twin {'clean': 50} flaw {'leak': 50}
+it 15: twin {'clean': 50} flaw {'leak': 50}
+it 16: twin {'clean': 50} flaw {'leak': 50}
+it 17: twin {'clean': 50} flaw {'leak': 50}
+it 18: twin {'clean': 50} flaw {'leak': 50}
+it 19: twin {'clean': 50} flaw {'leak': 50}
+it 20: twin {'clean': 50} flaw {'leak': 50}
+it 21: twin {'clean': 50} flaw {'leak': 50}
+it 22: twin {'clean': 50} flaw {'leak': 50}
+it 23: twin {'clean': 50} flaw {'leak': 50}
+it 24: twin {'clean': 50} flaw {'leak': 50}
+it 25: twin {'clean': 50} flaw {'leak': 50}
+it 26: twin {'clean': 50} flaw {'leak': 50}
+it 27: twin {'clean': 50} flaw {'leak': 50}
+it 28: twin {'clean': 50} flaw {'leak': 50}
+it 29: twin {'clean': 50} flaw {'leak': 50}
+it 30: twin {'clean': 50} flaw {'leak': 50}
+it 31: twin {'clean': 50} flaw {'leak': 50}
+it 32: twin {'clean': 50} flaw {'leak': 50}
+it 33: twin {'clean': 50} flaw {'leak': 50}
+it 34: twin {'clean': 50} flaw {'leak': 50}
+it 35: twin {'clean': 50} flaw {'leak': 50}
+it 36: twin {'clean': 50} flaw {'leak': 50}
+it 37: twin {'clean': 50} flaw {'leak': 50}
+it 38: twin {'clean': 50} flaw {'leak': 50}
+it 39: twin {'clean': 50} flaw {'leak': 50}
+it 40: twin {'clean': 50} flaw {'leak': 50}
+it 41: twin {'clean': 50} flaw {'leak': 50}
+it 42: twin {'clean': 50} flaw {'leak': 50}
+it 43: twin {'clean': 50} flaw {'leak': 50}
+it 44: twin {'clean': 50} flaw {'leak': 50}
+it 45: twin {'clean': 50} flaw {'leak': 50}
+it 46: twin {'clean': 50} flaw {'leak': 50}
+it 47: twin {'clean': 50} flaw {'leak': 50}
+it 48: twin {'clean': 50} flaw {'leak': 50}
+it 49: twin {'clean': 50} flaw {'leak': 50}
+iterations with an invalid round: 0/50

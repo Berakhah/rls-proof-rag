@@ -1,0 +1,16 @@
+Starting database...
+Initialising schema...
+Seeding globals from roles.sql...
+Applying migration 20261215000000_foundation.sql...
+Applying migration 20261216000000_rag_app.sql...
+throttling supabase_pooler_rls-proof-rag-leaky
+supabase_pooler_rls-proof-rag-leaky
+Stopped services: [supabase_inbucket_rls-proof-rag-leaky supabase_realtime_rls-proof-rag-leaky supabase_storage_rls-proof-rag-leaky supabase_pg_meta_rls-proof-rag-leaky supabase_studio_rls-proof-rag-leaky supabase_analytics_rls-proof-rag-leaky supabase_vector_rls-proof-rag-leaky]
+overlap (pid_a, pid_b during A's txn, pid_b after): (354, 'blocked', 354)
+overlap (pid_a, pid_b during A's txn, pid_b after): (354, 'blocked', 354)
+overlap (pid_a, pid_b during A's txn, pid_b after): (354, 'blocked', 354)
+it 0: twin {'clean': 50} flaw {'leak': 50}
+it 1: twin {'clean': 50} flaw {'leak': 50}
+it 2: twin {'clean': 50} flaw {'leak': 50}
+it 3: twin {'clean': 50} flaw {'leak': 50}
+iterations with an invalid round: 0/4

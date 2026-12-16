@@ -153,7 +153,7 @@ Headline set F01–F12; extended set X01–X04 is kept from v0.1 and reported se
 | F02 | LR-02 | search view without security_invoker | View | have (`leakyrag/`) |
 | F03 | LR-07 | API role owns tables, RLS not forced | Direct SQL | have (`leakyrag/`) |
 | F04 | — | Edge Function uses service key, trusts body tenant_id | Edge Function | have (`leakyrag/`; Supabase stack) |
-| F05 | LR-09 | session-level SET of tenant on pooled connection | Pooler | have (`leakyrag/`; app pool; leaks through Supavisor with `default_pool_size` 1, larger pools not tested) |
+| F05 | LR-09 | session-level SET of tenant on pooled connection | Pooler | have (`leakyrag/`; app pool; leaks through Supavisor with one server connection, `default_pool_size` 0 (1 allows a second backend), larger pools not tested) |
 | F06 | LR-05 | policy reads raw_user_meta_data | Any | have (`leakyrag/`; `user_metadata`; recheck on real auth) |
 | F07 | LR-10 | isolation only via caller-supplied metadata filter | RPC | have (`leakyrag/`; two forms) |
 | F08 | — | full-text branch in a definer function | Hybrid RPC | have (`leakyrag/`) |
