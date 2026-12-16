@@ -65,6 +65,7 @@ class Form:
     id: str                    # "F01", "F06-helper", "F01-twin"
     flaw: str                  # "F01"
     twin: bool
+    path: str                  # the retrieval path this form is judged on
     sql: Path | None           # None for an app-layer form (settings only)
     settings: dict[str, Any]   # app-layer settings, e.g. {"claims_scope": "session"}
     findings: frozenset[str]   # what the verifier must report; empty for a twin
@@ -76,10 +77,11 @@ def flaws() -> list[dict[str, Any]]:
     return out
 
 
-def _form(fid: str, flaw: str, twin: bool, file: Path, findings: frozenset[str], static: frozenset[str]) -> Form:
+def _form(fid: str, flaw: str, twin: bool, path: str, file: Path, findings: frozenset[str],
+          static: frozenset[str]) -> Form:
     if file.suffix == ".json":
-        return Form(fid, flaw, twin, None, json.loads(file.read_text(encoding="utf-8")), findings, static)
-    return Form(fid, flaw, twin, file, {}, findings, static)
+        return Form(fid, flaw, twin, path, None, json.loads(file.read_text(encoding="utf-8")), findings, static)
+    return Form(fid, flaw, twin, path, file, {}, findings, static)
 
 
 def forms() -> dict[str, Form]:
@@ -87,6 +89,8 @@ def forms() -> dict[str, Form]:
     for f in flaws():
         d = FLAWS / f["dir"]
         for fid, spec in f["forms"].items():
-            out[fid] = _form(fid, f["id"], False, d / spec["file"], frozenset(f["findings"]), frozenset(spec["static"]))
-        out[f"{f['id']}-twin"] = _form(f"{f['id']}-twin", f["id"], True, d / f["twin"], frozenset(), frozenset())
+            out[fid] = _form(fid, f["id"], False, spec.get("path", f["path"]), d / spec["file"],
+                             frozenset(f["findings"]), frozenset(spec["static"]))
+        out[f"{f['id']}-twin"] = _form(f"{f['id']}-twin", f["id"], True, f["path"], d / f["twin"],
+                                       frozenset(), frozenset())
     return out

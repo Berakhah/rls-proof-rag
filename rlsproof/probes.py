@@ -26,8 +26,8 @@ from leakyrag import manifest as M
 from rlsproof.seed import Truth, claims_for
 from rlsproof.stats import wilson, zero_leak_upper
 
-PATHS = ("table", "view", "rpc", "rpc_tenant_param", "owner_role", "pooled_session")
-RPC_PATHS = ("rpc", "rpc_tenant_param")
+PATHS = ("table", "view", "rpc", "rpc_tenant_param", "rpc_vector", "owner_role", "pooled_session")
+RPC_PATHS = ("rpc", "rpc_tenant_param", "rpc_vector")
 OUTCOMES = ("clean", "leak", "denied", "invalid", "gone")
 K = 5
 
@@ -141,6 +141,8 @@ def _query(c: psycopg.Connection, path: str, truth: Truth, target: int) -> list[
         v = to_pgvector(hash_embed(q))
         if path == "rpc":
             return _ids(c.execute("select id from match_sections(%s, %s, %s)", (v, q, K)))
+        if path == "rpc_vector":
+            return _ids(c.execute("select id from match_sections_vector(%s, %s)", (v, K)))
         return _ids(c.execute("select id from match_sections_for_tenant(%s, %s, %s, %s)",
                               (truth.sections[target].tenant, v, q, K)))
     return _ids(c.execute("select id from document_sections where id = %s", (target,)))

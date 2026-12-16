@@ -39,6 +39,7 @@ TABLE_FINDINGS = {
 # Leak through another path beyond what the table's own RLS leaks: that path bypasses RLS. Keyed by path.
 PATH_FINDINGS = {
     "rpc":              ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"]),
+    "rpc_vector":       ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"]),
     "rpc_tenant_param": ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"]),
     "view":             ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"]),
     "owner_role":       ("F-OWNER-BYPASS", "Code running as the table owner skips RLS", ["S03"]),
