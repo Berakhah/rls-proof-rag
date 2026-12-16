@@ -1,4 +1,9 @@
-from baselines import grid
+import json
+from collections.abc import Callable
+
+import pytest
+
+from baselines import grid, run_rlsgrid, run_splinter, run_supashield
 from baselines.common import Finding, ToolResult
 
 MAP = {"objects": ["public.documents"], "splinter": ["definer_*"]}
@@ -67,3 +72,58 @@ def test_error_beats_inapplicable() -> None:
     skipped = ToolResult("splinter", "inapplicable")
     assert grid.cell("F01", MAP, skipped, bad, ok()) == "error"
     assert grid.cell("F01", MAP, ok(), skipped, bad) == "error"
+
+
+def test_splinter_rows_become_findings() -> None:
+    rows = [{"name": "security_definer_view", "level": "ERROR",
+             "metadata": {"schema": "public", "name": "section_catalog"}}]
+    assert run_splinter.normalize(rows)[0].key == ("splinter", "security_definer_view", "public.section_catalog")
+
+
+def rlsgrid_json(**over: object) -> str:
+    return json.dumps({"ok": True, "iterations": 200, "skipped": 0, "no_probes": False, "breaches": []} | over)
+
+
+def test_rlsgrid_breach_is_a_finding() -> None:
+    breach = {"actor_role": "anon", "schema": "public", "table": "documents", "operation": "SELECT"}
+    result = run_rlsgrid.parse(1, rlsgrid_json(breaches=[breach]))
+    assert result.findings[0].key == ("rlsgrid", "breach:SELECT:anon", "public.documents")
+
+
+@pytest.mark.parametrize("over", [{"skipped": 200}, {"iterations": 0, "no_probes": True}])
+def test_rlsgrid_that_probed_nothing_is_inapplicable(over: dict[str, object]) -> None:
+    assert run_rlsgrid.parse(0, rlsgrid_json(**over)).status == "inapplicable"
+
+
+@pytest.mark.parametrize("code,out", [(1, "Traceback"), (4, "Cannot connect"), (2, '{"ok": false}'), (0, "")])
+def test_rlsgrid_failure_is_error(code: int, out: str) -> None:
+    assert run_rlsgrid.parse(code, out).status == "error"
+
+
+AUDIT = """Security Audit Results:
+  Found 1 issue(s)
+
+CRITICAL: Tables with RLS DISABLED
+  Table: public.documents
+  Issue: x
+"""
+
+
+def test_supashield_audit_lint_and_test() -> None:
+    assert run_supashield.parse_audit(AUDIT)[0].key == ("supashield", "audit:tables-with-rls-disabled", "public.documents")
+    assert run_supashield.parse_audit("Security Audit Results:\n  No security issues found\n") == []
+    lint = json.dumps({"issues": [{"check_id": "ALWAYS_TRUE_USING", "policy": "public.documents.p", "severity": "CRITICAL"}]})
+    assert run_supashield.parse_lint(lint)[0].key == ("supashield", "lint:ALWAYS_TRUE_USING", "public.documents")
+    report = {"summary": {"total": 3, "skipped": 1}, "issues": [
+        {"table": "public.documents", "scenario": "revoked", "operation": "SELECT", "expected": "DENY",
+         "actual": "ALLOW", "severity": "CRITICAL"}]}
+    findings, probed, skipped, _ = run_supashield.parse_test(json.dumps(report))
+    assert (findings[0].check_id, probed, skipped) == ("leak:revoked:SELECT", 2, 1)
+
+
+@pytest.mark.parametrize("parser,out", [
+    (run_supashield.parse_audit, "boom"), (run_supashield.parse_lint, '{"error": "x"}'),
+    (run_supashield.parse_test, '{"error": "x"}')])
+def test_supashield_unreadable_output_raises(parser: Callable[[str], object], out: str) -> None:
+    with pytest.raises(ValueError):
+        parser(out)
