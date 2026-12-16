@@ -22,6 +22,8 @@ from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_LEAK, exit_code, run
 def own_path_errors(form: M.Form, report: dict[str, Any]) -> list[str]:
     """A form whose own path was never really probed proves nothing, however clean it looks."""
     covered = {c.get("transport", "sql") for c in report["probe_matrix"]}
+    if not covered & set(form.transports):
+        return [f"no cell on any of its transports {list(form.transports)} for its own path {form.path}"]
     errors = []
     for t in [t for t in form.transports if t in covered]:
         cells = [c["outcomes"] for c in report["probe_matrix"]

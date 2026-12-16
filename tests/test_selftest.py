@@ -56,3 +56,22 @@ def test_own_path_checked_on_each_covered_transport():
     assert selftest.own_path_errors(form, shim_only) == []   # stack transports not covered by a shim run
     stack = {"probe_matrix": [_cell(form.path, "postgrest", clean=3)]}
     assert selftest.own_path_errors(form, stack) == [f"no leak on its own path {form.path} on postgrest"]
+
+
+def test_a_twin_with_no_cells_at_all_is_not_clean():
+    twin = selftest.M.forms()["F01-twin"]
+    assert selftest.own_path_errors(twin, {"probe_matrix": []}) == [
+        f"no cell on any of its transports {list(twin.transports)} for its own path {twin.path}"]
+
+
+def test_a_report_covering_only_unlisted_transports_is_an_error():
+    form = replace(selftest.M.forms()["F01"], transports=("sql",))
+    report = {"probe_matrix": [_cell(form.path, "postgrest", leak=1)]}
+    assert selftest.own_path_errors(form, report) == [
+        f"no cell on any of its transports ['sql'] for its own path {form.path}"]
+
+
+def test_transport_covered_by_other_paths_only_is_no_valid_probe():
+    form = selftest.M.forms()["F01"]
+    report = {"probe_matrix": [_cell("view:public.other", "sql", leak=1)]}
+    assert selftest.own_path_errors(form, report) == [f"no valid probe on its own path {form.path} on sql"]
