@@ -1,6 +1,6 @@
 # Decision record, week 5: the kill point
 
-Date: 2026-12-16. Status: **Pending: the project owner decides.**
+Date: 2026-12-16. Status: **Decided: Option A (continue the verifier build).**
 
 Results folder: [`results/2026-12-16-e9fd7ff/baselines/`](../results/2026-12-16-e9fd7ff/baselines/).
 Every number below comes from a file in that folder. Each one has a link.
