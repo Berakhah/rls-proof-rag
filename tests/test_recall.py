@@ -102,3 +102,40 @@ def test_csv_round_trip(tmp_path):
     cells = R.summarize(rows, {"tiny": 200}, {("tiny", "partial_rls"): False}, seed=1, resamples=50)
     R.write_csv(tmp_path / "recall.csv", cells)
     assert R.read_csv(tmp_path / "recall.csv") == cells
+
+
+def test_explain_summary_needs_buffers():
+    with pytest.raises(ValueError, match="Buffers"):
+        R.explain_summary("Limit\nExecution Time: 1.5 ms\n")
+
+
+def test_require_gated_cells():
+    def cells(tenants):
+        return [{"tenant": t, "setting": R.GATED} for t in tenants]
+    R._require_gated_cells(cells(["tiny", "small", "large"]))
+    with pytest.raises(RuntimeError, match="small"):
+        R._require_gated_cells(cells(["tiny", "large"]) + [{"tenant": "small", "setting": "ef40"}])
+
+
+def test_run_on_a_small_bench(tmp_path):
+    import json
+
+    from app.db import connect
+    out = tmp_path / "out"
+    r = R.run(out, dbname="rlsp_bench_test", n_rows=2000, n_queries=5, passes=1, cache_dir=tmp_path / "cache")
+    settings = {"ef40", "ef200", "iterative", "partial_rls", "partial_literal"}
+    for label in ("tiny", "small", "large"):
+        assert {c["setting"] for c in r["cells"] if c["tenant"] == label} == settings
+        assert label in r["explain"] and (out / "explain" / f"{label}.txt").exists()
+        assert r["for_tenant_short"][label]["queries"] == 5
+    assert {c["index_used"] for c in r["cells"] if c["setting"] in R.PARTIAL} <= {"yes", "no"}
+    assert any(c["tenant"] == "all" and c["setting"] == "unfiltered" for c in r["cells"])
+    assert isinstance(r["gate_failures"], list)
+    assert R.read_csv(out / "recall.csv") == r["cells"]
+    rows = [json.loads(line) for line in (out / "recall.jsonl").read_text(encoding="utf-8").splitlines()]
+    with connect("rlsp_bench_test") as c:
+        owner = dict(c.execute("select id, tenant_id from document_sections").fetchall())
+    label_of = {t: label for t, (label, _) in R.BENCH_TENANTS.items()}
+    for row in rows:
+        if row["tenant"] != "all":           # RLS: a tenant never gets another tenant's row
+            assert {label_of.get(owner[i]) for i in row["got"]} <= {row["tenant"]}
