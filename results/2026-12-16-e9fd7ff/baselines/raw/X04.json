@@ -1,0 +1,518 @@
+{
+  "splinter": {
+    "tool": "splinter",
+    "status": "ok",
+    "findings": [
+      {
+        "tool": "splinter",
+        "check_id": "unused_index",
+        "object": "public.document_sections",
+        "level": "INFO",
+        "raw": {
+          "name": "unused_index",
+          "title": "Unused Index",
+          "level": "INFO",
+          "facing": "EXTERNAL",
+          "categories": [
+            "PERFORMANCE"
+          ],
+          "description": "Detects if an index has never been used and may be a candidate for removal.",
+          "detail": "Index \\`document_sections_fts\\` on table \\`public.document_sections\\` has not been used",
+          "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index",
+          "metadata": {
+            "name": "document_sections",
+            "type": "table",
+            "schema": "public"
+          },
+          "cache_key": "unused_index_public_document_sections_document_sections_fts"
+        }
+      },
+      {
+        "tool": "splinter",
+        "check_id": "unused_index",
+        "object": "public.document_sections",
+        "level": "INFO",
+        "raw": {
+          "name": "unused_index",
+          "title": "Unused Index",
+          "level": "INFO",
+          "facing": "EXTERNAL",
+          "categories": [
+            "PERFORMANCE"
+          ],
+          "description": "Detects if an index has never been used and may be a candidate for removal.",
+          "detail": "Index \\`document_sections_tenant\\` on table \\`public.document_sections\\` has not been used",
+          "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index",
+          "metadata": {
+            "name": "document_sections",
+            "type": "table",
+            "schema": "public"
+          },
+          "cache_key": "unused_index_public_document_sections_document_sections_tenant"
+        }
+      },
+      {
+        "tool": "splinter",
+        "check_id": "unused_index",
+        "object": "public.documents",
+        "level": "INFO",
+        "raw": {
+          "name": "unused_index",
+          "title": "Unused Index",
+          "level": "INFO",
+          "facing": "EXTERNAL",
+          "categories": [
+            "PERFORMANCE"
+          ],
+          "description": "Detects if an index has never been used and may be a candidate for removal.",
+          "detail": "Index \\`documents_tenant\\` on table \\`public.documents\\` has not been used",
+          "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index",
+          "metadata": {
+            "name": "documents",
+            "type": "table",
+            "schema": "public"
+          },
+          "cache_key": "unused_index_public_documents_documents_tenant"
+        }
+      },
+      {
+        "tool": "splinter",
+        "check_id": "unused_index",
+        "object": "public.documents",
+        "level": "INFO",
+        "raw": {
+          "name": "unused_index",
+          "title": "Unused Index",
+          "level": "INFO",
+          "facing": "EXTERNAL",
+          "categories": [
+            "PERFORMANCE"
+          ],
+          "description": "Detects if an index has never been used and may be a candidate for removal.",
+          "detail": "Index \\`documents_owner\\` on table \\`public.documents\\` has not been used",
+          "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index",
+          "metadata": {
+            "name": "documents",
+            "type": "table",
+            "schema": "public"
+          },
+          "cache_key": "unused_index_public_documents_documents_owner"
+        }
+      },
+      {
+        "tool": "splinter",
+        "check_id": "unused_index",
+        "object": "public.memberships",
+        "level": "INFO",
+        "raw": {
+          "name": "unused_index",
+          "title": "Unused Index",
+          "level": "INFO",
+          "facing": "EXTERNAL",
+          "categories": [
+            "PERFORMANCE"
+          ],
+          "description": "Detects if an index has never been used and may be a candidate for removal.",
+          "detail": "Index \\`memberships_tenant\\` on table \\`public.memberships\\` has not been used",
+          "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index",
+          "metadata": {
+            "name": "memberships",
+            "type": "table",
+            "schema": "public"
+          },
+          "cache_key": "unused_index_public_memberships_memberships_tenant"
+        }
+      },
+      {
+        "tool": "splinter",
+        "check_id": "unused_index",
+        "object": "public.document_sections",
+        "level": "INFO",
+        "raw": {
+          "name": "unused_index",
+          "title": "Unused Index",
+          "level": "INFO",
+          "facing": "EXTERNAL",
+          "categories": [
+            "PERFORMANCE"
+          ],
+          "description": "Detects if an index has never been used and may be a candidate for removal.",
+          "detail": "Index \\`document_sections_embedding_hnsw\\` on table \\`public.document_sections\\` has not been used",
+          "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index",
+          "metadata": {
+            "name": "document_sections",
+            "type": "table",
+            "schema": "public"
+          },
+          "cache_key": "unused_index_public_document_sections_document_sections_embedding_hnsw"
+        }
+      }
+    ],
+    "probed": 1,
+    "skipped": 0,
+    "error": "",
+    "skip_reasons": []
+  },
+  "supashield": {
+    "tool": "supashield",
+    "status": "ok",
+    "findings": [
+      {
+        "tool": "supashield",
+        "check_id": "lint:ALWAYS_TRUE_USING",
+        "object": "public.document_sections",
+        "level": "CRITICAL",
+        "raw": {
+          "severity": "CRITICAL",
+          "check_id": "ALWAYS_TRUE_USING",
+          "policy": "public.document_sections.sections_public_demo",
+          "issue": "USING expression is literally 'true' - allows unrestricted access",
+          "expression": "true",
+          "fix": "Add proper row filtering, e.g., USING (auth.uid() = user_id)"
+        }
+      },
+      {
+        "tool": "supashield",
+        "check_id": "lint:NO_AUTH_UID_CHECK",
+        "object": "public.document_sections",
+        "level": "HIGH",
+        "raw": {
+          "severity": "HIGH",
+          "check_id": "NO_AUTH_UID_CHECK",
+          "policy": "public.document_sections.sections_read",
+          "issue": "SELECT policy doesn't verify user identity",
+          "expression": "(EXISTS ( SELECT 1\n   FROM documents d\n  WHERE (d.id = document_sections.document_id)))",
+          "fix": "Consider adding auth.uid() check if this table contains user data"
+        }
+      }
+    ],
+    "probed": 0,
+    "skipped": 80,
+    "error": "",
+    "skip_reasons": [
+      {
+        "part": "test",
+        "status": "inapplicable",
+        "reason": "probe errored",
+        "total": 80,
+        "skipped": 60,
+        "errored": 3,
+        "passed": 17
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.document_sections",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.documents",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.documents",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"documents_pkey\""
+      },
+      {
+        "table": "public.memberships",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "SELECT",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "UPDATE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.memberships",
+        "operation": "DELETE",
+        "reason": "NOT_NULL: Required column could not be auto-filled"
+      },
+      {
+        "table": "public.tenants",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "SELECT",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "UPDATE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      },
+      {
+        "table": "public.tenants",
+        "operation": "DELETE",
+        "reason": "SEED_FAILED: duplicate key value violates unique constraint \"tenants_pkey\""
+      }
+    ]
+  },
+  "rlsgrid": {
+    "tool": "rlsgrid",
+    "status": "inapplicable",
+    "findings": [],
+    "probed": 0,
+    "skipped": 300,
+    "error": "",
+    "skip_reasons": [
+      [
+        "no target row on this table",
+        300
+      ]
+    ]
+  }
+}
