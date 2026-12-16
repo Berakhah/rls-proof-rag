@@ -79,3 +79,56 @@ def test_schemas_come_from_the_authenticator_role(found):
 def test_missing_chunk_table_raises():
     with connect(DB) as c, pytest.raises(ValueError, match="document_sections not found"):
         discover(c, schemas=["nonexistent"])
+
+
+from leakyrag import manifest as M
+from rlsproof.discover import Arg, Path, fill_args, fillable, ids_in_rows, query_kinds
+from rlsproof.seed import Section, Truth
+
+VEC = "extensions.vector"
+
+
+def _truth() -> Truth:
+    t = Truth()
+    t.sections = {1: Section(1, 1, 1, "rlsp-canary-aaaa"),
+                  2: Section(2, M.misfiled().stored_under, 2, "rlsp-canary-bbbb", misfiled=True)}
+    return t
+
+
+def _rpc(*args: Arg) -> Path:
+    return Path("rpc:public.f", "rpc", "public", "f", args, (("id", "bigint"),))
+
+
+def test_fill_tenant_filter_and_count_with_default():
+    p = _rpc(Arg("p_tenant_id", "bigint", False), Arg("query_embedding", VEC, False),
+             Arg("filter", "jsonb", False), Arg("match_count", "integer", True), Arg("extra", "integer", True))
+    got = fill_args(p, _truth(), 1, k=5)
+    assert got["p_tenant_id"] == 1
+    assert got["filter"] == {"tenant_id": 1}
+    assert got["match_count"] == 5          # a count name gets K even with a default
+    assert "extra" not in got               # any other defaulted argument is left out
+    assert got["query_embedding"].startswith("[")
+
+
+def test_misfiled_chunk_uses_the_tenant_it_is_stored_under():
+    p = _rpc(Arg("p_tenant_id", "bigint", False), Arg("query_text", "text", False))
+    t = _truth()
+    assert fill_args(p, t, 2, k=5)["p_tenant_id"] == t.docs[M.misfiled().stored_under].tenant
+
+
+@pytest.mark.parametrize(("arg", "ok"), [
+    (Arg("owner", "uuid", False), False), (Arg("x", "integer", False), False),
+    (Arg("x", "uuid", True), True), (Arg("p_tenant_id", "bigint", False), True), (Arg("q", "text", False), True)])
+def test_fillable(arg, ok):
+    assert fillable(arg) is ok
+
+
+def test_query_kinds():
+    assert query_kinds(_rpc(Arg("q", "text", False))) == {"text"}
+    assert query_kinds(_rpc(Arg("v", VEC, False), Arg("q", "text", False))) == {"vector", "text"}
+    assert query_kinds(Path("table:public.document_sections", "table")) == frozenset()
+
+
+def test_ids_from_id_column_and_canary_scan():
+    rows = [{"id": 1, "content": "x"}, {"title": "has rlsp-canary-bbbb inside"}]
+    assert ids_in_rows(rows, _truth()) == {1, 2}

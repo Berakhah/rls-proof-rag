@@ -11,6 +11,10 @@ from typing import Any
 
 import psycopg
 
+from app.embed import hash_embed, to_pgvector
+from leakyrag import manifest as M
+from rlsproof.seed import Truth
+
 TEXT_TYPES = frozenset({"text", "character varying", "character"})
 INT_TYPES = frozenset({"integer", "bigint", "smallint"})
 CHUNK_TABLE = "document_sections"
@@ -45,8 +49,84 @@ class Discovery:
     not_exposed: list[str] = field(default_factory=list)   # no API role can reach it, or another table
 
 
-def fillable(a: Arg) -> bool:   # Task 2 replaces this with the full argument table
-    return a.has_default or a.type.split(".")[-1].startswith("vector") or a.type in TEXT_TYPES or a.type in INT_TYPES
+COUNT_NAMES = frozenset({"k", "match_count", "limit", "count", "top_k", "n"})
+
+
+def _is_vector(a: Arg) -> bool:
+    return a.type.split(".")[-1].startswith("vector")
+
+
+def _role(a: Arg) -> str | None:
+    """Which value an argument gets, or None when it cannot be filled (spec: Argument filling)."""
+    if _is_vector(a):
+        return "vector"
+    if a.type in TEXT_TYPES:
+        return "text"
+    if a.type in INT_TYPES and a.name in COUNT_NAMES:
+        return "count"
+    if a.type in INT_TYPES and "tenant" in a.name:
+        return "tenant"
+    if a.type == "jsonb" and ("filter" in a.name or "metadata" in a.name):
+        return "filter"
+    return None
+
+
+def fillable(a: Arg) -> bool:
+    return a.has_default or _role(a) is not None
+
+
+def _attack_tenant(truth: Truth, target: int) -> int:
+    """The tenant the attacker names: for a misfiled chunk (F09), the tenant it is stored under."""
+    s = truth.sections[target]
+    return truth.docs[M.misfiled().stored_under].tenant if s.misfiled else s.tenant
+
+
+def fill_args(path: Path, truth: Truth, target: int, k: int) -> dict[str, Any]:
+    if path.kind in ("table", "view"):
+        return {"id": target}
+    canary = truth.sections[target].canary or ""
+    out: dict[str, Any] = {}
+    for a in path.args:
+        role = _role(a)
+        if a.has_default and role != "count":
+            continue                                   # left out: the function's own default applies
+        if role is None:
+            raise ValueError(f"{path.name}: argument {a.name} ({a.type}) cannot be filled")
+        if role == "vector":
+            out[a.name] = to_pgvector(hash_embed(canary))
+        elif role == "text":
+            out[a.name] = canary
+        elif role == "count":
+            out[a.name] = k
+        elif role == "tenant":
+            out[a.name] = _attack_tenant(truth, target)
+        else:
+            out[a.name] = {"tenant_id": _attack_tenant(truth, target)}
+    return out
+
+
+def query_kinds(path: Path) -> frozenset[str]:
+    if path.kind == "context":
+        return frozenset({"vector", "text"})
+    return frozenset(r for a in path.args
+                     if not a.has_default and (r := _role(a)) in ("vector", "text"))
+
+
+def ids_in_rows(rows: list[dict[str, Any]], truth: Truth) -> set[int]:
+    """`id` values are section ids; every text value is scanned for canary tokens.
+
+    shortcut: a function returning document ids in a column named `id` is read as section ids;
+    the twins' 0-false-positive exit catches it; upgrade to column provenance if a real schema hits it.
+    """
+    by_canary = {s.canary: s.id for s in truth.canary_sections() if s.canary}
+    found: set[int] = set()
+    for row in rows:
+        if isinstance(row.get("id"), int):
+            found.add(row["id"])
+        for v in row.values():
+            if isinstance(v, str):
+                found |= {sid for c, sid in by_canary.items() if c in v}
+    return found
 
 
 _ROLE_SCHEMAS = """

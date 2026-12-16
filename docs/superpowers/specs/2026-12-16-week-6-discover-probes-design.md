@@ -53,7 +53,7 @@ The probe target is a section the identity may not read. Its canary text is the 
 
 | Argument | Value |
 |---|---|
-| `vector(n)` | `hash_embed(canary)`; not fillable if `n` ≠ 384 |
+| `vector(n)` | `hash_embed(canary)` (384 dims). Function arguments keep no typmod in `pg_proc`, so another `n` fails at call time: exit 4 with Postgres's message. |
 | `text`, `varchar` | the canary text |
 | integer type named `k`, `match_count`, `limit`, `count`, `top_k` or `n` | K (5), even when it has a default (the validator checks top-K) |
 | integer type whose name contains `tenant` | the target's tenant (the attacker's move: catches F07's `match_sections_for_tenant` form) |
