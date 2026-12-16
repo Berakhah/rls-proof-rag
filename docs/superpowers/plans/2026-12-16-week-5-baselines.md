@@ -106,7 +106,7 @@ git commit -m "chore(baselines): pin the three tools; record week 5 rules"
 - Modify: `pyproject.toml` (`files = ["rlsproof", "leakyrag", "baselines"]`; add `"baselines"` to `known-first-party`)
 
 **Interfaces:**
-- Produces: `Finding(tool, check_id, object, level, raw)`; `ToolResult(tool, status, findings, probed, skipped, error)`; `cell(flaw, mapping, base, flawed, twin) -> str`; `missed(cells: dict[tuple[str, str, str], str]) -> tuple[list[str], bool]` keyed `(flaw, form, tool)`, returning (missed flaw ids, blocked).
+- Produces: `Finding(tool, check_id, object, level, raw)`; `ToolResult(tool, status, findings, probed, skipped, error, skip_reasons)`; `cell(flaw, mapping, base, flawed, twin) -> str`; `missed(cells: dict[tuple[str, str, str], str]) -> tuple[list[str], bool]` keyed `(flaw, form, tool)`, returning (missed flaw ids, blocked).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -199,6 +199,7 @@ class ToolResult:
     probed: int = 0
     skipped: int = 0
     error: str = ""
+    skip_reasons: list[Any] = field(default_factory=list)
 ```
 
 `baselines/grid.py`:
@@ -309,7 +310,7 @@ def test_supashield_audit_lint_and_test() -> None:
     report = {"summary": {"total": 3, "skipped": 1}, "issues": [
         {"table": "public.documents", "scenario": "revoked", "operation": "SELECT", "expected": "DENY",
          "actual": "ALLOW", "severity": "CRITICAL"}]}
-    findings, probed, skipped = run_supashield.parse_test(json.dumps(report))
+    findings, probed, skipped, _ = run_supashield.parse_test(json.dumps(report))
     assert (findings[0].check_id, probed, skipped) == ("leak:revoked:SELECT", 2, 1)
 
 
@@ -413,7 +414,8 @@ def parse(code: int, stdout: str) -> ToolResult:
     findings = [Finding("rlsgrid", f"breach:{b['operation']}:{b['actor_role']}", f"{b['schema']}.{b['table']}",
                         "ERROR", b) for b in breaches]
     status = "inapplicable" if iterations == skipped else "ok"
-    return ToolResult("rlsgrid", status, findings, probed=iterations - skipped, skipped=skipped)
+    return ToolResult("rlsgrid", status, findings, probed=iterations - skipped, skipped=skipped,
+                      skip_reasons=list(data.get("skip_reasons", {}).items()))
 
 
 def run(dsn: str, exe: str) -> ToolResult:
@@ -478,7 +480,7 @@ def parse_lint(stdout: str) -> list[Finding]:
             for i in _json(stdout, "issues")["issues"]]
 
 
-def parse_test(stdout: str) -> tuple[list[Finding], int, int]:
+def parse_test(stdout: str) -> tuple[list[Finding], int, int, list[Any]]:
     data = _json(stdout, "summary")
     findings = []
     for i in data["issues"]:
@@ -487,7 +489,7 @@ def parse_test(stdout: str) -> tuple[list[Finding], int, int]:
         kind = "leak" if i["actual"] == "ALLOW" else "mismatch"
         findings.append(Finding("supashield", f"{kind}:{i['scenario']}:{i['operation']}", i["table"], i["severity"], i))
     total, skipped = data["summary"]["total"], data["summary"]["skipped"]
-    return findings, total - skipped, skipped
+    return findings, total - skipped, skipped, data.get("skipped", [])
 
 
 def run(dsn: str, cli: str) -> ToolResult:
@@ -505,9 +507,10 @@ def run(dsn: str, cli: str) -> ToolResult:
                 return p.stdout
 
             findings = parse_audit(call("audit")) + parse_lint(call("lint", "--json"))
-            tested, probed, skipped = parse_test(call("test", "--json"))
+            tested, probed, skipped, reasons = parse_test(call("test", "--json"))
         # audit and lint always look at the schema, so the tool is never fully inapplicable
-        return ToolResult("supashield", "ok", findings + tested, probed=probed, skipped=skipped)
+        return ToolResult("supashield", "ok", findings + tested, probed=probed, skipped=skipped,
+                          skip_reasons=reasons)
     except Exception as e:  # noqa: BLE001 - any failure is an error cell, never a clean one
         return ToolResult("supashield", "error", error=f"{type(e).__name__}: {e}")
 ```
@@ -754,7 +757,7 @@ uv run python -m baselines.run --fixed-only
 
 Expected: exit 0 and `raw/fixed.json` with a status and probe counts for each tool. An `error` here is a runner bug or an incompatibility: fix the runner (never the config, to make a tool find more) and rerun.
 
-- [ ] **Step 7: STOP — report to the user.** Show each tool's status, probed and skipped counts and skip reasons. If rlsgrid is `inapplicable` or SupaShield skipped its `SELECT` probes, ask the user to choose before Task 5:
+- [ ] **Step 7: STOP — report to the user.** Show each tool's status, probed and skipped counts and `skip_reasons` from `raw/fixed.json`. If rlsgrid is `inapplicable` or SupaShield skipped its `SELECT` probes, ask the user to choose before Task 5:
   - **A. Count as is:** the tools cannot test this schema, and the decision doc says so with the counts.
   - **B. Fairness run:** add a UUID-id variant of the schema, seed and flaws, so both tools can probe (a separate plan, written before any flawed run).
 
