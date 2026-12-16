@@ -12,13 +12,21 @@ def new_findings(run: ToolResult, base: ToolResult) -> list[Finding]:
     return [f for f in run.findings if f.key not in seen]
 
 
+def _test_part_missing(*runs: ToolResult) -> bool:
+    return any(isinstance(s, dict) and s.get("part") == "test" and s.get("status") == "inapplicable"
+               for r in runs for s in r.skip_reasons)
+
+
 def cell(flaw: str, mapping: dict[str, Any], base: ToolResult, flawed: ToolResult, twin: ToolResult) -> str:
     if any(r.status == "error" for r in (base, flawed, twin)):
         return "error"
     if any(r.status == "inapplicable" for r in (base, flawed, twin)):
         return "inapplicable"
     on_twin = {f.key for f in twin.findings}
-    on_objects = [f for f in new_findings(flawed, base) if f.object in mapping["objects"]]
+    # behavioural supashield findings are comparable only if the test part ran on all three runs; else dropped
+    no_test = _test_part_missing(base, flawed, twin)
+    on_objects = [f for f in new_findings(flawed, base) if f.object in mapping["objects"]
+                  and not (no_test and f.tool == "supashield" and f.check_id.startswith(("leak:", "mismatch:")))]
     if any(f.key not in on_twin and any(fnmatchcase(f.check_id, p) for p in mapping.get(f.tool, []))
            for f in on_objects):
         return "caught"

@@ -169,3 +169,22 @@ def test_untested_counts_only_mapped_tools() -> None:
     assert unt == ["F02", "F07"]
     tested = [m for m in missed if m not in unt]
     assert tested == ["F03"] and sorted(tested + unt) == missed
+
+
+def sup(*findings: Finding, test_ran: bool = True) -> ToolResult:
+    part = [] if test_ran else [{"part": "test", "status": "inapplicable", "reason": "probe errored"}]
+    return ToolResult("supashield", "ok", list(findings), skip_reasons=part)
+
+
+def leak() -> Finding:
+    return Finding("supashield", "leak:A:SELECT", "public.documents", "ERROR", {})
+
+
+SMAP = {"objects": ["public.documents"], "supashield": ["leak:*:SELECT"]}
+
+
+def test_supashield_leak_needs_the_test_part_on_all_three_runs() -> None:
+    assert grid.cell("F10", SMAP, sup(), sup(leak()), sup()) == "caught"
+    for runs in ((sup(test_ran=False), sup(leak()), sup()), (sup(), sup(leak()), sup(test_ran=False)),
+                 (sup(), sup(leak(), test_ran=False), sup())):
+        assert grid.cell("F10", SMAP, *runs) != "caught"
