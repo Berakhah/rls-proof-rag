@@ -19,6 +19,10 @@ the kill-point call in `docs/decision-wk5.md`.
 | D5 | Each tool is pinned. Splinter: commit `cc529aa`. rlsgrid (`matte97p/rlsgrid`): PyPI `0.5.7`, wheel sha256 `ccf5992c34bbf65377fde09f74b2396234d9cd521d40f86307f739ae38f9083d`. SupaShield: npm `0.3.0`, commit `ab01656` | Rule 6. Checked against GitHub, PyPI and npm on 2026-12-16 |
 | D6 | Out of scope: running baselines in CI, and making any tool catch more | First run is local; the aim is to measure, not to help the baselines |
 | D7 | Commands run: `splinter.sql`; `rlsgrid check`; `supashield audit`, `lint` and `test`. A catch from any of them counts for that tool | The command set is fixed before the results are seen |
+| D8 | Each scan sees the fixed schema + verifier owner overlay + the form + the manifest seed; the baseline run is the same without the form | F09 and X03 exist only with rows; F03 and F01 need the overlay |
+| D9 | A behavioural catch is a reported forbidden `SELECT` on a flaw object. Write breaches are `wrong-reason` | Every flaw here is a read flaw |
+| D10 | A tool that skips every probe is `inapplicable`: not a catch, not an `error`, reported with counts | A vacuous clean run is not evidence |
+| D11 | F06 and F07 are caught only if every form is caught | A missed form still leaks. Chosen by the user |
 
 ## Layout
 

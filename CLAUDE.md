@@ -238,10 +238,10 @@ the nearest one; don't silently drop the step.
 ## 12. Current phase
 
 Update this line at the start of each phase, together with the §5 "Now" column:
-`PHASE: 4 — remaining flaws. Exit: make leakyrag-selftest passes for every kept flaw that runs on plain Postgres, and their twins; make leakyrag-stack passes for F04 and records the F05 Supavisor result; every dropped flaw is recorded with its reason; make lint, make test, make bench, make probe TARGET=fixed, make e2e and make pgtap pass locally and in CI.`
+`PHASE: 5 — baselines. Exit: make baselines writes grid.csv with no error cell, and docs/decision-wk5.md is committed.`
 
-Design: `docs/superpowers/specs/2026-12-16-week-4-flaws-design.md`.
+Design: `docs/superpowers/specs/2026-12-16-week-5-baselines-design.md`.
 Next: week 5 — pinned baselines and the kill-point decision; see the roadmap week 5 row.
 
-Kill point (week 5): if baselines miss <= 2 flaws, stop the verifier build, publish LeakyRAG
+Kill point (week 5): if baselines miss <= 2 of the 13 database-layer flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

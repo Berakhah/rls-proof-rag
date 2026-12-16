@@ -592,4 +592,4 @@ Each week starts by writing `docs/superpowers/plans/<date>-week-N-<topic>.md` wi
 | 9 | Write-up generated from `results/`; charts; demo video; Upwork demand test | every number in the write-up links to a results file; `make verify-results` green | article-writing, dataviz, simple-english |
 | 10 | 2 pilot runs with written permission; offers published | pilot reports delivered privately; portfolio item live | `ecc:opensource-sanitizer`, upwork-small-jobs |
 
-Kill point (end of week 5): if the baselines miss ≤ 2 flaws, stop the verifier build, publish LeakyRAG as a benchmark, and move weeks 6–10 to deletion and revocation probes (Option 2), starting from X01 and X03.
+Kill point (end of week 5): if baselines miss ≤ 2 of the 13 database-layer flaws, stop the verifier build, publish LeakyRAG as a benchmark, and move weeks 6–10 to deletion and revocation probes (Option 2), starting from X01 and X03.
