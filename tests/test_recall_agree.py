@@ -45,3 +45,55 @@ def test_main_exit_codes(tmp_path):
     with pytest.raises(SystemExit) as e:
         A.main([str(tmp_path / "a"), str(tmp_path / "missing")])
     assert e.value.code == 4
+
+
+def _full(c):
+    """A cell with every CSV field, so write_csv output reads back."""
+    return {**dict.fromkeys(R.CSV_FIELDS, 0.0), "rows": 200, "queries": 10, "index_used": "", **c}
+
+
+def _runs(tmp_path, a, b):
+    for d, cells in (("a", a), ("b", b)):
+        (tmp_path / d).mkdir()
+        R.write_csv(tmp_path / d / "recall.csv", [_full(c) for c in cells])
+    return str(tmp_path / "a"), str(tmp_path / "b")
+
+
+def test_nan_is_bad_input_exit_4(tmp_path):
+    a, b = _runs(tmp_path, [_c("tiny", "ef40", 0.6, float("nan"), 0.65), RUN[1]], RUN)
+    with pytest.raises(SystemExit) as e:
+        A.main([a, b])
+    assert e.value.code == 4
+
+
+def test_duplicate_cell_is_bad_input_exit_4(tmp_path):
+    a, b = _runs(tmp_path, RUN + [RUN[0]], RUN)
+    with pytest.raises(SystemExit) as e:
+        A.main([a, b])
+    assert e.value.code == 4
+
+
+def test_malformed_row_is_bad_input_exit_4(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    (tmp_path / "a" / "recall.csv").write_text("tenant,setting\ntiny,iterative\n", encoding="utf-8")
+    R.write_csv(tmp_path / "b" / "recall.csv", [_full(c) for c in RUN])
+    with pytest.raises(SystemExit) as e:
+        A.main([str(tmp_path / "a"), str(tmp_path / "b")])
+    assert e.value.code == 4
+
+
+def test_outside_tolerance_exit_1_prints_problem(tmp_path, capsys):
+    a, b = _runs(tmp_path, RUN, [_c("tiny", "ef40", 0.70, 0.6, 0.8), RUN[1]])
+    with pytest.raises(SystemExit) as e:
+        A.main([a, b])
+    assert e.value.code == 1
+    out = capsys.readouterr().out
+    assert out.splitlines()[0].startswith("tiny/ef40")
+    assert out.splitlines()[-1].startswith("disagree")
+
+
+def test_difference_equal_to_tolerance_agrees():
+    a = [_c("tiny", "iterative", 0.5, 0.5, 0.75)]     # tolerance 0.125
+    b = [_c("tiny", "iterative", 0.625, 0.5, 0.75)]   # difference 0.125, exact in binary
+    assert A.compare(a, b) == []

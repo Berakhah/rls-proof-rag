@@ -9,6 +9,7 @@ Exit 0 agree, 1 disagree, 4 unreadable input.
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,9 +17,21 @@ from typing import Any
 from rlsproof.recall import read_csv, recall_gate
 
 
+def _index(cells: list[dict[str, Any]], run: str) -> dict[tuple[str, str], dict[str, Any]]:
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for c in cells:
+        key = (c["tenant"], c["setting"])
+        if key in out:
+            raise ValueError(f"{run}: duplicate cell {key[0]}/{key[1]}")
+        for k, v in c.items():
+            if isinstance(v, float) and not math.isfinite(v):
+                raise ValueError(f"{run}: {key[0]}/{key[1]} has non-finite {k}")
+        out[key] = c
+    return out
+
+
 def compare(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[str]:
-    ka = {(c["tenant"], c["setting"]): c for c in a}
-    kb = {(c["tenant"], c["setting"]): c for c in b}
+    ka, kb = _index(a, "run A"), _index(b, "run B")
     problems = [f"{t}/{s}: in one run only" for t, s in sorted(ka.keys() ^ kb.keys())]
     for t, s in sorted(ka.keys() & kb.keys()):
         ca, cb = ka[(t, s)], kb[(t, s)]
@@ -28,7 +41,7 @@ def compare(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[str]:
             problems.append(f"{t}/{s}: mean recall@10 {ca['mean_recall']:.4f} vs {cb['mean_recall']:.4f}, "
                             f"differs by {diff:.4f} > tolerance {tol:.4f}")
     ga, gb = recall_gate(a), recall_gate(b)
-    if ga != gb:
+    if sorted(ga) != sorted(gb):
         problems.append(f"gate verdict differs: {ga or 'pass'} vs {gb or 'pass'}")
     return problems
 
@@ -43,7 +56,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(4 if e.code else 0)
     try:
         problems = compare(read_csv(args.run_a / "recall.csv"), read_csv(args.run_b / "recall.csv"))
-    except (OSError, KeyError, ValueError) as e:
+    except Exception as e:  # noqa: BLE001 - any bad input is unreadable, never agreement
         print(f"cannot compare: {e}", file=sys.stderr)
         sys.exit(4)
     for p in problems:
