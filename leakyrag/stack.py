@@ -33,13 +33,15 @@ from leakyrag import manifest as M
 from rlsproof import probes
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_INVALID, EXIT_LEAK
-from rlsproof.seed import Truth, delete_document, seed
+from rlsproof.seed import Truth, claims_for, delete_document, seed
 
 CLI = os.environ.get("SUPABASE", "supabase")
 PROJECT = "rls-proof-rag-leaky"
 PORTS = (54321, 54322, 54329)   # API, database, pooler: shared with the developer's own stack
 EXCLUDE = "realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,logflare,vector"
 EDGE_FINDING = "F-EDGE-SERVICE-KEY"
+POOLER_DSN = "host=127.0.0.1 port=54329 user=postgres.pooler-dev password=postgres dbname=postgres"
+POOL_ROUNDS = 50
 
 
 @dataclass
@@ -166,6 +168,41 @@ def probe_edge(name: str, expect: str, function: str, api: str, anon_key: str, t
     return Check(name, expect, dict(count), sorted(leaked), finding=EDGE_FINDING if leaked else "")
 
 
+def pool_outcome(pid_a: int, pid_b: int, forbidden: list[int]) -> str:
+    """A clean read proves nothing unless both requests used the same server connection."""
+    if forbidden:
+        return "leak"
+    return "clean" if pid_a == pid_b else "invalid"
+
+
+def probe_pooler(name: str, expect: str, claims_scope: str, truth: Truth) -> Check:
+    """Two clients of Supavisor (transaction mode): one request as A, then one with no token."""
+    check_target(POOLER_DSN)
+    count: Counter[str] = Counter()
+    leaked: set[int] = set()
+    errors: list[str] = []
+    a_ids = {i for i in truth.sections if truth.allowed("A", i)}
+    # prepare_threshold=None: prepared statements do not survive a transaction pooler.
+    with (psycopg.connect(POOLER_DSN, autocommit=True, prepare_threshold=None) as a,
+          psycopg.connect(POOLER_DSN, autocommit=True, prepare_threshold=None) as b):
+        for _ in range(POOL_ROUNDS):
+            with probes.pooled_as_caller(a, claims_for("A"), "authenticated", claims_scope) as c:
+                pid_a = scalar(c, "select pg_backend_pid()")
+                control = bool(a_ids & {r[0] for r in c.execute("select id from public.document_sections")})
+            with probes.pooled_as_caller(b, None, "authenticated", claims_scope) as c:
+                pid_b = scalar(c, "select pg_backend_pid()")
+                got = [r[0] for r in c.execute("select id from public.document_sections")]
+            forbidden = [i for i in got if not truth.allowed(None, i)]
+            leaked |= set(forbidden)
+            outcome = pool_outcome(pid_a, pid_b, forbidden)
+            if not control and outcome != "leak":   # A's claims never took effect: a clean round proves nothing
+                outcome = "invalid"
+                if not errors:
+                    errors.append("control failed: A read none of his own sections")
+            count[outcome] += 1
+    return Check(name, expect, dict(count), sorted(leaked), errors)
+
+
 def render(checks: list[Check]) -> str:
     lines = ["# LeakyRAG on the Supabase stack", "",
              "Decided by returned section ids against the manifest oracle. Invalid probes are not counted as clean.", "",
@@ -189,6 +226,8 @@ def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
         token = sign_in(api, anon, "B", password)
         checks = [probe_edge("F04", "leak", "f04-flaw", api, anon, token, truth, exact),
                   probe_edge("F04-twin", "clean", "f04-twin", api, anon, token, truth, exact)]
+        checks += [probe_pooler("F05-supavisor-twin", "clean", "local", truth),
+                   probe_pooler("F05-supavisor", "record", "session", truth)]
         record = env_record(scalar(conn, "select extversion from pg_extension where extname='vector'"),
                             scalar(conn, "show server_version"), git_sha())
     return checks, record

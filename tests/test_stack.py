@@ -135,3 +135,58 @@ def test_probe_edge_error_status_shows_no_body(monkeypatch):
     with pytest.raises(RuntimeError, match="500") as e:
         stack.probe_edge("F04", "leak", "f04-flaw", "http://api", "anon", "token", truth, FakeExact({}))
     assert "secret-body" not in str(e.value)
+
+
+@pytest.mark.parametrize(("pids", "forbidden", "outcome"), [
+    ((7, 7), [1], "leak"), ((7, 7), [], "clean"), ((7, 8), [], "invalid"), ((7, 8), [1], "leak")])
+def test_a_clean_read_needs_a_shared_server_connection(pids, forbidden, outcome):
+    assert stack.pool_outcome(*pids, forbidden) == outcome
+
+
+class FakeConn:
+    """Stands in for a pooled connection: the first read in a round is A's, the second is the other client's."""
+
+    def __init__(self, pids, reads):
+        self.pids, self.reads = iter(pids), iter(reads)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql):
+        rows = next(self.reads) if "document_sections" in sql else [(next(self.pids),)]
+        return type("Cur", (), {"fetchone": lambda s: rows[0], "__iter__": lambda s: iter(rows)})()
+
+
+def _pool(monkeypatch, pids, a_read, b_read):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_pooled(conn, claims, role, scope):
+        yield conn
+
+    conns = iter([FakeConn([pids[0]], [[(i,) for i in a_read]]), FakeConn([pids[1]], [[(i,) for i in b_read]])])
+    monkeypatch.setattr(stack.psycopg, "connect", lambda *a, **k: next(conns))
+    monkeypatch.setattr(stack, "check_target", lambda dsn: None)
+    monkeypatch.setattr(stack, "POOL_ROUNDS", 1)
+    monkeypatch.setattr(stack, "scalar", lambda c, sql: c.execute(sql).fetchone()[0])
+    monkeypatch.setattr(stack.probes, "pooled_as_caller", fake_pooled)
+    return stack.probe_pooler("F05-supavisor", "record", "session", Truth(sections={OWN.id: OWN, FORBIDDEN.id: FORBIDDEN}))
+
+
+def test_probe_pooler_outcomes(monkeypatch):
+    allowed_to_a = [s for s in (OWN, FORBIDDEN) if Truth(sections={s.id: s}).allowed("A", s.id)]
+    assert allowed_to_a, "the fixture needs a section A may read"
+    own = allowed_to_a[0].id
+    c = _pool(monkeypatch, (7, 7), [own], [])
+    assert c.outcomes == {"clean": 1} and not c.errors
+    c = _pool(monkeypatch, (7, 7), [own], [own])
+    assert c.outcomes == {"leak": 1} and c.leaked_ids == [own]
+    c = _pool(monkeypatch, (7, 8), [own], [])
+    assert c.outcomes == {"invalid": 1}
+    c = _pool(monkeypatch, (7, 7), [], [])
+    assert c.outcomes == {"invalid": 1} and c.errors
+    c = _pool(monkeypatch, (7, 7), [], [own])
+    assert c.outcomes == {"leak": 1}   # a leak stays a leak

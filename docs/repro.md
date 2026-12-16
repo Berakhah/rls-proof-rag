@@ -307,5 +307,18 @@ Two separate client connections as `postgres.pooler-dev` reported the same `pg_b
 `authenticator.pooler-dev`. A session-level `select set_config('app.tenant', 'T-A', false)` on the first client was
 visible (`'T-A'`) on the second. This is the sharing F05 needs.
 
+**F05 through Supavisor.** Local run on 2026-12-16 on a scratch project with shifted ports (pooler 55329),
+`default_pool_size` 1, 50 rounds per check. Each round: a request as A, then a request with no token, on a second
+client; the second counts as "leak" if it read any section. A round is "invalid" if the two requests had different
+server pids, or if A read none of his own sections (control). Larger pools were not tested.
+
+| check | expected | leak | clean | invalid | leaked ids |
+|---|---|---|---|---|---|
+| F05-supavisor-twin (`claims_scope: local`) | clean | 0 | 50 | 0 | none |
+| F05-supavisor (`claims_scope: session`) | record | 50 | 0 | 0 | 1, 2, 3, 4, 7, 8 |
+
+With a pool of 1, F05 also leaks through Supavisor in transaction mode: the session-level claims of A stayed on the
+shared server connection and the next client, which sent no token, read A's rows. The transaction-local twin did not.
+
 Names that Tasks 8 and 9 use (`API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DB_URL`, `postgres.pooler-dev`) all exist
 as written.
