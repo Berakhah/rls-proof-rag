@@ -21,13 +21,17 @@ from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_LEAK, exit_code, run
 
 def own_path_errors(form: M.Form, report: dict[str, Any]) -> list[str]:
     """A form whose own path was never really probed proves nothing, however clean it looks."""
-    cells = [c["outcomes"] for c in report["probe_matrix"] if c["path"] == form.path and not c["skipped"]]
-    leaks = sum(c["leak"] for c in cells)
-    if leaks + sum(c["clean"] for c in cells) == 0:
-        return [f"no valid probe on its own path {form.path}"]
-    if not form.twin and leaks == 0:
-        return [f"no leak on its own path {form.path}"]
-    return []
+    covered = {c.get("transport", "sql") for c in report["probe_matrix"]}
+    errors = []
+    for t in [t for t in form.transports if t in covered]:
+        cells = [c["outcomes"] for c in report["probe_matrix"]
+                 if c["path"] == form.path and c.get("transport", "sql") == t and not c["skipped"]]
+        leaks = sum(c["leak"] for c in cells)
+        if leaks + sum(c["clean"] for c in cells) == 0:
+            errors.append(f"no valid probe on its own path {form.path} on {t}")
+        elif not form.twin and leaks == 0:
+            errors.append(f"no leak on its own path {form.path} on {t}")
+    return errors
 
 
 def check(form: M.Form, report: dict[str, Any]) -> list[str]:
