@@ -135,12 +135,14 @@ def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict
                       "unprobed": d.unprobed, "not_exposed": d.not_exposed},
         "leak_bound": bound,
     }
+    out_dir.mkdir(parents=True, exist_ok=True)
     if recall:
         from rlsproof.recall import run as recall_run
-        report["recall"] = recall_run()
-    out_dir.mkdir(parents=True, exist_ok=True)
+        report["recall"] = recall_run(out_dir)
     postgres = scalar(conn, "show server_version")
     env = env_record(report["pgvector"], postgres, sha or git_sha())
+    if recall:
+        env["recall"] = report["recall"]["meta"]
     write_env(out_dir, env, variant, probes_per_path, recall)
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
@@ -235,30 +237,48 @@ def render(r: dict[str, Any]) -> str:
                    "it does not prove the app can't leak.")]
     rc = r.get("recall")
     if rc:
+        m = rc["meta"]
         L += ["", "## Recall under RLS (quality, not a leak)", "",
-              (f"{rc['rows']:,} rows, {rc['queries_per_tenant']} queries per tenant, recall@10 of the RLS-filtered "
-              "HNSW query against an exact scan run as the same user. 95% Wilson intervals."), "",
-              f"Unfiltered HNSW baseline (all rows, default ef_search): {_pct(rc['unfiltered_baseline']['recall_at_10'])}.", "",
-              "| tenant | rows | mode | recall@10 | 95% CI | queries with < 10 results |", "|---|---|---|---|---|---|"]
-        for label, t in rc["tenants"].items():
-            for mode, m in t["modes"].items():
-                L.append(f"| {label} | {t['rows']} | {mode} | {_pct(m['recall_at_10'])} | "
-                         f"{_pct(m['ci95'][0])} – {_pct(m['ci95'][1])} | {m['short_result_queries']} / {rc['queries_per_tenant']} |")
-        if not any("iterative" in m for t in rc["tenants"].values() for m in t["modes"]):
-            L += ["", f"pgvector {rc['pgvector']} has no iterative index scans (added in 0.8.0). Run on pgvector 0.8+ to add that mode."]
+              (f"{m['rows']:,} rows, {m['queries_per_tenant']} queries per tenant, embedder {m['embedder']}, "
+               f"pgvector {rc['pgvector']}. recall@10 of each setting against an exact scan run as the same user: "
+               "mean with a bootstrap 95% CI; full recall (the whole true top 10 returned) and short results "
+               f"with Wilson 95% CIs; latency over {m['timed_passes']} timed passes after one warm-up. "
+               "Raw rows: recall.jsonl. Table: recall.csv."), "",
+              ("| tenant | rows | setting | mean recall@10 (95% CI) | full recall (95% CI) | short (95% CI) "
+               "| p50 ms | p95 ms | partial index used | gated |"),
+              "|---|---|---|---|---|---|---|---|---|---|"]
+        for c in rc["cells"]:
+            L.append(f"| {c['tenant']} | {c['rows']} | {c['setting']} "
+                     f"| {_pct(c['mean_recall'])} ({_pct(c['mean_lo'])} – {_pct(c['mean_hi'])}) "
+                     f"| {_pct(c['full_rate'])} ({_pct(c['full_lo'])} – {_pct(c['full_hi'])}) "
+                     f"| {_pct(c['short_rate'])} ({_pct(c['short_lo'])} – {_pct(c['short_hi'])}) "
+                     f"| {c['p50_ms']:.2f} | {c['p95_ms']:.2f} | {c['index_used'] or '—'} | {c['gated']} |")
+        gf = rc["gate_failures"]
+        L += ["", "Recall gate (setting iterative, lower Wilson bound for full recall at least 90%): "
+              + ("pass." if not gf else f"FAIL for {', '.join(gf)} (exit 2).")]
+        L += ["", "Policy cost, EXPLAIN (ANALYZE, BUFFERS) of the first query, setting iterative (full plans in explain/):", "",
+              "| tenant | execution ms | shared hit | shared read | rows removed by filter |", "|---|---|---|---|---|"]
+        for label, e in rc["explain"].items():
+            L.append(f"| {label} | {e['execution_ms']:.2f} | {e['shared_hit']} | {e['shared_read']} | {e['rows_removed_by_filter']} |")
+        L += ["", "Short results from match_sections_for_tenant (filters by tenant after fusion):", "",
+              "| tenant | short / queries | rate (95% CI) |", "|---|---|---|"]
+        for label, s in rc["for_tenant_short"].items():
+            L.append(f"| {label} | {s['short']} / {s['queries']} | {_pct(s['rate'])} ({_pct(s['lo'])} – {_pct(s['hi'])}) |")
     return "\n".join(L) + "\n"
 
 
-EXIT_CLEAN, EXIT_LEAK, EXIT_INVALID, EXIT_CRASH = 0, 1, 3, 4   # 2 is the recall gate (week 7)
+EXIT_CLEAN, EXIT_LEAK, EXIT_RECALL, EXIT_INVALID, EXIT_CRASH = 0, 1, 2, 3, 4
 
 
 def exit_code(report: dict[str, Any]) -> int:
-    """CLAUDE.md §9. Static findings never set it (decide by database state, §2.1)."""
+    """CLAUDE.md §9: leak 1 > invalid 3 > recall 2 > clean 0 (crash 4 is raised in main). Static findings never set it."""
     bound = report.get("leak_bound")
     if report["findings"] or (bound and bound["leaks"]) or report.get("probe_leaks", 0) > 0:
         return EXIT_LEAK
     if report["invalid"]:
         return EXIT_INVALID
+    if (report.get("recall") or {}).get("gate_failures"):
+        return EXIT_RECALL
     return EXIT_CLEAN
 
 
@@ -268,7 +288,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--probes-per-path", type=int, default=300)
     ap.add_argument("--recall", action="store_true")
     ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/")
-    a = ap.parse_args(argv)
+    try:
+        a = ap.parse_args(argv)
+    except SystemExit as e:       # usage errors exit 2 in argparse; 2 means the recall gate here
+        sys.exit(EXIT_CRASH if e.code else EXIT_CLEAN)
     sha = git_sha()
     out = Path(a.out) if a.out else results_dir(ROOT, dt.date.today(), sha)
     try:

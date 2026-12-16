@@ -27,7 +27,7 @@ def git_sha(root: Path = ROOT) -> str:
     return out.stdout.strip()
 
 
-SCHEMA_VERSION = 3  # 2 added schema_version, git_dirty, lockfile_sha256, runs; 3 pins the embedder
+SCHEMA_VERSION = 4  # 2 added schema_version, git_dirty, lockfile_sha256, runs; 3 pins the embedder; 4 adds recall
 
 
 def git_dirty(root: Path = ROOT) -> bool | None:

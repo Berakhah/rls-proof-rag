@@ -1,4 +1,4 @@
-"""Exit codes (CLAUDE.md §9): 1 leak, 3 invalid probes, 4 crash, 0 clean."""
+"""Exit codes (CLAUDE.md §9): 1 leak, 2 recall gate, 3 invalid probes, 4 crash, 0 clean."""
 import pytest
 
 from rlsproof import probes, run
@@ -87,3 +87,44 @@ def test_a_short_bound_cell_exits_3(monkeypatch, tmp_path):
                    5, False, tmp_path, "test")
     assert r["leak_bound"]["short"] and r["invalid"] >= len(r["leak_bound"]["short"])
     assert run.exit_code(r) == 3
+
+
+def _recall(failures):
+    return {"gate_failures": failures}
+
+
+@pytest.mark.parametrize(("report", "code"), [
+    ({**_report(), "recall": _recall([])}, 0),
+    ({**_report(), "recall": _recall(["tiny"])}, 2),
+    ({**_report(invalid=1), "recall": _recall(["tiny"])}, 3),            # invalid outranks recall
+    ({**_report(leaks=1), "recall": _recall(["tiny"])}, 1),              # a leak outranks recall
+])
+def test_recall_gate_exit(report, code):
+    assert run.exit_code(report) == code
+
+
+def test_usage_error_exits_4_not_2():
+    with pytest.raises(SystemExit) as e:
+        run.main(["--no-such-flag"])
+    assert e.value.code == 4
+
+
+def test_help_exits_0(capsys):
+    with pytest.raises(SystemExit) as e:
+        run.main(["--help"])
+    assert e.value.code == 0
+
+
+def test_render_shows_the_gate():
+    cell = {"tenant": "tiny", "rows": 200, "setting": "iterative", "queries": 200, "mean_recall": 0.95,
+            "mean_lo": 0.93, "mean_hi": 0.97, "full_rate": 0.8, "full_lo": 0.74, "full_hi": 0.85,
+            "short_rate": 0.0, "short_lo": 0.0, "short_hi": 0.02, "p50_ms": 1.5, "p95_ms": 3.25,
+            "index_used": "", "gated": "yes"}
+    rc = {"pgvector": "0.8.0", "cells": [cell], "gate_failures": ["tiny"],
+          "explain": {"tiny": {"execution_ms": 5.0, "shared_hit": 10, "shared_read": 0, "rows_removed_by_filter": 30}},
+          "for_tenant_short": {"tiny": {"short": 3, "queries": 200, "rate": 0.015, "lo": 0.005, "hi": 0.04}},
+          "meta": {"rows": 40000, "queries_per_tenant": 200, "embedder": "fastembed", "timed_passes": 5}}
+    md = run.render({**_report(), "leak_bound": None, "variant": "fixed", "pgvector": "0.8.0", "static_findings": [],
+                     "unconfirmed_static": [], "probe_matrix": [],
+                     "discovery": {"paths": [], "ignored": [], "unprobed": [], "not_exposed": []}, "recall": rc})
+    assert "FAIL for tiny (exit 2)" in md and "| tiny | 200 | iterative |" in md
