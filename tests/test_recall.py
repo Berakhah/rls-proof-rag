@@ -136,6 +136,11 @@ def test_run_on_a_small_bench(tmp_path):
     with connect("rlsp_bench_test") as c:
         owner = dict(c.execute("select id, tenant_id from document_sections").fetchall())
     label_of = {t: label for t, (label, _) in R.BENCH_TENANTS.items()}
+    # Not vacuous: every (tenant, setting) returned something, and every truth is non-empty.
+    bench = [r for r in rows if r["tenant"] != "all"]
+    assert all(r["truth"] for r in bench)
+    nonempty = {(r["tenant"], r["setting"]) for r in bench if r["got"]}
+    assert nonempty >= {(t, s) for t in ("tiny", "small", "large") for s in (*settings, R.FOR_TENANT)}
     for row in rows:
         if row["tenant"] != "all":           # RLS: a tenant never gets another tenant's row
             assert {label_of.get(owner[i]) for i in row["got"]} <= {row["tenant"]}
