@@ -84,7 +84,9 @@ def scratch_project(dest: Path) -> None:
     text = config.read_text(encoding="utf-8")
     text = _replace_once(r'"project_id": "rls-proof-rag"', f'"project_id": "{PROJECT}"', text)
     text = _replace_once(r'("pooler": \{\s*"enabled": )false', r"\g<1>true", text)
-    text = _replace_once(r'("default_pool_size": )\d+', r"\g<1>1", text)   # every client shares one server connection
+    # Supavisor's pool is 1 warm connection + default_pool_size overflow; 0 leaves exactly one, so every
+    # client shares it and a request that races the previous checkin waits instead of opening another (docs/repro.md)
+    text = _replace_once(r'("default_pool_size": )\d+', r"\g<1>0", text)
     config.write_text(text, encoding="utf-8")
     for f in M.stack_flaws():
         fid = f["id"]
@@ -217,8 +219,8 @@ def probe_pooler(name: str, expect: str, claims_scope: str, truth: Truth) -> Che
         finding = POOL_FINDING
     elif leaked:
         errors.append("leaked ids are not all A's: inherited claims do not explain the leak")
-    note = (f"Supavisor in transaction mode, claims scope {claims_scope}, default_pool_size 1; "
-            "larger pools not tested")
+    note = (f"Supavisor in transaction mode, claims scope {claims_scope}, one server connection "
+            "(default_pool_size 0); larger pools not tested")
     return Check(name, expect, dict(count), sorted(leaked), errors, finding, note)
 
 
