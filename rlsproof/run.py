@@ -186,7 +186,7 @@ def render(r: dict[str, Any]) -> str:
         L.append(f"| {s} | " + " | ".join(row) + " |")
     L.append("")
     L.append("Bold = chunks leaked. Other cells count probe outcomes: denied = Postgres refused (not counted in N), "
-             "gone = the target row no longer exists, invalid = the canary was not in the exact top-k. "
+             "gone = the target row does not exist (deleted, or refused by the schema), invalid = the canary was not in the exact top-k. "
              "n/a = path not used for that scenario, or its function is not in this database.")
     if r.get("not_probed"):
         L += ["", f"Not probed (function not in this database): {', '.join(r['not_probed'])}"]

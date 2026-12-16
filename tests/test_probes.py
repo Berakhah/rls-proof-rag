@@ -203,3 +203,13 @@ def test_seed_hides_no_error_but_the_foreign_key():
         conn.execute("create trigger refuse before insert on document_sections for each row execute function refuse()")
         with pytest.raises(probes.psycopg.errors.CheckViolation):
             seed(conn)
+
+
+def test_seed_accepts_only_the_composite_keys_refusal(monkeypatch):
+    # F09's flaw SQL renames the key, so a missing document must still fail the run.
+    create_database("rlsp_seed_fk_test", extra=[M.forms()["F09"].sql])
+    m = M.misfiled()
+    monkeypatch.setattr(M, "misfiled", lambda: M.Misfiled(m.belongs_to, 999, m.canary))
+    with connect("rlsp_seed_fk_test") as conn, pytest.raises(probes.psycopg.errors.ForeignKeyViolation):
+        seed(conn)
+

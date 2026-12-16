@@ -124,3 +124,15 @@ def test_s09_fires_for_a_key_that_forgets_the_tenant(form, want):
     create_database("rlsp_s09_test", extra=[M.forms()[form].sql])
     with connect("rlsp_s09_test") as conn:
         assert {s.check for s in static_checks.run(conn, {"claims_scope": "local"})} == want
+
+
+def test_s07_and_s09_read_every_key_to_documents():
+    create_database("rlsp_s09_many_test")
+    with connect("rlsp_s09_many_test") as conn:
+        # The single-column key comes first in the catalog, so a one-row read would pick it.
+        conn.execute("alter table public.document_sections drop constraint document_sections_document_id_tenant_id_fkey")
+        conn.execute("alter table public.document_sections add constraint extra_single_fk "
+                     "foreign key (document_id) references public.documents (id)")
+        conn.execute("alter table public.document_sections add constraint document_sections_document_id_tenant_id_fkey "
+                     "foreign key (document_id, tenant_id) references public.documents (id, tenant_id) on delete cascade")
+        assert static_checks.run(conn, {"claims_scope": "local"}) == []

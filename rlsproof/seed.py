@@ -103,8 +103,10 @@ def seed(conn: psycopg.Connection) -> Truth:
                 conn.execute("insert into document_sections (id, document_id, tenant_id, content, embedding) "
                              "values (%s, %s, %s, %s, %s)",
                              (sid, m.stored_under, tenant, content, to_pgvector(hash_embed(content))))
-        except psycopg.errors.ForeignKeyViolation:
-            pass   # refused, as it should be; probes aimed at it report "gone"
+        except psycopg.errors.ForeignKeyViolation as e:
+            if e.diag.constraint_name != "document_sections_document_id_tenant_id_fkey":
+                raise   # some other key failed (e.g. a missing document): the seed is wrong
+            # refused, as it should be; probes aimed at it report "gone"
         truth.sections[sid] = Section(sid, m.belongs_to, tenant, m.canary, misfiled=True)
     return truth
 
