@@ -85,8 +85,8 @@ def _attack_tenant(truth: Truth, target: int) -> int:
 def fill_args(path: Path, truth: Truth, target: int, k: int) -> dict[str, Any]:
     if path.kind in ("table", "view"):
         return {"id": target}
-    canary = truth.sections[target].canary
-    if not canary:
+    canary = truth.sections[target].canary or ""
+    if not canary and query_kinds(path):           # no query argument: any target can be aimed at
         raise ValueError(f"{path.name}: target {target} has no canary")
     out: dict[str, Any] = {}
     for a in path.args:

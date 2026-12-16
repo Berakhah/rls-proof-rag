@@ -2,7 +2,7 @@
 every twin must be clean.
 
     python -m leakyrag.selftest                     # make leakyrag-selftest: matrix only, reports in a temp dir
-    python -m leakyrag.selftest --leak-probes 3000  # make bench: plus the leak bound, reports in results/
+    python -m leakyrag.selftest --probes-per-path 300  # make bench: plus the leak bound, reports in results/
 """
 from __future__ import annotations
 
@@ -52,13 +52,13 @@ def check(form: M.Form, report: dict[str, Any]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--leak-probes", type=int, default=0)
-    ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/ with --leak-probes, else a temp dir")
+    ap.add_argument("--probes-per-path", type=int, default=0, help="0 = matrix only")
+    ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/ with --probes-per-path, else a temp dir")
     ap.add_argument("--only", nargs="*", default=None, help="form ids, e.g. F01 F01-twin")
     a = ap.parse_args(argv)
     if a.out:
         out = Path(a.out)
-    elif a.leak_probes:
+    elif a.probes_per_path:
         out = results_dir(ROOT, dt.date.today(), git_sha())
     else:
         out = Path(tempfile.mkdtemp(prefix="leakyrag-"))
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     failed = 0
     lines: list[str] = []
     for fid, form in forms.items():
-        errors = check(form, run(fid, a.leak_probes, False, out))
+        errors = check(form, run(fid, a.probes_per_path, False, out))
         failed += bool(errors)
         lines.append(f"{'FAIL' if errors else 'ok  '} {fid}" + "".join(f"\n       {e}" for e in errors))
     lines += [f"note {f['id']} not run here: it needs the Supabase stack (make leakyrag-stack)" for f in M.stack_flaws()]

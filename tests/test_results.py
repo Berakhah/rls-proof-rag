@@ -53,5 +53,5 @@ def test_write_env_keeps_provenance_per_variant(tmp_path):
     write_env(tmp_path, {**base, "git_dirty": True, "lockfile_sha256": "a"}, "leaky", 10, False)
     write_env(tmp_path, {**base, "git_dirty": False, "lockfile_sha256": "b"}, "fixed", 20, True)
     runs = json.loads((tmp_path / "env.json").read_text(encoding="utf-8"))["runs"]
-    assert runs["leaky"] == {"leak_probes": 10, "recall": False, "embedder": "hash", "git_dirty": True, "lockfile_sha256": "a"}
-    assert runs["fixed"] == {"leak_probes": 20, "recall": True, "embedder": "hash", "git_dirty": False, "lockfile_sha256": "b"}
+    assert runs["leaky"] == {"probes_per_path": 10, "recall": False, "embedder": "hash", "git_dirty": True, "lockfile_sha256": "a"}
+    assert runs["fixed"] == {"probes_per_path": 20, "recall": True, "embedder": "hash", "git_dirty": False, "lockfile_sha256": "b"}

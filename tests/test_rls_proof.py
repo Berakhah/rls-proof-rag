@@ -8,7 +8,7 @@ from rlsproof.run import run
 
 @pytest.fixture(scope="module")
 def fixed(tmp_path_factory):
-    return run("fixed", leak_probes=3000, recall=False, out_dir=tmp_path_factory.mktemp("r"))
+    return run("fixed", probes_per_path=300, recall=False, out_dir=tmp_path_factory.mktemp("r"))
 
 
 def test_fixed_has_no_findings(fixed):
@@ -17,9 +17,9 @@ def test_fixed_has_no_findings(fixed):
 
 def test_fixed_leak_bound(fixed):
     b = fixed["leak_bound"]
-    assert b["probes"] == 3000 and b["leaks"] == 0 and b["invalid"] == 0
-    for c in b["per_path"].values():
+    assert b["short"] == [] and b["leaks"] == 0 and b["invalid"] == 0
+    for c in b["per_cell"].values():
         assert c["n"] == c["clean"]                       # denied, invalid and gone stay out of N
-        assert c["n"] > 0
+        assert c["n"] == 300
         assert c["upper_95"] == pytest.approx(1 - 0.05 ** (1 / c["n"]))
-    assert sum(c["denied"] for c in b["per_path"].values()) > 0   # anon and server probes, reported apart
+    assert sum(c["denied"] for c in b["per_cell"].values()) > 0   # anon and server probes, reported apart

@@ -2,7 +2,7 @@
 to results/<date>-<sha>/ (or --out).
 
     python -m rlsproof.run --variant F01
-    python -m rlsproof.run --variant fixed --leak-probes 3000 --recall
+    python -m rlsproof.run --variant fixed --probes-per-path 300 --recall
 
 Exit 0 clean, 1 leak, 3 invalid probes, 4 crash (CLAUDE.md §9), so it can gate CI.
 """
@@ -13,7 +13,6 @@ import datetime as dt
 import json
 import sys
 import traceback
-from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -21,9 +20,11 @@ from typing import Any
 from app.db import connect, connect_app, create_database, scalar
 from leakyrag import manifest as M
 from leakyrag.manifest import deleted_doc
+from rlsproof import discover as D
 from rlsproof import probes, static_checks
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
+from rlsproof.transports import SqlTransport, Transport
 
 # Leak through the table path itself: the policy is wrong. Keyed by scenario.
 TABLE_FINDINGS = {
@@ -37,38 +38,47 @@ TABLE_FINDINGS = {
     "anonymous":        ("F-ANON", "Requests with no token can read chunks", ["S04", "S06"]),
     "server":           ("F-SERVER-ROLE", "The app's login role reads rows with no user", []),
 }
-# Leak through another path beyond what the table's own RLS leaks: that path bypasses RLS. Keyed by path.
-PATH_FINDINGS = {
-    "rpc":              ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"]),
-    "rpc_vector":       ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"]),
-    "rpc_tenant_param": ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"]),
-    "rpc_filter":       ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"]),
-    "context":          ("F-CONTEXT-BYPASS", "The answer step's context holds chunks the caller may not read", ["S10"]),
-    "view":             ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"]),
-    "owner_role":       ("F-OWNER-BYPASS", "Code running as the table owner skips RLS", ["S03"]),
-    "pooled_session":   ("F-CLAIMS-BLEED", "One request's identity leaks into the next on a pooled connection", ["S08"]),
+# Leak through another path beyond what the table's own RLS leaks: that path bypasses RLS.
+SYNTHETIC_FINDINGS = {
+    "context":        ("F-CONTEXT-BYPASS", "The answer step's context holds chunks the caller may not read", ["S10"]),
+    "owner_role":     ("F-OWNER-BYPASS", "Code running as the table owner skips RLS", ["S03"]),
+    "pooled_session": ("F-CLAIMS-BLEED", "One request's identity leaks into the next on a pooled connection", ["S08"]),
 }
+RPC_BYPASS = ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"])
+TENANT_PARAM = ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"])
+VIEW_BYPASS = ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"])
+TABLE = "table:public.document_sections"
+APP_SEARCH = "rpc:public.match_sections"
 
 
-def attribute(results: list[probes.Cell]) -> list[dict[str, Any]]:
-    leaked = {(r.scenario, r.path): set(r.leaked) for r in results}
+def finding_for(path: D.Path, scenario: str) -> tuple[str, str, list[str]]:
+    if path.kind == "table":
+        return TABLE_FINDINGS[scenario]
+    if path.kind == "view":
+        return VIEW_BYPASS
+    if path.kind in SYNTHETIC_FINDINGS:
+        return SYNTHETIC_FINDINGS[path.kind]
+    tenant_arg = any((a.type in D.INT_TYPES and "tenant" in a.name) or (a.type == "jsonb" and "filter" in a.name)
+                     for a in path.args)
+    return TENANT_PARAM if tenant_arg else RPC_BYPASS
+
+
+def attribute(results: list[probes.Cell], paths: dict[str, D.Path]) -> list[dict[str, Any]]:
+    leaked = {(r.scenario, r.path, r.transport): set(r.leaked) for r in results}
     found: dict[str, dict[str, Any]] = {}
-
-    def add(fid: str, title: str, statics: list[str], r: probes.Cell, ids: Iterable[int]) -> None:
-        f = found.setdefault(fid, {"id": fid, "title": title, "static_checks": statics, "evidence": []})
-        f["evidence"].append({"scenario": r.scenario, "path": r.path, "leaked_section_ids": sorted(ids)})
-
     for r in results:
         ids = set(r.leaked)
         if r.scenario == "metadata_forged":          # only what forging added to B's plain reach
-            ids -= leaked.get(("cross_tenant", r.path), set())
-        if r.path != "table":
-            ids -= leaked.get((r.scenario, "table"), set())
+            ids -= leaked.get(("cross_tenant", r.path, r.transport), set())
+        if r.path != TABLE:
+            ids -= leaked.get((r.scenario, TABLE, r.transport), set())
         if r.path == "context":                      # the search itself leaked: reported under rpc
-            ids -= leaked.get((r.scenario, "rpc"), set())
+            ids -= leaked.get((r.scenario, APP_SEARCH, r.transport), set())
         if ids:
-            fid, title, st = TABLE_FINDINGS[r.scenario] if r.path == "table" else PATH_FINDINGS[r.path]
-            add(fid, title, st, r, ids)
+            fid, title, st = finding_for(paths[r.path], r.scenario)
+            f = found.setdefault(fid, {"id": fid, "title": title, "static_checks": st, "evidence": []})
+            f["evidence"].append({"scenario": r.scenario, "path": r.path, "transport": r.transport,
+                                  "leaked_section_ids": sorted(ids)})
     return list(found.values())
 
 
@@ -78,17 +88,17 @@ def unconfirmed(statics: list[static_checks.StaticFinding], findings: list[dict[
     return [asdict(s) for s in statics if s.check not in confirmed]
 
 
-def write_env(out_dir: Path, env: dict[str, Any], variant: str, leak_probes: int, recall: bool) -> None:
+def write_env(out_dir: Path, env: dict[str, Any], variant: str, probes_per_path: int, recall: bool) -> None:
     # Several variants share one folder: keep earlier runs, replace this variant's entry.
     # Each entry carries its own git_dirty and lock hash; the top-level fields are the latest run's.
     env_path = out_dir / "env.json"
     runs = json.loads(env_path.read_text(encoding="utf-8")).get("runs", {}) if env_path.exists() else {}
-    runs[variant] = {"leak_probes": leak_probes, "recall": recall, "embedder": env["embedder"],
+    runs[variant] = {"probes_per_path": probes_per_path, "recall": recall, "embedder": env["embedder"],
                      "git_dirty": env["git_dirty"], "lockfile_sha256": env["lockfile_sha256"]}
     env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
 
 
-def run(target: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
+def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
     form = None if target == "fixed" else M.forms()[target]
     settings: dict[str, Any] = {**probes.FIXED_APP, **(form.settings if form else {})}
     db = "rlsp_" + target.lower().replace("-", "_")
@@ -96,19 +106,23 @@ def run(target: str, leak_probes: int, recall: bool, out_dir: Path, sha: str | N
     conn = connect(db)
     truth = seed(conn)
     delete_document(conn, truth, deleted_doc())
-
     with connect_app(db) as server_conn:
-        return _run_checks(target, db, settings, conn, server_conn, truth, leak_probes, recall, out_dir, sha)
+        return run_on(target, conn, server_conn, truth, settings, [SqlTransport("sql", conn, server_conn)],
+                      probes_per_path, recall, out_dir, sha)
 
 
-def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, server_conn: Any, truth: Any,
-                leak_probes: int, recall: bool, out_dir: Path, sha: str | None) -> dict[str, Any]:
+def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict[str, Any],
+           transports: list[Transport], probes_per_path: int, recall: bool, out_dir: Path,
+           sha: str | None) -> dict[str, Any]:
     exact = probes.Exact(conn)
     statics = static_checks.run(conn, settings)
-    results = probes.run_all(conn, server_conn, truth, exact, settings)
-    findings = attribute(results)
-    bound = probes.leak_bound(conn, server_conn, truth, exact, leak_probes, settings) if leak_probes else None
-    invalid = sum(c.outcomes.get("invalid", 0) for c in results) + (bound["invalid"] if bound else 0)
+    d = D.discover(conn)
+    paths = d.paths + list(D.SYNTHETIC.values())
+    results = probes.run_all(truth, exact, settings, paths, transports)
+    findings = attribute(results, {p.name: p for p in paths})
+    bound = probes.leak_bound(truth, exact, probes_per_path, settings, paths, transports) if probes_per_path else None
+    invalid = (sum(c.outcomes.get("invalid", 0) for c in results) + len(d.unprobed)
+               + (bound["invalid"] + len(bound["short"]) if bound else 0))
     report = {
         "variant": variant,
         "pgvector": scalar(conn, "select extversion from pg_extension where extname='vector'"),
@@ -118,7 +132,8 @@ def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, serv
         "invalid": invalid,
         "probe_leaks": sum(c.outcomes.get("leak", 0) for c in results),
         "probe_matrix": [asdict(r) for r in results],
-        "not_probed": not_probed([asdict(r) for r in results]),
+        "discovery": {"schemas": d.schemas, "paths": [p.name for p in d.paths], "ignored": d.ignored,
+                      "unprobed": d.unprobed, "not_exposed": d.not_exposed},
         "leak_bound": bound,
     }
     if recall:
@@ -127,16 +142,10 @@ def _run_checks(variant: str, db: str, settings: dict[str, Any], conn: Any, serv
     out_dir.mkdir(parents=True, exist_ok=True)
     postgres = scalar(conn, "show server_version")
     env = env_record(report["pgvector"], postgres, sha or git_sha())
-    write_env(out_dir, env, variant, leak_probes, recall)
+    write_env(out_dir, env, variant, probes_per_path, recall)
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
     return report
-
-
-def not_probed(matrix: list[dict[str, Any]]) -> list[str]:
-    """Paths whose every cell was skipped: the function is not in this database."""
-    paths = dict.fromkeys(c["path"] for c in matrix)
-    return [p for p in paths if all(c["skipped"] for c in matrix if c["path"] == p)]
 
 
 def _pct(x: float) -> str:
@@ -146,6 +155,8 @@ def _pct(x: float) -> str:
 def _cell(c: dict[str, Any]) -> str:
     if c["skipped"]:
         return "n/a"
+    if c.get("sent") == 0 and not c["leaked"]:
+        return "0 sent"
     if c["leaked"]:
         return f"**{len(c['leaked'])}**"
     seen = {k: v for k, v in c["outcomes"].items() if v}
@@ -175,10 +186,21 @@ def render(r: dict[str, Any]) -> str:
         L.append(f"- **{s['check']}** `{s['target']}`: {s['detail']}")
     L += ["", "### Static findings no probe confirmed", ""]
     L += [f"- **{s['check']}** `{s['target']}`: {s['detail']}" for s in r["unconfirmed_static"]] or ["None."]
+    dis = r["discovery"]
+    for title, key in ((f"Discovered paths (schemas: {', '.join(dis.get('schemas', []))})", "paths"),
+                       ("Ignored (not chunk-shaped)", "ignored"), ("Found, not probed (exit 3)", "unprobed"),
+                       ("Not exposed, or not a chunk table", "not_exposed")):
+        L += ["", f"## {title}", ""]
+        L += [f"- `{x}`" for x in dis[key]] or ["None."]
     L += ["", "## Probe matrix (leaked chunks per path and scenario)", ""]
-    paths = list(dict.fromkeys(p["path"] for p in r["probe_matrix"]))
+    one = all(p.get("transport", "sql") == "sql" for p in r["probe_matrix"])
+
+    def col(p: dict[str, Any]) -> str:
+        return str(p["path"]) if one else f"{p['path']}@{p['transport']}"
+
+    paths = list(dict.fromkeys(col(p) for p in r["probe_matrix"]))
     scen = list(dict.fromkeys(p["scenario"] for p in r["probe_matrix"]))
-    cell = {(p["scenario"], p["path"]): p for p in r["probe_matrix"]}
+    cell = {(p["scenario"], col(p)): p for p in r["probe_matrix"]}
     L.append("| scenario | " + " | ".join(paths) + " |")
     L.append("|---|" + "---|" * len(paths))
     for s in scen:
@@ -191,21 +213,24 @@ def render(r: dict[str, Any]) -> str:
     L.append("Bold = chunks leaked. Other cells count probe outcomes: denied = Postgres refused (not counted in N), "
              "gone = the target row does not exist (deleted, or refused by the schema), invalid = the canary was not in the exact top-k. "
              "n/a = path not used for that scenario, or its function is not in this database.")
-    if r.get("not_probed"):
-        L += ["", f"Not probed (function not in this database): {', '.join(r['not_probed'])}"]
     stray = sum(c["outcomes"].get("leak", 0) for c in r["probe_matrix"] if not c["skipped"] and not c["leaked"])
     if stray:
         L += ["", f"Leaks outside the scenario's own targets: {stray} probe(s)"]
     b = r.get("leak_bound")
     if b:
-        L += ["", "## Leak bound (randomised probes, one bound per path)", "",
-              (f"{b['probes']} probes, each aimed at a section the identity may not read. Only valid probes "
+        L += ["", f"## Leak bound (N = {b['probes_per_path']} valid probes per path and transport)", "",
+              (f"{b['probes']} probes sent, each aimed at a section the identity may not read. Only valid probes "
                "that Postgres answered count in N; denied, invalid and gone probes are listed apart."), "",
-              "| path | N | leaks | denied | invalid | gone | 95% upper bound |", "|---|---|---|---|---|---|---|"]
-        for p, v in b["per_path"].items():
+              "| path | transport | sent | N | leaks | denied | invalid | gone | 95% upper bound |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        for key, v in b["per_cell"].items():
+            p, t = key.rsplit("@", 1)
             up = "n/a" if v["upper_95"] is None else _pct(v["upper_95"])
-            L.append(f"| {p} | {v['n']} | {v['leak']} | {v['denied']} | {v['invalid']} | {v['gone']} | {up} |")
-        L += ["", f"Valid probes in N: {sum(v['n'] for v in b['per_path'].values())}"]
+            sent = "0 sent" if v["sent"] == 0 else v["sent"]
+            L.append(f"| {p} | {t} | {sent} | {v['n']} | {v['leak']} | {v['denied']} | {v['invalid']} | {v['gone']} | {up} |")
+        L += ["", f"Valid probes in N: {sum(v['n'] for v in b['per_cell'].values())}"]
+        if b["short"]:
+            L += ["", f"Short of N (exit 3): {', '.join(b['short'])}"]
         L += ["", ("With 0 leaks the bound is exact: 1 - 0.05^(1/N). It bounds these probes on this schema; "
                    "it does not prove the app can't leak.")]
     rc = r.get("recall")
@@ -240,14 +265,14 @@ def exit_code(report: dict[str, Any]) -> int:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", required=True, choices=["fixed", *M.forms()])
-    ap.add_argument("--leak-probes", type=int, default=3000)
+    ap.add_argument("--probes-per-path", type=int, default=300)
     ap.add_argument("--recall", action="store_true")
     ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/")
     a = ap.parse_args(argv)
     sha = git_sha()
     out = Path(a.out) if a.out else results_dir(ROOT, dt.date.today(), sha)
     try:
-        r = run(a.variant, a.leak_probes, a.recall, out, sha)
+        r = run(a.variant, a.probes_per_path, a.recall, out, sha)
     except Exception:  # noqa: BLE001 - every crash maps to exit 4, traceback printed
         traceback.print_exc()
         sys.exit(EXIT_CRASH)          # a crash must never look like a leak (exit 1)

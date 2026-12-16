@@ -90,7 +90,7 @@ jobs:
         run: make leakyrag-selftest
       - name: Short bench and gate (pull requests)
         if: github.event_name == 'pull_request'
-        run: make bench PROBES=300 && make probe TARGET=fixed PROBES=300
+        run: make bench PROBES=50 && make probe TARGET=fixed PROBES=50
       - name: Full bench, and gate with recall (main, nightly, manual)
         if: github.event_name != 'pull_request'
         run: make bench && make recall

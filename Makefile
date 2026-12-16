@@ -2,7 +2,7 @@
 PY     ?= uv run python
 TARGET ?= fixed
 SUPABASE ?= supabase
-PROBES ?= 3000
+PROBES ?= 300
 PG_IMAGE ?= pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
 
@@ -29,7 +29,7 @@ pgtap:
 	"$(SUPABASE)" test db
 
 probe:
-	$(PY) -m rlsproof.run --variant $(TARGET) --leak-probes $(PROBES)
+	$(PY) -m rlsproof.run --variant $(TARGET) --probes-per-path $(PROBES)
 
 # env.json gets the digest of the image rlsp-pg really runs, not $(PG_IMAGE): an old container may
 # hold another one. CI sets the variable itself. With no container it is empty, recorded as null.
@@ -47,12 +47,12 @@ leakyrag-stack:
 
 # The same, plus the randomised leak bound per form; reports go to results/<date>-<sha>/.
 bench:
-	$(PY) -m leakyrag.selftest --leak-probes $(PROBES)
+	$(PY) -m leakyrag.selftest --probes-per-path $(PROBES)
 
 # Keeps the leak probes on: recall writes the same fixed.md as probe, and a run with
-# --leak-probes 0 would replace the report that holds the leak bound.
+# --probes-per-path 0 would replace the report that holds the leak bound.
 recall:
-	$(PY) -m rlsproof.run --variant fixed --leak-probes $(PROBES) --recall
+	$(PY) -m rlsproof.run --variant fixed --probes-per-path $(PROBES) --recall
 
 # Three pinned tools over every database-layer flaw and twin, on a scratch Supabase stack.
 baselines: export SUPABASE := $(SUPABASE)

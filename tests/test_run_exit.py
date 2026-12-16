@@ -25,12 +25,43 @@ def test_crash_exits_4(monkeypatch, capsys):
         raise RuntimeError("database went away")
     monkeypatch.setattr(run, "run", boom)
     with pytest.raises(SystemExit) as e:
-        run.main(["--variant", "fixed", "--leak-probes", "0", "--out", "unused"])
+        run.main(["--variant", "fixed", "--probes-per-path", "0", "--out", "unused"])
     assert e.value.code == 4 and "database went away" in capsys.readouterr().err
 
 
 def test_invalid_probe_exits_3(monkeypatch, tmp_path):
     monkeypatch.setattr(probes.Exact, "topk", lambda self, q: [])   # no canary is in the exact top-k
     with pytest.raises(SystemExit) as e:
-        run.main(["--variant", "fixed", "--leak-probes", "0", "--out", str(tmp_path)])
+        run.main(["--variant", "fixed", "--probes-per-path", "0", "--out", str(tmp_path)])
     assert e.value.code == 3
+
+
+def _rep(**kw):
+    return {"findings": [], "invalid": 0, "probe_leaks": 0, "leak_bound": None, **kw}
+
+
+def test_unprobed_path_exits_3():                       # spec test 2
+    assert run.exit_code(_rep(invalid=1, discovery={"unprobed": ["public.by_uuid"]})) == 3
+
+
+def test_leak_wins_over_unprobed():
+    assert run.exit_code(_rep(invalid=1, probe_leaks=1)) == 1
+
+
+def test_run_on_counts_an_unprobed_function(tmp_path):
+    from pathlib import Path as FsPath
+
+    from app.db import connect, connect_app, create_database
+    from leakyrag.manifest import deleted_doc
+    from rlsproof.seed import delete_document, seed
+    from rlsproof.transports import SqlTransport
+
+    db = "rlsp_unprobed_test"
+    create_database(db, extra=[FsPath(__file__).parent / "fixtures" / "discover_scratch.sql"])
+    conn, server = connect(db), connect_app(db)
+    truth = seed(conn)
+    delete_document(conn, truth, deleted_doc())
+    r = run.run_on("scratch", conn, server, truth, probes.FIXED_APP, [SqlTransport("sql", conn, server)],
+                   0, False, tmp_path, "test")
+    assert r["discovery"]["unprobed"] == ["public.by_uuid"]
+    assert run.exit_code(r) == 3

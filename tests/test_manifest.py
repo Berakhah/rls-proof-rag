@@ -44,9 +44,16 @@ def test_manifest_types():
 
 
 from leakyrag.stack import EDGE_FINDING
-from rlsproof.run import PATH_FINDINGS, TABLE_FINDINGS
+from rlsproof.run import (
+    RPC_BYPASS,
+    SYNTHETIC_FINDINGS,
+    TABLE_FINDINGS,
+    TENANT_PARAM,
+    VIEW_BYPASS,
+)
 
-KNOWN_FINDINGS = {v[0] for v in (*TABLE_FINDINGS.values(), *PATH_FINDINGS.values())} | {EDGE_FINDING}
+KNOWN_FINDINGS = ({v[0] for v in (*TABLE_FINDINGS.values(), *SYNTHETIC_FINDINGS.values(), RPC_BYPASS, TENANT_PARAM, VIEW_BYPASS)}
+                  | {EDGE_FINDING})
 KNOWN_STATIC = {f"S{i:02d}" for i in range(1, 11)}
 
 

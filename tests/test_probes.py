@@ -25,7 +25,7 @@ from rlsproof.probes import (
     run_cell,
     scenarios,
 )
-from rlsproof.run import not_probed, render
+from rlsproof.run import render
 from rlsproof.seed import delete_document, seed
 from rlsproof.stats import zero_leak_upper
 from rlsproof.transports import Denied, SqlTransport
@@ -135,19 +135,18 @@ def test_a_path_whose_function_exists_is_probed():
         assert cells and not all(x.skipped for x in cells)
 
 
-def _report(skipped: bool) -> dict:
-    cells = [{"scenario": "S1", "path": p, "leaked": [], "outcomes": {}, "skipped": skipped and p == "rpc_filter"}
-             for p in ("table", "rpc_filter")]
-    return {"variant": "v", "pgvector": "0", "findings": [], "static_findings": [], "unconfirmed_static": [],
-            "probe_matrix": cells, "not_probed": not_probed(cells)}
-
-
-def test_report_names_a_path_that_was_never_probed():
-    assert "Not probed (function not in this database): rpc_filter" in render(_report(True))
-
-
-def test_report_has_no_not_probed_line_when_nothing_was_skipped_entirely():
-    assert "Not probed" not in render(_report(False))
+def test_zero_sent_cell_says_so():                     # spec test 7
+    cell = {"sent": 0, "n": 0, "leak": 0, "clean": 0, "denied": 0, "invalid": 0, "gone": 0,
+            "upper_95": None, "short": True}
+    r = {"variant": "x", "pgvector": "0.8.0", "findings": [], "static_findings": [], "unconfirmed_static": [],
+         "invalid": 1, "probe_matrix": [],
+         "discovery": {"schemas": ["public"], "paths": ["view:public.v"], "ignored": [], "unprobed": [],
+                       "not_exposed": []},
+         "leak_bound": {"probes_per_path": 50, "probes": 0, "leaks": 0, "invalid": 0,
+                        "short": ["view:public.v@sql"], "per_cell": {"view:public.v@sql": cell}}}
+    md = render(r)
+    assert "| view:public.v | sql | 0 sent |" in md
+    assert "Short of N (exit 3): view:public.v@sql" in md
 
 
 def test_leak_outside_scenario_targets_is_counted_not_attributed(env, monkeypatch):
