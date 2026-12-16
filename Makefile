@@ -40,8 +40,11 @@ probe bench recall: export RLSPROOF_PG_IMAGE ?= $(shell docker image inspect -f 
 leakyrag-selftest:
 	$(PY) -m leakyrag.selftest
 
-# F04 and F05 on Supavisor: starts a scratch Supabase project, probes it, removes it.
+# F04, F05, and every stack form on PostgREST and Supavisor (both pool modes): starts a scratch
+# Supabase project, probes it, removes it. STACK_SET=smoke for F01, F02, F06, F07; PROBES per path.
 leakyrag-stack: export SUPABASE := $(SUPABASE)
+leakyrag-stack: export STACK_SET ?= all
+leakyrag-stack: export PROBES := $(PROBES)
 leakyrag-stack:
 	$(PY) -m leakyrag.stack
 

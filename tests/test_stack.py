@@ -12,9 +12,10 @@ from app.db import check_target
 from leakyrag import manifest as M
 from leakyrag import stack
 from leakyrag.stack import EDGE_FINDING, Check, verdict
-from rlsproof.identities import B_FORGED
+from rlsproof.discover import discover, fill_args
+from rlsproof.identities import B_FORGED, IDENTITIES
 from rlsproof.seed import Section, Truth
-from rlsproof.transports import PostgrestTransport, sign_in
+from rlsproof.transports import PostgrestTransport, SqlTransport, sign_in
 
 
 @pytest.mark.parametrize(("checks", "code"), [
@@ -232,11 +233,89 @@ def test_render_shows_the_note():
     assert "- F05-supavisor: pool size 1" in md
 
 
+def test_smoke_set_is_four_flaws_with_twins():
+    assert stack.stack_forms("smoke") == ["F01", "F01-twin", "F02", "F02-twin",
+                                          "F06", "F06-twin", "F07", "F07-twin"]
+
+
+def test_all_set_is_every_form_with_a_stack_transport():
+    want = {f for f, form in M.forms().items() if set(form.transports) & set(M.STACK_TRANSPORTS)}
+    assert set(stack.stack_forms("all")) == want
+
+
+def test_stack_set_must_be_known():
+    with pytest.raises(ValueError, match="smoke or all"):
+        stack.stack_forms("some")
+
+
+def test_set_pool_mode_rewrites_one_line(tmp_path):
+    stack.scratch_project(tmp_path)
+    stack.set_pool_mode(tmp_path, "session")
+    config = (tmp_path / "supabase" / "config.jsonc").read_text(encoding="utf-8")
+    assert '"pool_mode": "session"' in config
+    # session mode refuses every client at pool size 0 (docs/repro.md, Week 6 facts F-a)
+    assert f'"default_pool_size": {stack.SESSION_POOL_SIZE},' in config and stack.SESSION_POOL_SIZE >= 1
+
+
+def test_transaction_mode_keeps_one_server_connection(tmp_path):
+    stack.scratch_project(tmp_path)
+    stack.set_pool_mode(tmp_path, "transaction")
+    config = (tmp_path / "supabase" / "config.jsonc").read_text(encoding="utf-8")
+    assert '"pool_mode": "transaction"' in config and '"default_pool_size": 0,' in config
+
+
+def test_baselines_use_the_shared_prepare():
+    from baselines import run as b
+    assert b.prepare is stack.prepare
+
+
+def test_pooler_connect_gives_up_after_its_bound(monkeypatch):
+    calls = []
+
+    def refuse(*a, **k):
+        calls.append(1)
+        raise psycopg.OperationalError("EMAXCONNSESSION")
+
+    clock = iter(range(0, 1000, 10))
+    monkeypatch.setattr(stack.psycopg, "connect", refuse)
+    monkeypatch.setattr(stack.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(stack.time, "sleep", lambda s: None)
+    with pytest.raises(psycopg.OperationalError):
+        stack.pooler_connect()
+    assert 1 < len(calls) <= stack.POOLER_WAIT_S // 10 + 2
+
+
 _STACK_ENV = ("STACK_API_URL", "STACK_ANON_KEY", "STACK_DB_URL", "STACK_PASSWORD")
+_needs_stack = pytest.mark.skipif(not all(os.environ.get(k) for k in _STACK_ENV),
+                                  reason="needs a running scratch Supabase stack; set by make leakyrag-stack")
 
 
-@pytest.mark.skipif(not all(os.environ.get(k) for k in _STACK_ENV),
-                    reason="needs a running scratch Supabase stack; set by make leakyrag-stack in Task 9")
+@_needs_stack
+@pytest.mark.parametrize("transport", M.STACK_TRANSPORTS)
+def test_a_reads_own_canary_on_each_stack_transport(transport):
+    """Spec test 8: the control that identities took effect. The stack runs one pool mode at a time."""
+    if transport.startswith("supavisor") and transport != os.environ.get("STACK_POOLER"):
+        pytest.skip(f"this stack start runs {os.environ.get('STACK_POOLER')}")
+    api, anon, db_url, password = (os.environ[k] for k in _STACK_ENV)
+    check_target(db_url)
+    doc = next(d for d in M.documents() if d.owner == "A" and d.id != M.deleted_doc())
+    with psycopg.connect(db_url, autocommit=True) as db:
+        sid = db.execute("select id from public.document_sections where document_id = %s and content like %s",
+                         (doc.id, f"Canary {doc.canary}.%")).fetchone()[0]
+        truth = Truth(sections={sid: Section(sid, doc.id, doc.tenant, doc.canary)})
+        path = next(p for p in discover(db).paths if p.name == "rpc:public.match_sections")
+    args = fill_args(path, truth, sid, 10)
+    if transport == "postgrest":
+        t = PostgrestTransport(api, anon, {"A": sign_in(api, anon, "A", password)}, db=None, password=password)
+        rows = t.call(IDENTITIES["A"], path, args)
+    else:
+        with stack.pooler_connect() as pooled:
+            rows = SqlTransport(transport, pooled, None).call(IDENTITIES["A"], path, args)
+    # by id, not by the canary in the text: ids_in_rows counts an id only when it is a JSON number
+    assert sid in {r["id"] for r in rows if isinstance(r["id"], int)}
+
+
+@_needs_stack
 def test_postgrest_forge_block_restores_user_metadata():
     api, anon, db_url, password = (os.environ[k] for k in _STACK_ENV)
     check_target(db_url)

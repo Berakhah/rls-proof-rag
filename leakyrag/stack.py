@@ -1,9 +1,10 @@
-"""Checks that need the real Supabase stack: F04 (Edge Function) and F05 through Supavisor.
+"""Checks that need the real Supabase stack: F04 (Edge Function), F05 through Supavisor, and every
+form with a stack transport on PostgREST and Supavisor in both pool modes.
 
-    make leakyrag-stack
+    make leakyrag-stack                     # STACK_SET=smoke for F01, F02, F06, F07; PROBES per path
 
-Builds a scratch project in a temporary folder, starts it, probes it, writes
-results/<date>-<sha>/stack/, then stops it and deletes its data. Local only.
+Builds a scratch project in a temporary folder, starts it, probes it, restarts it in session mode,
+probes again, writes results/<date>-<sha>/stack/, then stops it and deletes its data. Local only.
 Exit 0 as expected, 1 a check failed, 3 invalid probes, 4 crash.
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -32,9 +34,9 @@ from app.embed import hash_embed, to_pgvector
 from leakyrag import manifest as M
 from rlsproof import probes
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
-from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_INVALID, EXIT_LEAK
+from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_INVALID, EXIT_LEAK, exit_code
 from rlsproof.seed import Truth, claims_for, delete_document, seed
-from rlsproof.transports import sign_in
+from rlsproof.transports import PostgrestTransport, SqlTransport, Transport, sign_in
 
 CLI = os.environ.get("SUPABASE", "supabase")
 PROJECT = "rls-proof-rag-leaky"
@@ -44,6 +46,11 @@ EDGE_FINDING = "F-EDGE-SERVICE-KEY"
 POOL_FINDING = "F-CLAIMS-BLEED"
 POOLER_DSN = "host=127.0.0.1 port=54329 user=postgres.pooler-dev password=postgres dbname=postgres"
 POOL_ROUNDS = 50
+SESSION_POOL_SIZE = 2   # session mode refuses every client at 0 (docs/repro.md, Week 6 facts F-a)
+POOLER_WAIT_S = 60      # Supavisor accepts clients some seconds after `start` returns
+SMOKE = ("F01", "F02", "F06", "F07")
+PROBES_PER_PATH = int(os.environ.get("PROBES", "300"))
+EXIT_ORDER = [EXIT_CLEAN, EXIT_INVALID, EXIT_LEAK]   # later = worse: a wrong leak/clean result beats invalid
 
 
 @dataclass
@@ -95,6 +102,28 @@ def scratch_project(dest: Path) -> None:
             target = dest / "supabase" / "functions" / name
             target.mkdir(parents=True)
             shutil.copyfile(M.FLAWS / f["dir"] / file, target / "index.ts")
+
+
+def set_pool_mode(work: Path, mode: str) -> None:
+    config = work / "supabase" / "config.jsonc"
+    text = _replace_once(r'"pool_mode": "\w+"', f'"pool_mode": "{mode}"', config.read_text(encoding="utf-8"))
+    if mode == "session":
+        text = _replace_once(r'("default_pool_size": )\d+', rf"\g<1>{SESSION_POOL_SIZE}", text)
+    config.write_text(text, encoding="utf-8")
+
+
+def pooler_connect() -> psycopg.Connection:
+    """A Supavisor client; retried for up to POOLER_WAIT_S while the pooler starts, then the error is raised."""
+    check_target(POOLER_DSN)
+    deadline = time.monotonic() + POOLER_WAIT_S
+    while True:
+        try:
+            # prepare_threshold=None: prepared statements do not survive a transaction pooler.
+            return psycopg.connect(POOLER_DSN, autocommit=True, prepare_threshold=None)
+        except psycopg.OperationalError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(2)
 
 
 def require_free_ports() -> None:
@@ -230,6 +259,80 @@ def render(checks: list[Check]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def prepare(work: Path, dsn: str, sql: Path | None, auth: tuple[str, str, str] | None = None) -> Truth:
+    """Reset the scratch database to the fixed schema plus one form's SQL, then seed it.
+
+    auth = (API URL, service key, password): the reset clears Auth users, so they are made again through
+    Auth before the seed (the seed writes their auth.users rows; Auth answers 500 on an existing id).
+    """
+    _cli(work, "db", "reset")
+    if auth:
+        create_users(*auth)
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        for path in (ROOT / "baselines" / "overlay.sql", ROOT / "db" / "01_verifier_owner.sql", *([sql] if sql else [])):
+            conn.execute(path.read_text(encoding="utf-8"))
+        truth = seed(conn)
+        delete_document(conn, truth, M.deleted_doc())
+    return truth
+
+
+def stack_forms(stack_set: str) -> list[str]:
+    if stack_set == "smoke":
+        return [f for s in SMOKE for f in (s, f"{s}-twin")]
+    if stack_set != "all":
+        raise ValueError(f"STACK_SET must be smoke or all, not {stack_set!r}")
+    return [f for f, form in M.forms().items() if set(form.transports) & set(M.STACK_TRANSPORTS)]
+
+
+def run_forms(env: dict[str, str], work: Path, forms: list[str], transports: list[str], out: Path,
+              password: str) -> dict[str, dict[str, Any]]:
+    from rlsproof.run import run_on
+    api, anon, dsn = env["API_URL"], env["ANON_KEY"], env["DB_URL"]
+    check_target(dsn)
+    check_target(POOLER_DSN)
+    reports: dict[str, dict[str, Any]] = {}
+    for variant in ["fixed", *forms]:
+        form = None if variant == "fixed" else M.forms()[variant]
+        truth = prepare(work, dsn, form.sql if form else None, (api, env["SERVICE_ROLE_KEY"], password))
+        settings = {**probes.FIXED_APP, **(form.settings if form else {})}
+        with psycopg.connect(dsn, autocommit=True) as conn, pooler_connect() as pooled:
+            ts: list[Transport] = []
+            if "postgrest" in transports:   # signed in per variant: tokens expire after about an hour
+                tokens = {u: sign_in(api, anon, u, password) for u in ("A", "A2", "B", "revoked")}
+                ts.append(PostgrestTransport(api, anon, tokens, conn, password))
+            ts += [SqlTransport(name, pooled, None) for name in transports if name.startswith("supavisor")]
+            reports[variant] = run_on(variant, conn, None, truth, settings, ts, PROBES_PER_PATH, False, out, git_sha())
+    return reports
+
+
+def form_verdict(reports: dict[str, dict[str, Any]]) -> int:
+    """Each form against the manifest, as the self-test judges it, on the stack transports it ran."""
+    from leakyrag.selftest import check
+    worst = EXIT_CLEAN
+    for key, report in reports.items():
+        variant = key.split("@")[0]
+        if variant == "fixed":
+            errors = [] if exit_code(report) == EXIT_CLEAN else [f"fixed exit {exit_code(report)}"]
+        else:
+            errors = check(M.forms()[variant], report)
+        if errors:
+            print(f"FAIL {key}: " + "; ".join(errors))
+            worst = max(worst, EXIT_INVALID if report["invalid"] else EXIT_LEAK, key=EXIT_ORDER.index)
+    return worst
+
+
+def stack_tests(env: dict[str, str], work: Path, password: str, pooler: str, select: str) -> int:
+    """The stack tests in tests/test_stack.py, on this stack with the fixed schema. Keys go by env only."""
+    prepare(work, env["DB_URL"], None, (env["API_URL"], env["SERVICE_ROLE_KEY"], password))
+    test_env = {**os.environ, "STACK_API_URL": env["API_URL"], "STACK_ANON_KEY": env["ANON_KEY"],
+                "STACK_DB_URL": env["DB_URL"], "STACK_PASSWORD": password, "STACK_POOLER": pooler}
+    r = subprocess.run([sys.executable, "-m", "pytest", str(ROOT / "tests" / "test_stack.py"), "-q", "-rA",
+                        "--tb=short", "-p", "no:cacheprovider", "-k", select], env=test_env, cwd=ROOT, check=False)
+    if r.returncode:
+        print(f"FAIL stack tests on {pooler}: pytest exit {r.returncode}")
+    return EXIT_CLEAN if r.returncode == 0 else EXIT_LEAK
+
+
 def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
     api, anon, dsn = env["API_URL"], env["ANON_KEY"], env["DB_URL"]
     check_target(dsn)
@@ -252,7 +355,10 @@ def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
 def main() -> int:
     require_free_ports()
     out = results_dir(ROOT, dt.date.today(), git_sha()) / "stack"
+    stack_set = os.environ.get("STACK_SET", "all")
+    forms = stack_forms(stack_set)
     version = subprocess.run([CLI, "--version"], check=True, capture_output=True, text=True).stdout.strip()
+    password = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix="leakyrag-stack-", ignore_cleanup_errors=True) as tmp:
         work = Path(tmp)
         scratch_project(work)
@@ -261,20 +367,33 @@ def main() -> int:
             started = images()
             if not started:
                 raise RuntimeError(f"no {PROJECT} container is running after start: refusing to seed another project")
-            checks, record = run_checks(status(work))
-            record |= {"images": started, "supabase_cli": version}
-            code = verdict(checks)
-            # written before the stop, so a failed stop (exit 4) does not lose them
-            out.mkdir(parents=True, exist_ok=True)
-            (out / "env.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
-            (out / "stack.json").write_text(json.dumps({"exit": code, "checks": [asdict(c) for c in checks]}, indent=2),
-                                            encoding="utf-8")
-            (out / "stack.md").write_text(render(checks), encoding="utf-8")
+            env = status(work)
+            checks, record = run_checks(env)                           # F04, F05 as before
+            tests = [stack_tests(env, work, password, "supavisor-tx", "forge_block or own_canary")]
+            tx = run_forms(env, work, forms, ["postgrest", "supavisor-tx"], out / "tx", password)
         finally:
-            _cli(work, "stop", "--project-id", PROJECT, "--no-backup")   # names this project only
+            _cli(work, "stop", "--project-id", PROJECT, "--no-backup")
+        set_pool_mode(work, "session")
+        try:
+            _cli(work, "start", "-x", EXCLUDE)
+            env = status(work)
+            tests.append(stack_tests(env, work, password, "supavisor-session", "own_canary"))
+            session = run_forms(env, work, forms, ["supavisor-session"], out / "session", password)
+        finally:
+            _cli(work, "stop", "--project-id", PROJECT, "--no-backup")
+    code = max(verdict(checks), *tests, form_verdict({**{f"{k}@tx": v for k, v in tx.items()},
+                                                      **{f"{k}@session": v for k, v in session.items()}}),
+               key=EXIT_ORDER.index)
+    record |= {"images": started, "supabase_cli": version, "stack_set": stack_set, "probes_per_path": PROBES_PER_PATH,
+               "pooler": {"tx": "transaction mode, default_pool_size 0",
+                          "session": f"session mode, default_pool_size {SESSION_POOL_SIZE}"}}
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "env.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+    (out / "stack.json").write_text(json.dumps({"exit": code, "checks": [asdict(c) for c in checks]}, indent=2),
+                                    encoding="utf-8")
+    (out / "stack.md").write_text(render(checks), encoding="utf-8")
     print(render(checks) + f"wrote {out}")
     return code
-
 
 if __name__ == "__main__":
     try:
