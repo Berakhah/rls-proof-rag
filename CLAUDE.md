@@ -76,7 +76,7 @@ early, outside the phase that builds it.
 
 **Current reality (verifier on plain Postgres):** plain Postgres + `db/00_supabase_shim.sql`
 (roles and `auth.uid()`/`auth.jwt()` faked the PostgREST way); the verifier runs on plain Postgres plus the shim,
-pgTAP runs on the Supabase CLI stack in CI, and `make leakyrag-stack` runs F04 and F05 on a scratch Supabase stack;
+pgTAP runs on the Supabase CLI stack in CI, and `make leakyrag-stack` runs F04 and F05, and the flaw forms on PostgREST and Supavisor in both pool modes, on a scratch Supabase stack;
 the app embeds with fastembed 0.10.0 `BAAI/bge-small-en-v1.5` (file sha256 pinned in `app/embed.py`, cached in `.cache/fastembed`); the verifier and pytest use a 384-dim hashing embedder;
 on the Supabase image a migration that sets `hnsw.*` on a function must use a vector value first (docs/repro.md); Python 3.12 and dependencies are pinned by `uv.lock`; ruff and `mypy --strict` (on `rlsproof/`) run in `make lint`.
 Local machine: Windows, GNU make via WinGet, Docker Desktop must be started before `make db`.
@@ -110,7 +110,7 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 
 ## 5. Repo layout: now vs target
 
-| Part | Now (after week 4) | Target | Moved in |
+| Part | Now (after week 6) | Target | Moved in |
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (discover, identities, probes, results, recall, run, seed, static_checks, stats, transports) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
