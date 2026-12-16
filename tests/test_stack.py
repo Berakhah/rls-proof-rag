@@ -33,7 +33,8 @@ def test_scratch_project_is_separate_from_the_real_one(tmp_path):
     config = (tmp_path / "supabase" / "config.jsonc").read_text(encoding="utf-8")
     assert '"project_id": "rls-proof-rag-leaky"' in config
     assert re.search(r'"pooler": \{\s*"enabled": true', config)
-    assert re.search(r'"default_pool_size": 1,', config)
+    # 0, not 1: Supavisor's pool is one warm connection plus default_pool_size overflow (docs/repro.md)
+    assert re.search(r'"default_pool_size": 0,', config)
     assert (tmp_path / "supabase" / "functions" / "f04-flaw" / "index.ts").exists()
     assert (tmp_path / "supabase" / "functions" / "f04-twin" / "index.ts").exists()
     assert not (stack.ROOT / "supabase" / "functions").exists()   # no flawed code in the fixed project
@@ -206,7 +207,7 @@ def test_probe_pooler_names_its_finding_and_limits(monkeypatch):
     own, _ = _ids()
     c = _pool(monkeypatch, (7, 7), [own], [own])
     assert c.finding == stack.POOL_FINDING and not c.errors
-    assert "transaction" in c.note and "default_pool_size 1" in c.note and "not tested" in c.note
+    assert "transaction" in c.note and "one server connection" in c.note and "not tested" in c.note
 
 
 def test_probe_pooler_no_finding_when_a_leaked_id_is_not_as(monkeypatch):
