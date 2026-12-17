@@ -196,7 +196,7 @@ class EdgeTransport:
             raise RuntimeError(f"edge {self.function}: body is not a JSON array")  # noqa: TRY004 - bad server reply
         for row in body:   # ids_in_rows counts only an int `id`: any other shape would read as empty
             if not isinstance(row, dict) or not isinstance(row.get("id"), int) or isinstance(row["id"], bool):
-                raise RuntimeError(f"edge {self.function}: row has no int id")
+                raise RuntimeError(f"edge {self.function}: row has no int id")  # noqa: TRY004 - bad server reply
         return body
 
     @contextmanager
