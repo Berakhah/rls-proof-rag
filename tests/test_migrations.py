@@ -83,3 +83,31 @@ def test_a_hidden_retrieval_rpc_exits_4(tmp_path, capsys):
     with pytest.raises(SystemExit) as e:
         run.main(["--migrations", str(mig), "--probes-per-path", "0", "--out", str(tmp_path / "out")])
     assert e.value.code == 4 and "rpc:public.match_sections" in capsys.readouterr().err
+
+
+RENAMES = {"memberships_own": "m_own_x", "tenants_member": "t_member_x",
+           "documents_read": "d_read_x", "sections_read": "s_read_x"}
+
+
+def _renamed(dst: Path) -> Path:
+    mig = _copy_fixed(dst)
+    for f in mig.glob("*.sql"):
+        text = f.read_text(encoding="utf-8")
+        for old, new in RENAMES.items():
+            text = text.replace(old, new)
+        f.write_text(text, encoding="utf-8")
+    return mig
+
+
+def test_overlay_adds_rag_owner_to_renamed_policies(tmp_path):
+    run.build_from_migrations("rlsp_overlay_test", _renamed(tmp_path / "m"))
+    with connect("rlsp_overlay_test") as c:
+        rows = c.execute("select policyname, roles::text[] from pg_policies where schemaname = 'public' "
+                         "and tablename in ('tenants', 'memberships', 'documents', 'document_sections')").fetchall()
+    assert {p for p, _ in rows} == set(RENAMES.values())
+    assert all("rag_owner" in roles for _, roles in rows)
+
+
+def test_renamed_policies_are_clean(tmp_path):
+    r = run.run("migrations", 0, False, tmp_path / "out", migrations=_renamed(tmp_path / "m"))
+    assert r["findings"] == [] and run.exit_code(r) == 0
