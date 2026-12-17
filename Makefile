@@ -26,7 +26,7 @@ test:
 
 # Needs the Supabase stack (`supabase db start`) and, for the replay check, `make db` and RAG_DSN.
 # Kept out of `make test`, which needs only Postgres.
-pgtap: export RLSPROOF_SUPABASE_DSN ?= host=127.0.0.1 port=54322 user=postgres password=postgres dbname=postgres
+pgtap: export RLSPROOF_SUPABASE_DSN := $(or $(RLSPROOF_SUPABASE_DSN),host=127.0.0.1 port=54322 user=postgres password=postgres dbname=postgres)
 pgtap:
 	"$(SUPABASE)" test db
 	$(PY) -m pytest -q tests/test_replay_pgtap.py

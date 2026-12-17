@@ -83,3 +83,4 @@ def test_replay_treats_a_refused_read_as_clean(tmp_path):
     text = next((tmp_path / f).read_text(encoding="utf-8")
                 for f in run.run("X04", 0, False, tmp_path)["files"]["replay"])
     assert "insufficient_privilege" in text and "pg_temp.leaked(" in text
+    assert "rlsproof: read refused" in text   # a refused read is shown, not silent

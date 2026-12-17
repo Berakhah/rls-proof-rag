@@ -25,7 +25,8 @@ REPLAYABLE = frozenset({"table", "view", "rpc"})
 WHY = {"pooled_session": "needs a pooler", "context": "needs the app's answer step",
        "owner_role": "needs the verifier's owner role", "edge": "needs HTTP"}
 # A fixed schema may refuse the read outright (no grant): that is "nothing leaked", not an error.
-LEAKED_FN = ("begin return query execute q; exception when insufficient_privilege then return; end")
+LEAKED_FN = ("begin return query execute q; exception when insufficient_privilege then "
+             "raise notice 'rlsproof: read refused (%): %', sqlstate, sqlerrm; return; end")
 REVOKED_COLUMN = ("select 1 from information_schema.columns where table_schema = 'public' "
                   "and table_name = 'memberships' and column_name = 'revoked_at'")
 
