@@ -305,10 +305,15 @@ def run_forms(env: dict[str, str], work: Path, forms: list[str], transports: lis
     return reports
 
 
-def form_verdict(reports: dict[str, dict[str, Any]]) -> int:
+def form_verdict(reports: dict[str, dict[str, Any]], expected: list[str] = []) -> int:  # noqa: B006 - never mutated
     """Each form against the manifest, as the self-test judges it, on the stack transports it ran."""
     from leakyrag.selftest import check
     worst = EXIT_CLEAN
+    seen = {key.split("@")[0] for key in reports}
+    for variant in expected:   # a form that produced no report was never probed: not a pass
+        if variant not in seen:
+            print(f"FAIL {variant}: no report")
+            worst = max(worst, EXIT_INVALID, key=EXIT_ORDER.index)
     for key, report in reports.items():
         variant = key.split("@")[0]
         if variant == "fixed":
@@ -417,7 +422,8 @@ def main() -> int:
         finally:
             _cli(work, "stop", "--project-id", PROJECT, "--no-backup")
     code = max(verdict(checks), *tests, form_verdict({**{f"{k}@tx": v for k, v in tx.items()},
-                                                      **{f"{k}@session": v for k, v in session.items()}}),
+                                                      **{f"{k}@session": v for k, v in session.items()}},
+                                                      ["fixed", *forms]),
                key=EXIT_ORDER.index)
     write_evidence(out, record, checks, code)
     print(render(checks) + f"wrote {out}")

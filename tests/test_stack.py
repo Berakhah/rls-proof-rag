@@ -137,6 +137,7 @@ class _Edge:
 
 def test_all_set_is_every_form_with_a_stack_transport_plus_the_edge_forms():
     want = {f for f, form in M.forms().items() if set(form.transports) & set(M.STACK_TRANSPORTS)}
+    assert {"F04", "F04-twin"} <= set(M.edge_forms())   # an empty edge set must not pass
     assert set(stack.stack_forms("all")) == want | set(M.edge_forms())
 
 
@@ -412,3 +413,9 @@ def test_postgrest_forge_block_restores_user_metadata():
         with t.forged(B_FORGED):
             assert meta() != before
         assert meta() == before
+
+
+def test_form_verdict_fails_an_expected_form_with_no_report(capsys):
+    clean = {"findings": [], "static_findings": [], "invalid": 0, "probe_leaks": 0, "paths": []}
+    assert stack.form_verdict({"fixed@tx": clean}, ["fixed", "F04"]) == 3
+    assert "FAIL F04: no report" in capsys.readouterr().out
