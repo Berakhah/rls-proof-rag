@@ -8,12 +8,15 @@ A file that cannot be recomputed is reported as not checkable, never as passed.
 """
 from __future__ import annotations
 
+import csv
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from rlsproof import recall_agree
 from rlsproof.probes import bound
 from rlsproof.recall import read_csv, summarize
 from rlsproof.run import _pct
@@ -113,3 +116,44 @@ def check_bound(json_path: Path, rep: Report) -> None:
             if row.get(col) != val:
                 rep.drift.append(f"{md_name}: {key} {col} {row.get(col)!r} != {val!r}")
     rep.checked.append(name)
+
+
+def _build_dirs(tol_path: Path) -> list[Path]:
+    listed = tol_path.parent / "builds.txt"
+    if listed.exists():
+        return [ROOT / line.strip() for line in listed.read_text(encoding="utf-8").splitlines() if line.strip()]
+    runs = [d for d in tol_path.parent.iterdir() if d.is_dir() and re.fullmatch(r"run\d+", d.name)]
+    return sorted(runs, key=lambda d: int(d.name[3:]))
+
+
+def _compare_rows(name: str, committed: list[dict[str, str]], fresh: list[dict[str, Any]],
+                  key_cols: tuple[str, ...], rep: Report) -> None:
+    c = {tuple(r[k] for k in key_cols): r for r in committed}
+    f = {tuple(str(r[k]) for k in key_cols): r for r in fresh}
+    for k in sorted(c.keys() ^ f.keys()):
+        rep.drift.append(f"{name}: {'/'.join(k)} in only one of the file and the recompute")
+    for k in sorted(c.keys() & f.keys()):
+        for col, val in c[k].items():
+            want = f[k][col]
+            ok = _close(float(val), float(want)) if isinstance(want, float) else str(want) == val
+            if not ok:
+                rep.drift.append(f"{name}: {'/'.join(k)} {col} {val!r} != recomputed {want!r}")
+
+
+def check_tolerance(tol_path: Path, rep: Report) -> None:
+    builds = _build_dirs(tol_path)
+    missing = [b for b in builds if not (b / "recall.csv").exists()]
+    if missing or not builds:
+        rep.not_checkable.append(f"{_rel(tol_path)}: build folders missing: {[_rel(b) for b in missing] or 'none found'}")
+        return
+    runs = [read_csv(b / "recall.csv") for b in builds]
+    with tol_path.open(newline="", encoding="utf-8") as fh:
+        committed = list(csv.DictReader(fh))
+    b_count = int(committed[0].get("builds") or 1) if committed else 1
+    _compare_rows(_rel(tol_path), committed, recall_agree.calibrate(runs, b_count), ("tenant", "setting"), rep)
+    rep.checked.append(_rel(tol_path))
+    gate = tol_path.parent / "gate.csv"
+    if gate.exists():
+        with gate.open(newline="", encoding="utf-8") as fh:
+            _compare_rows(_rel(gate), list(csv.DictReader(fh)), recall_agree.gate_counts(runs), ("tenant",), rep)
+        rep.checked.append(_rel(gate))

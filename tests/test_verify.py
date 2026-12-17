@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from rlsproof import recall as R
+from rlsproof import recall_agree as A
 from rlsproof import verify as V
 
 
@@ -95,3 +96,42 @@ def test_report_without_per_cell_is_not_checkable(tmp_path):
     rep = V.Report()
     V.check_bound(tmp_path / "fixed.json", rep)
     assert rep.checked == [] and "per_cell" in rep.not_checkable[0]
+
+
+def _cal_folder(tmp_path: Path) -> Path:
+    cal = tmp_path / "calibration"
+    for i, mean in enumerate((0.95, 0.96, 0.97), start=1):
+        d = cal / f"run{i}"
+        d.mkdir(parents=True)
+        R.write_csv(d / "recall.csv", [{**dict.fromkeys(R.CSV_FIELDS, 0.0), "tenant": "tiny", "rows": 197,
+                    "setting": "iterative", "queries": 200, "mean_recall": mean, "full_lo": 0.95,
+                    "index_used": "", "gated": "yes"}])
+    runs = [R.read_csv(cal / f"run{i}" / "recall.csv") for i in (1, 2, 3)]
+    A.write_tolerance(cal / "tolerance.csv", A.calibrate(runs))
+    A.write_gate(cal / "gate.csv", A.gate_counts(runs))
+    return cal / "tolerance.csv"
+
+
+def test_tolerance_matching_its_runs_passes(tmp_path):
+    rep = V.Report()
+    V.check_tolerance(_cal_folder(tmp_path), rep)
+    assert rep.drift == [] and len(rep.checked) == 2      # tolerance.csv and gate.csv
+
+
+def test_edited_tolerance_is_drift(tmp_path):
+    tol = _cal_folder(tmp_path)
+    head, row = tol.read_text(encoding="utf-8").splitlines()
+    cols = row.split(",")
+    cols[head.split(",").index("tolerance")] = "0.5"
+    tol.write_text(head + "\n" + ",".join(cols) + "\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_tolerance(tol, rep)
+    assert any("tolerance" in d for d in rep.drift)
+
+
+def test_edited_gate_count_is_drift(tmp_path):
+    tol = _cal_folder(tmp_path)
+    (tol.parent / "gate.csv").write_text("tenant,builds,passes\ntiny,3,0\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_tolerance(tol, rep)
+    assert any("gate.csv" in d for d in rep.drift)

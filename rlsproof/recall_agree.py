@@ -44,7 +44,7 @@ def _index(cells: list[dict[str, Any]], run: str) -> dict[Key, dict[str, Any]]:
     return out
 
 
-def calibrate(runs: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+def calibrate(runs: list[list[dict[str, Any]]], builds: int = 1) -> list[dict[str, Any]]:
     if len(runs) < MIN_RUNS:
         raise ValueError(f"calibration needs at least {MIN_RUNS} runs, got {len(runs)}")
     idx = [_index(r, f"run {i + 1}") for i, r in enumerate(runs)]
