@@ -281,3 +281,10 @@ def test_edge_body_must_be_a_json_array():
 
 def test_edge_has_no_server_or_no_token_form():
     assert _edge(lambda r: httpx.Response(200, json=[])).identities == frozenset({"A", "A2", "B", "revoked", "anon"})
+
+
+@pytest.mark.parametrize("rows", [[{"section_id": 7}], [{"id": "7"}], [{"id": True}], [7]])
+def test_edge_rows_without_an_int_id_raise(rows):
+    t = _edge(lambda r: httpx.Response(200, json=rows))
+    with pytest.raises(RuntimeError, match="row has no int id"):
+        t.call(IDENTITIES["A"], EDGE, {})
