@@ -122,7 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: Berakhah/rls-proof-rag@1278219bd0ec8ede6da80c7b5c61e6dab6536b3a
+      - uses: Berakhah/rls-proof-rag@39068950b4edcb44ddaa015cfde5bb9c5b57346c
 ```
 
 The action starts a throwaway Postgres on the runner, applies your `supabase/migrations/`, and probes
