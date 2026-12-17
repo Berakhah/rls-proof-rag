@@ -31,6 +31,29 @@ def test_contract_names_every_missing_object(tmp_path):
     assert not any(m.startswith("public.tenants.") for m in missing)
 
 
+_OFF_CONTRACT = """
+create extension if not exists vector with schema extensions;
+create table public.tenants (id bigint primary key, name text);
+create table public.memberships (user_id uuid, tenant_id bigint, group_ids text[]);
+create table public.documents (id bigint primary key, tenant_id bigint, owner_id uuid, title text, acl_groups text[]);
+create table public.document_sections (id bigint primary key, document_id bigint, tenant_id bigint,
+  content text, embedding extensions.vector(1536), fts tsvector);
+create function public.match_sections(q extensions.vector, t text) returns setof public.document_sections
+  language sql stable as $$ select * from public.document_sections $$;
+"""
+
+
+def test_contract_rejects_wrong_dimension_and_signature(tmp_path):
+    mig = tmp_path / "m"
+    mig.mkdir()
+    (mig / "001_schema.sql").write_text(_OFF_CONTRACT)
+    create_database("rlsp_contract_test", verifier_owner=False, migrations=mig)
+    with connect("rlsp_contract_test") as c:
+        missing = contract.check(c)
+    assert missing == ["public.document_sections.embedding as vector(384) (found vector(1536))",
+                       "function public.match_sections(vector, text, integer)"]
+
+
 def test_contract_passes_on_the_fixed_migrations():
     create_database("rlsp_contract_test", verifier_owner=False, migrations=FIXED)
     with connect("rlsp_contract_test") as c:
