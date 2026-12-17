@@ -12,8 +12,10 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 import traceback
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -23,7 +25,7 @@ import psycopg
 from app.db import connect, connect_app, create_database, scalar
 from leakyrag import manifest as M
 from leakyrag.manifest import deleted_doc
-from rlsproof import contract, probes, static_checks
+from rlsproof import contract, probes, sarif, static_checks
 from rlsproof import discover as D
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
@@ -51,6 +53,9 @@ RPC_BYPASS = ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS
 TENANT_PARAM = ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"])
 VIEW_BYPASS = ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"])
 EDGE_FINDING: tuple[str, str, list[str]] = ("F-EDGE-SERVICE-KEY", "The Edge Function returns chunks the caller may not read", [])
+RULES: list[tuple[str, str, list[str]]] = list({f[0]: f for f in (
+    *TABLE_FINDINGS.values(), *SYNTHETIC_FINDINGS.values(), RPC_BYPASS, TENANT_PARAM, VIEW_BYPASS,
+    EDGE_FINDING)}.values())
 TABLE = "table:public.document_sections"
 APP_SEARCH = "rpc:public.match_sections"
 MIGRATIONS = ROOT / "supabase" / "migrations"
@@ -151,14 +156,17 @@ def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str
     delete_document(conn, truth, deleted_doc())
     if migrations is not None:
         _require_retrieval_paths(conn)
+    sources = (sorted(migrations.glob("*.sql")) if migrations is not None
+               else [*sorted(MIGRATIONS.glob("*.sql")), *([form.sql] if form and form.sql else [])])
     with connect_app(db) as server_conn:
         return run_on(target, conn, server_conn, truth, settings, [SqlTransport("sql", conn, server_conn)],
-                      probes_per_path, recall, out_dir, sha)
+                      probes_per_path, recall, out_dir, sha, sources=sources)
 
 
 def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict[str, Any],
            transports: list[Transport], probes_per_path: int, recall: bool, out_dir: Path,
-           sha: str | None) -> dict[str, Any]:
+           sha: str | None, *, sources: Sequence[Path] = ()) -> dict[str, Any]:
+    sha = sha or git_sha()
     exact = probes.Exact(conn)
     statics = static_checks.run(conn, settings)
     d = D.discover(conn)
@@ -186,10 +194,14 @@ def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict
         from rlsproof.recall import run as recall_run
         report["recall"] = recall_run(out_dir)
     postgres = scalar(conn, "show server_version")
-    env = env_record(report["pgvector"], postgres, sha or git_sha())
+    env = env_record(report["pgvector"], postgres, sha)
     if recall:
         env["recall"] = report["recall"]["meta"]
     write_env(out_dir, env, variant, probes_per_path, recall)
+    report["files"] = {"sarif": f"{variant}.sarif", "replay": [], "no_replay": []}
+    srcs = list(sources) or sorted(MIGRATIONS.glob("*.sql"))
+    root = Path(os.environ.get("GITHUB_WORKSPACE") or ROOT)
+    sarif.write(out_dir / f"{variant}.sarif", sarif.build(report, RULES, srcs, root, sha, exit_code(report)))
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
     return report
