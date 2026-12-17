@@ -20,8 +20,8 @@ A "0 leaks" result is a bound for one probe set. It is not proof that no leak ex
 - **The `server` identity's context probe checks `match_sections` row IDs only.** It does not read the assembled LLM context for that identity. See its row in [fixed.md](../results/2026-12-17-73902bf/fixed.md).
 - **pgvector version** in the stack run: [0.8.2](../results/2026-12-16-a6031fc/stack/env.json). Behavior of iterative scans depends on it.
 - **The demo API picks the user from an `X-Demo-User` header.** A real deployment verifies a Supabase JWT.
-- **F05 leaks through Supavisor only with one server connection** (`default_pool_size` 0; a size of 1 allows a second backend). Larger pools were not tested. See [stack.md](../results/2026-12-16-a6031fc/stack/stack.md).
-- **The baselines missed real leaks.** Splinter, SupaShield and rlsgrid missed several of the 13 database-layer flaws, and some flaw forms were never run against them. The counts and the kind of each miss are in `docs/decision-wk5.md`; this page does not repeat them.
+- **F05 was tested through Supavisor only with one server connection** (`default_pool_size` 0). Larger pools were not tested. See [stack.md](../results/2026-12-16-a6031fc/stack/stack.md).
+- **Together, the three baselines (Splinter, SupaShield, rlsgrid) did not catch some of the 13 database-layer flaws.** A flaw counts as missed when no tool flags it for its mechanism. Most misses are "not tested": a check for that behavior did not run. That is not the same as "cannot detect". rlsgrid was "inapplicable" on this schema, which is not a miss. The counts and the kind of each miss are in `docs/decision-wk5.md` and [coverage.csv](../results/2026-12-16-e9fd7ff/baselines/coverage.csv); this page does not repeat them.
 
 ## Recall
 
