@@ -351,3 +351,42 @@ def test_compare_with_tolerance_for_other_b_exits_4(tmp_path):
     with pytest.raises(SystemExit) as e:
         A.main(["compare", "--builds", "3", "--tolerance", str(_tol5(tmp_path)), str(tmp_path / "A"), str(tmp_path / "B")])
     assert e.value.code == 4
+
+
+def test_builds_1_with_a_builds_5_tolerance_exits_4(tmp_path):
+    a, b = _write(tmp_path, "a", RUN[1:]), _write(tmp_path, "b", RUN[1:])
+    assert _main("compare", "--tolerance", str(_tol5(tmp_path)), a, b) == 4
+
+
+@pytest.mark.parametrize("cmd", [["calibrate", "--out", "x.csv", "d"], ["compare", "--tolerance", "x.csv", "a", "b"]])
+def test_builds_below_1_exits_4(cmd):
+    assert _main(cmd[0], "--builds", "0", *cmd[1:]) == 4
+
+
+def test_builds_dirs_must_be_build_n(tmp_path):
+    _write_run(tmp_path, "A", 2)
+    (tmp_path / "A" / "builder").mkdir()
+    assert [len(x) for x in A._builds_of(tmp_path / "A", 2)] == [1, 1]
+
+
+def test_calibrate_builds_writes_builds_txt(tmp_path):
+    base = A.ROOT / ".pytest_builds_tmp"
+    try:
+        base.mkdir()
+        dirs = [_write(base, f"r{i}", [_c("tiny", R.GATED, m)]) for i, m in enumerate((0.90, 0.92, 0.94))]
+        out = tmp_path / "tol.csv"
+        assert _main("calibrate", "--builds", "5", "--out", str(out), *dirs) == 0
+        assert (tmp_path / "builds.txt").read_text(encoding="utf-8") == "".join(
+            f".pytest_builds_tmp/r{i}\n" for i in range(3))
+        assert A.read_tolerance(out)[("tiny", R.GATED)][3] == 5
+    finally:
+        import shutil
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def test_calibrate_builds_outside_repo_writes_nothing(tmp_path):
+    dirs = [_write(tmp_path, f"r{i}", [_c("tiny", R.GATED, m)]) for i, m in enumerate((0.90, 0.92, 0.94))]
+    out = tmp_path / "o" / "tol.csv"
+    out.parent.mkdir()
+    assert _main("calibrate", "--builds", "5", "--out", str(out), *dirs) == 4
+    assert list(out.parent.iterdir()) == []

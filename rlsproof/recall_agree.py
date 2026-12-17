@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -28,6 +29,7 @@ from typing import Any
 
 from rlsproof.recall import read_csv, recall_gate
 
+ROOT = Path(__file__).resolve().parent.parent
 MIN_RUNS = 3
 SD_FACTOR = 4
 TOL_FIELDS = ["tenant", "setting", "runs", "queries", "mean_of_means", "sd", "tolerance", "builds"]
@@ -89,7 +91,8 @@ def mean_of_builds(builds: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
 
 
 def _builds_of(run: Path, b: int) -> list[list[dict[str, Any]]]:
-    dirs = sorted((d for d in run.iterdir() if d.is_dir() and d.name.startswith("build")), key=lambda d: d.name)
+    dirs = sorted((d for d in run.iterdir() if d.is_dir() and re.fullmatch(r"build\d+", d.name)),
+                  key=lambda d: int(d.name[5:]))
     if len(dirs) != b:
         raise ValueError(f"{run}: {len(dirs)} build folders, --builds says {b}")
     return [read_csv(d / "recall.csv") for d in dirs]
@@ -205,29 +208,34 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     try:
         args = _parser().parse_args(argv)
+        if args.builds < 1:
+            raise ValueError("--builds must be at least 1")
     except SystemExit as e:
         sys.exit(4 if e.code else 0)
+    except ValueError as e:
+        print(f"cannot run: {e}", file=sys.stderr)
+        sys.exit(4)
     try:
         if args.cmd == "calibrate":
             if len({d.resolve() for d in args.runs}) != len(args.runs):
                 raise ValueError("the same run directory is given more than once")
             runs = [read_csv(d / "recall.csv") for d in args.runs]
             rows, gate = calibrate(runs, args.builds), gate_counts(runs)
+            builds_txt = "".join(d.resolve().relative_to(ROOT).as_posix() + "\n" for d in args.runs) \
+                if args.builds > 1 else None  # validated before any file is written
             write_tolerance(args.out, rows)
             write_gate(args.out.parent / "gate.csv", gate)
-            if args.builds > 1:
-                root = Path(__file__).resolve().parent.parent
-                (args.out.parent / "builds.txt").write_text(
-                    "".join(d.resolve().relative_to(root).as_posix() + "\n" for d in args.runs), encoding="utf-8")
+            if builds_txt is not None:
+                (args.out.parent / "builds.txt").write_text(builds_txt, encoding="utf-8")
             print(args.out)
             for g in gate:
                 print(f"gate {g['tenant']}: {g['passes']}/{g['builds']} builds pass")
             sys.exit(0)
         tolerance = read_tolerance(args.tolerance)
+        wrong = sorted({b for *_, b in tolerance.values()} - {args.builds})
+        if wrong:
+            raise ValueError(f"tolerance file is for builds={wrong}, --builds is {args.builds}")
         if args.builds > 1:
-            wrong = sorted({b for *_, b in tolerance.values()} - {args.builds})
-            if wrong:
-                raise ValueError(f"tolerance file is for builds={wrong}, --builds is {args.builds}")
             ba, bb = _builds_of(args.run_a, args.builds), _builds_of(args.run_b, args.builds)
             problems = compare(mean_of_builds(ba), mean_of_builds(bb), tolerance)
             ga, gb = gate_counts(ba), gate_counts(bb)
