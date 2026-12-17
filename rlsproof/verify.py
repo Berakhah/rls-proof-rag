@@ -95,9 +95,11 @@ def check_bound(json_path: Path, rep: Report) -> None:
     name = _rel(json_path)
     md_name = name.removesuffix(".json") + ".md"
     report = json.loads(json_path.read_text(encoding="utf-8"))
-    per_cell = (report.get("leak_bound") or {}).get("per_cell")
+    bound_info = report.get("leak_bound") or {}
+    per_cell = bound_info.get("per_cell")
     if per_cell is None:
-        rep.not_checkable.append(f"{name}: no leak_bound.per_cell (written before week 3)")
+        why = " (older format: leak_bound.per_path)" if "per_path" in bound_info else ""
+        rep.not_checkable.append(f"{name}: no leak_bound.per_cell{why}")
         return
     rows = {(r.get("path"), r.get("transport")): r
             for r in _md_table(json_path.with_suffix(".md").read_text(encoding="utf-8"), "95% upper bound")}

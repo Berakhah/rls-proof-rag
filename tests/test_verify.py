@@ -172,3 +172,13 @@ def test_unknown_command_exits_4():
     with pytest.raises(SystemExit) as e:
         V.main(["nope"])
     assert e.value.code == 4
+
+
+def test_per_path_report_reason_names_older_format(tmp_path):
+    (tmp_path / "fixed.json").write_text(
+        json.dumps({"variant": "fixed", "leak_bound": {"per_path": {}}}), encoding="utf-8")
+    (tmp_path / "fixed.md").write_text("", encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(tmp_path / "fixed.json", rep)
+    assert rep.not_checkable[0].endswith("no leak_bound.per_cell (older format: leak_bound.per_path)")
+    assert "written before week 3" not in rep.not_checkable[0]
