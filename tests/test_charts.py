@@ -42,3 +42,9 @@ def test_coverage_legend_names_every_cell_state():
 
 def test_charts_skipped_when_sources_absent(tmp_path):
     assert V.render_charts(tmp_path) == {}
+
+
+def test_unknown_cell_state_raises():
+    import pytest
+    with pytest.raises(KeyError):
+        C.coverage_chart([{"form": "F01", "tool": "x", "cell": "error"}], "s")

@@ -64,7 +64,7 @@ def coverage_chart(rows: list[dict[str, str]], source: str) -> str:
     for r in rows:
         i, j = forms.index(r["form"]), tools.index(r["tool"])
         body.append(f'<rect class="mark" x="{left + j * step}" y="{top + i * (size + 4)}" width="{size}" height="{size}" '
-                    f'fill="{CELL_FILL.get(r["cell"], "#ffffff")}" stroke="{MUTED}"><title>{escape(r["form"])} / '
+                    f'fill="{CELL_FILL[r["cell"]]}" stroke="{MUTED}"><title>{escape(r["form"])} / '
                     f'{escape(r["tool"])}: {escape(r["cell"])}</title></rect>')
     body += [f'<text x="{left - 8}" y="{top + i * (size + 4) + size - 4}" text-anchor="end">{escape(f)}</text>'
              for i, f in enumerate(forms)]
