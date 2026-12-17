@@ -1,24 +1,34 @@
-"""Do two recall runs agree? (week 7a spec D2; rule in docs/methodology.md)
+"""Do two recall runs agree? (week 7a spec D9; rule in docs/methodology.md)
 
-python -m rlsproof.recall_agree <results folder A> <results folder B>
+python -m rlsproof.recall_agree calibrate --out tolerance.csv <run dir> <run dir> <run dir> [...]
+python -m rlsproof.recall_agree compare --tolerance tolerance.csv <run dir A> <run dir B>
 
-A cell agrees when |mean A - mean B| <= half the width of A's bootstrap 95% CI. The pair agrees
-when every cell agrees, both runs have the same cells, and the recall gate gives the same verdict.
-Exit 0 agree, 1 disagree, 4 unreadable input.
+calibrate: from K >= 3 runs, each (tenant, setting) cell gets tolerance = max(4 x SD of mean
+recall@10 over the runs, 1 / (10 x queries)), the second term being one chunk hit.
+compare: two runs agree when every cell's means differ by no more than its tolerance, both runs
+have the same cells, and the recall gate gives the same verdict.
+Exit 0 agree (or calibrated), 1 disagree, 4 unreadable input.
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import math
+import statistics
 import sys
 from pathlib import Path
 from typing import Any
 
 from rlsproof.recall import read_csv, recall_gate
 
+MIN_RUNS = 3
+SD_FACTOR = 4
+TOL_FIELDS = ["tenant", "setting", "runs", "queries", "mean_of_means", "sd", "tolerance"]
+Key = tuple[str, str]
 
-def _index(cells: list[dict[str, Any]], run: str) -> dict[tuple[str, str], dict[str, Any]]:
-    out: dict[tuple[str, str], dict[str, Any]] = {}
+
+def _index(cells: list[dict[str, Any]], run: str) -> dict[Key, dict[str, Any]]:
+    out: dict[Key, dict[str, Any]] = {}
     for c in cells:
         key = (c["tenant"], c["setting"])
         if key in out:
@@ -30,15 +40,59 @@ def _index(cells: list[dict[str, Any]], run: str) -> dict[tuple[str, str], dict[
     return out
 
 
-def compare(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[str]:
+def calibrate(runs: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    if len(runs) < MIN_RUNS:
+        raise ValueError(f"calibration needs at least {MIN_RUNS} runs, got {len(runs)}")
+    idx = [_index(r, f"run {i + 1}") for i, r in enumerate(runs)]
+    keys = set(idx[0])
+    if any(set(i) != keys for i in idx):
+        raise ValueError("calibration runs do not have the same cell set")
+    out = []
+    for t, s in sorted(keys):
+        cells = [i[(t, s)] for i in idx]
+        queries = {c["queries"] for c in cells}
+        if len(queries) != 1:
+            raise ValueError(f"{t}/{s}: queries differ between runs: {sorted(queries)}")
+        q = queries.pop()
+        means = [c["mean_recall"] for c in cells]
+        sd = statistics.stdev(means)
+        out.append({"tenant": t, "setting": s, "runs": len(runs), "queries": q,
+                    "mean_of_means": statistics.fmean(means), "sd": sd,
+                    "tolerance": max(SD_FACTOR * sd, 1 / (10 * q))})
+    return out
+
+
+def write_tolerance(path: Path, rows: list[dict[str, Any]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=TOL_FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def read_tolerance(path: Path) -> dict[Key, float]:
+    out: dict[Key, float] = {}
+    with path.open(newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            key, tol = (row["tenant"], row["setting"]), float(row["tolerance"])
+            if key in out:
+                raise ValueError(f"{path}: duplicate cell {key[0]}/{key[1]}")
+            if not math.isfinite(tol) or tol < 0:
+                raise ValueError(f"{path}: {key[0]}/{key[1]} tolerance {tol} is not finite and non-negative")
+            out[key] = tol
+    return out
+
+
+def compare(a: list[dict[str, Any]], b: list[dict[str, Any]], tolerance: dict[Key, float]) -> list[str]:
     ka, kb = _index(a, "run A"), _index(b, "run B")
+    missing = sorted((ka.keys() | kb.keys()) - tolerance.keys())
+    if missing:
+        raise ValueError("no tolerance for " + ", ".join(f"{t}/{s}" for t, s in missing))
     problems = [f"{t}/{s}: in one run only" for t, s in sorted(ka.keys() ^ kb.keys())]
     for t, s in sorted(ka.keys() & kb.keys()):
-        ca, cb = ka[(t, s)], kb[(t, s)]
-        tol = (ca["mean_hi"] - ca["mean_lo"]) / 2
-        diff = abs(ca["mean_recall"] - cb["mean_recall"])
+        ma, mb, tol = ka[(t, s)]["mean_recall"], kb[(t, s)]["mean_recall"], tolerance[(t, s)]
+        diff = abs(ma - mb)
         if diff > tol:
-            problems.append(f"{t}/{s}: mean recall@10 {ca['mean_recall']:.4f} vs {cb['mean_recall']:.4f}, "
+            problems.append(f"{t}/{s}: mean recall@10 {ma:.4f} vs {mb:.4f}, "
                             f"differs by {diff:.4f} > tolerance {tol:.4f}")
     ga, gb = recall_gate(a), recall_gate(b)
     if sorted(ga) != sorted(gb):
@@ -46,16 +100,31 @@ def compare(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[str]:
     return problems
 
 
-def main(argv: list[str] | None = None) -> None:
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("run_a", type=Path)
-    ap.add_argument("run_b", type=Path)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    cal = sub.add_parser("calibrate", help="write per-cell tolerances from K >= 3 runs")
+    cal.add_argument("--out", type=Path, required=True)
+    cal.add_argument("runs", type=Path, nargs="+")
+    cmp_ = sub.add_parser("compare", help="do two runs agree within the calibrated tolerances?")
+    cmp_.add_argument("--tolerance", type=Path, required=True)
+    cmp_.add_argument("run_a", type=Path)
+    cmp_.add_argument("run_b", type=Path)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> None:
     try:
-        args = ap.parse_args(argv)
+        args = _parser().parse_args(argv)
     except SystemExit as e:
         sys.exit(4 if e.code else 0)
     try:
-        problems = compare(read_csv(args.run_a / "recall.csv"), read_csv(args.run_b / "recall.csv"))
+        if args.cmd == "calibrate":
+            write_tolerance(args.out, calibrate([read_csv(d / "recall.csv") for d in args.runs]))
+            print(args.out)
+            sys.exit(0)
+        problems = compare(read_csv(args.run_a / "recall.csv"), read_csv(args.run_b / "recall.csv"),
+                           read_tolerance(args.tolerance))
     except Exception as e:  # noqa: BLE001 - any bad input is unreadable, never agreement
         print(f"cannot compare: {e}", file=sys.stderr)
         sys.exit(4)

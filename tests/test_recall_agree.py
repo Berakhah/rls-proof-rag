@@ -1,99 +1,168 @@
-"""Two recall runs agree (week 7a spec D2)."""
+"""Two recall runs agree within a calibrated per-cell tolerance (week 7a spec D9)."""
+import math
+
 import pytest
 
 from rlsproof import recall as R
 from rlsproof import recall_agree as A
 
 
-def _c(tenant, setting, mean, lo, hi, full_lo=0.95):
-    return {"tenant": tenant, "setting": setting, "mean_recall": mean, "mean_lo": lo, "mean_hi": hi,
+def _c(tenant, setting, mean, full_lo=0.95, queries=200):
+    return {"tenant": tenant, "setting": setting, "mean_recall": mean, "queries": queries,
             "full_lo": full_lo, "gated": "yes" if setting == R.GATED else "no"}
 
 
-RUN = [_c("tiny", "ef40", 0.60, 0.55, 0.65), _c("tiny", "iterative", 0.97, 0.96, 0.98)]
+RUN = [_c("tiny", "ef40", 0.60), _c("tiny", "iterative", 0.97)]
+TOL = {("tiny", "ef40"): 0.125, ("tiny", "iterative"): 0.125}
 
 
 def test_agree_within_tolerance():
-    b = [_c("tiny", "ef40", 0.64, 0.6, 0.7), _c("tiny", "iterative", 0.975, 0.96, 0.99)]
-    assert A.compare(RUN, b) == []
+    assert A.compare(RUN, [_c("tiny", "ef40", 0.64), _c("tiny", "iterative", 0.975)], TOL) == []
 
 
 def test_one_cell_outside_tolerance():
-    b = [_c("tiny", "ef40", 0.70, 0.6, 0.8), RUN[1]]
-    (p,) = A.compare(RUN, b)
+    (p,) = A.compare(RUN, [_c("tiny", "ef40", 0.75), RUN[1]], TOL)
     assert p.startswith("tiny/ef40")
 
 
+def test_difference_equal_to_tolerance_agrees():
+    # binary-exact: 0.625 - 0.5 == 0.125
+    a, b = [_c("tiny", R.GATED, 0.5)], [_c("tiny", R.GATED, 0.625)]
+    assert A.compare(a, b, {("tiny", R.GATED): 0.125}) == []
+
+
 def test_gate_verdict_differs():
-    b = [RUN[0], _c("tiny", "iterative", 0.97, 0.96, 0.98, full_lo=0.85)]
-    assert any("gate" in p for p in A.compare(RUN, b))
+    b = [RUN[0], _c("tiny", "iterative", 0.97, full_lo=0.85)]
+    assert any("gate" in p for p in A.compare(RUN, b, TOL))
 
 
 def test_missing_cell():
-    assert any("one run only" in p for p in A.compare(RUN, RUN[1:]))
+    assert any("one run only" in p for p in A.compare(RUN, RUN[1:], TOL))
 
 
-def test_main_exit_codes(tmp_path):
-    cells = R.summarize([R.query_row("tiny", "iterative", i, list(range(10)), list(range(10)), [1.0])
-                         for i in range(5)], {"tiny": 200}, {}, seed=1, resamples=50)
-    for d in ("a", "b"):
-        (tmp_path / d).mkdir()
-        R.write_csv(tmp_path / d / "recall.csv", cells)
-    with pytest.raises(SystemExit) as e:
-        A.main([str(tmp_path / "a"), str(tmp_path / "b")])
-    assert e.value.code == 0
-    with pytest.raises(SystemExit) as e:
-        A.main([str(tmp_path / "a"), str(tmp_path / "missing")])
-    assert e.value.code == 4
+def test_cell_missing_from_tolerance_is_bad_input():
+    with pytest.raises(ValueError, match="no tolerance"):
+        A.compare(RUN, RUN, {("tiny", "ef40"): 0.1})
+
+
+def test_calibrate_known_inputs():
+    runs = [[_c("tiny", "ef40", m)] for m in (0.90, 0.92, 0.94)]
+    (row,) = A.calibrate(runs)
+    assert row["runs"] == 3 and row["queries"] == 200
+    assert row["mean_of_means"] == pytest.approx(0.92)
+    assert row["sd"] == pytest.approx(0.02)
+    assert row["tolerance"] == pytest.approx(0.08)
+
+
+def test_calibrate_identical_means_gives_floor():
+    (row,) = A.calibrate([[_c("tiny", "ef40", 1.0)]] * 3)
+    assert row["sd"] == 0
+    assert row["tolerance"] == pytest.approx(1 / (10 * 200))
+
+
+def test_calibrate_rejects_bad_runs():
+    one = [_c("tiny", "ef40", 0.9)]
+    with pytest.raises(ValueError, match="at least 3"):
+        A.calibrate([one, one])
+    with pytest.raises(ValueError, match="cell set"):
+        A.calibrate([one, one, [_c("tiny", "iterative", 0.9)]])
+    with pytest.raises(ValueError, match="queries"):
+        A.calibrate([one, one, [_c("tiny", "ef40", 0.9, queries=100)]])
 
 
 def _full(c):
     """A cell with every CSV field, so write_csv output reads back."""
-    return {**dict.fromkeys(R.CSV_FIELDS, 0.0), "rows": 200, "queries": 10, "index_used": "", **c}
+    return {**dict.fromkeys(R.CSV_FIELDS, 0.0), "rows": 200, "index_used": "", **c}
 
 
-def _runs(tmp_path, a, b):
-    for d, cells in (("a", a), ("b", b)):
-        (tmp_path / d).mkdir()
-        R.write_csv(tmp_path / d / "recall.csv", [_full(c) for c in cells])
-    return str(tmp_path / "a"), str(tmp_path / "b")
+def _write(tmp_path, name, cells):
+    d = tmp_path / name
+    d.mkdir()
+    R.write_csv(d / "recall.csv", [_full(c) for c in cells])
+    return str(d)
 
 
-def test_nan_is_bad_input_exit_4(tmp_path):
-    a, b = _runs(tmp_path, [_c("tiny", "ef40", 0.6, float("nan"), 0.65), RUN[1]], RUN)
+def _main(*argv):
     with pytest.raises(SystemExit) as e:
-        A.main([a, b])
-    assert e.value.code == 4
+        A.main(list(argv))
+    return e.value.code
 
 
-def test_duplicate_cell_is_bad_input_exit_4(tmp_path):
-    a, b = _runs(tmp_path, RUN + [RUN[0]], RUN)
-    with pytest.raises(SystemExit) as e:
-        A.main([a, b])
-    assert e.value.code == 4
+def _tol_file(tmp_path, cells=RUN, tol=0.125):
+    p = tmp_path / "tolerance.csv"
+    A.write_tolerance(p, [{"tenant": c["tenant"], "setting": c["setting"], "runs": 5, "queries": 200,
+                           "mean_of_means": c["mean_recall"], "sd": 0.0, "tolerance": tol} for c in cells])
+    return str(p)
 
 
-def test_malformed_row_is_bad_input_exit_4(tmp_path):
+def test_tolerance_csv_round_trip(tmp_path):
+    rows = A.calibrate([[_c("tiny", "ef40", m)] for m in (0.90, 0.92, 0.94)])
+    p = tmp_path / "t.csv"
+    A.write_tolerance(p, rows)
+    assert A.read_tolerance(p) == {("tiny", "ef40"): pytest.approx(0.08)}
+
+
+@pytest.mark.parametrize("bad", ["nan", "-0.1", "inf"])
+def test_tolerance_file_rejects_bad_values(tmp_path, bad):
+    p = tmp_path / "t.csv"
+    p.write_text(f"tenant,setting,runs,queries,mean_of_means,sd,tolerance\ntiny,ef40,5,200,0.9,0.0,{bad}\n",
+                 encoding="utf-8")
+    with pytest.raises(ValueError):
+        A.read_tolerance(p)
+
+
+def test_tolerance_file_rejects_duplicates(tmp_path):
+    p = tmp_path / "t.csv"
+    row = "tiny,ef40,5,200,0.9,0.0,0.1\n"
+    p.write_text("tenant,setting,runs,queries,mean_of_means,sd,tolerance\n" + row + row, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate"):
+        A.read_tolerance(p)
+
+
+def test_compare_exit_0_and_1(tmp_path, capsys):
+    a, tol = _write(tmp_path, "a", RUN), _tol_file(tmp_path)
+    assert _main("compare", "--tolerance", tol, a, _write(tmp_path, "b", RUN)) == 0
+    b2 = _write(tmp_path, "b2", [_c("tiny", "ef40", 0.75), RUN[1]])
+    assert _main("compare", "--tolerance", tol, a, b2) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-2].startswith("tiny/ef40")
+    assert lines[-1].startswith("disagree: 1")
+
+
+def test_compare_nan_is_exit_4(tmp_path):
+    a = _write(tmp_path, "a", [_c("tiny", "ef40", float("nan")), RUN[1]])
+    assert _main("compare", "--tolerance", _tol_file(tmp_path), a, _write(tmp_path, "b", RUN)) == 4
+
+
+def test_compare_duplicate_cell_is_exit_4(tmp_path):
+    a = _write(tmp_path, "a", RUN + [RUN[0]])
+    assert _main("compare", "--tolerance", _tol_file(tmp_path), a, _write(tmp_path, "b", RUN)) == 4
+
+
+def test_compare_malformed_row_is_exit_4(tmp_path):
     (tmp_path / "a").mkdir()
-    (tmp_path / "b").mkdir()
     (tmp_path / "a" / "recall.csv").write_text("tenant,setting\ntiny,iterative\n", encoding="utf-8")
-    R.write_csv(tmp_path / "b" / "recall.csv", [_full(c) for c in RUN])
-    with pytest.raises(SystemExit) as e:
-        A.main([str(tmp_path / "a"), str(tmp_path / "b")])
-    assert e.value.code == 4
+    assert _main("compare", "--tolerance", _tol_file(tmp_path), str(tmp_path / "a"), _write(tmp_path, "b", RUN)) == 4
 
 
-def test_outside_tolerance_exit_1_prints_problem(tmp_path, capsys):
-    a, b = _runs(tmp_path, RUN, [_c("tiny", "ef40", 0.70, 0.6, 0.8), RUN[1]])
-    with pytest.raises(SystemExit) as e:
-        A.main([a, b])
-    assert e.value.code == 1
-    out = capsys.readouterr().out
-    assert out.splitlines()[0].startswith("tiny/ef40")
-    assert out.splitlines()[-1].startswith("disagree")
+def test_compare_cell_missing_from_tolerance_is_exit_4(tmp_path):
+    a, b = _write(tmp_path, "a", RUN), _write(tmp_path, "b", RUN)
+    assert _main("compare", "--tolerance", _tol_file(tmp_path, RUN[:1]), a, b) == 4
 
 
-def test_difference_equal_to_tolerance_agrees():
-    a = [_c("tiny", "iterative", 0.5, 0.5, 0.75)]     # tolerance 0.125
-    b = [_c("tiny", "iterative", 0.625, 0.5, 0.75)]   # difference 0.125, exact in binary
-    assert A.compare(a, b) == []
+def test_calibrate_main(tmp_path, capsys):
+    dirs = [_write(tmp_path, f"r{i}", [_c("tiny", "ef40", m)]) for i, m in enumerate((0.90, 0.92, 0.94))]
+    out = tmp_path / "tol.csv"
+    assert _main("calibrate", "--out", str(out), *dirs) == 0
+    assert str(out) in capsys.readouterr().out
+    assert math.isclose(A.read_tolerance(out)[("tiny", "ef40")], 0.08)
+    assert _main("calibrate", "--out", str(out), *dirs[:2]) == 4
+    assert _main("calibrate", "--out", str(out), *dirs[:2], str(tmp_path / "missing")) == 4
+
+
+def test_usage_error_is_exit_4():
+    assert _main("nonsense") == 4
+
+
+def test_help_exits_0():
+    assert _main("--help") == 0
