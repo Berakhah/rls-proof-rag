@@ -182,3 +182,53 @@ def test_per_path_report_reason_names_older_format(tmp_path):
     V.check_bound(tmp_path / "fixed.json", rep)
     assert rep.not_checkable[0].endswith("no leak_bound.per_cell (older format: leak_bound.per_path)")
     assert "written before week 3" not in rep.not_checkable[0]
+
+
+def _root(tmp_path: Path) -> Path:
+    (tmp_path / "results" / "r").mkdir(parents=True)
+    (tmp_path / "results" / "r" / "recall.csv").write_text(
+        "tenant,setting,full_rate\nlarge,iterative,0.935\nlarge,ef40,0.5\nsmall,ef40,0.5\n", encoding="utf-8")
+    (tmp_path / "results" / "r" / "fixed.json").write_text(
+        json.dumps({"leak_bound": {"probes_per_path": 300, "per_cell": [{"n": 7}]}}), encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    return tmp_path
+
+
+def test_csv_placeholder_renders_value_and_relative_link(tmp_path):
+    root = _root(tmp_path)
+    out = V.render_text("Full: {{results/r/recall.csv | tenant=large setting=iterative | full_rate | .1%}}.",
+                        root / "docs" / "w.md", root)
+    assert out == "Full: [93.5%](../results/r/recall.csv)."
+
+
+def test_json_placeholder_and_nolink(tmp_path):
+    root = _root(tmp_path)
+    out = V.render_text("{{results/r/fixed.json | leak_bound.per_cell.0.n | | d !nolink}}", root / "docs" / "w.md", root)
+    assert out == "7"
+
+
+@pytest.mark.parametrize("sel", ["tenant=tiny", "setting=ef40"])
+def test_selector_matching_zero_or_two_rows_is_an_error(tmp_path, sel):
+    root = _root(tmp_path)
+    with pytest.raises(ValueError, match="row"):
+        V.render_text(f"{{{{results/r/recall.csv | {sel} | full_rate | .1%}}}}", root / "docs" / "w.md", root)
+
+
+def test_placeholder_with_wrong_field_count_is_an_error(tmp_path):
+    root = _root(tmp_path)
+    with pytest.raises(ValueError, match="4 fields"):
+        V.render_text("{{results/r/recall.csv | tenant=large}}", root / "docs" / "w.md", root)
+
+
+def test_hand_edited_rendered_doc_is_drift(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs" / "w.src.md").write_text(
+        "{{results/r/recall.csv | tenant=large setting=iterative | full_rate | .1%}}", encoding="utf-8")
+    V.render_all(root, write=True)
+    rep = V.Report()
+    V.check_docs(root, rep)
+    assert rep.drift == []
+    (root / "docs" / "w.md").write_text("[99.0%](../results/r/recall.csv)", encoding="utf-8")
+    rep = V.Report()
+    V.check_docs(root, rep)
+    assert rep.drift and "docs/w.md" in rep.drift[0]

@@ -12,6 +12,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -175,13 +176,73 @@ def check_links(doc: Path, rep: Report) -> None:
     rep.checked.append(_rel(doc))
 
 
-def check_docs(root: Path, rep: Report) -> None:
-    """Rendered docs and charts against their sources (Task 5)."""
+PLACEHOLDER = re.compile(r"\{\{(.+?)\}\}")
+
+
+def resolve(root: Path, path: str, selector: str, column: str) -> Any:
+    src = root / path
+    if src.suffix == ".csv":
+        want = dict(part.split("=", 1) for part in selector.split())
+        with src.open(newline="", encoding="utf-8") as fh:
+            rows = [r for r in csv.DictReader(fh) if all(r.get(k) == v for k, v in want.items())]
+        if len(rows) != 1:
+            raise ValueError(f"{path} | {selector}: matches {len(rows)} rows, needs exactly 1 row")
+        if column not in rows[0]:
+            raise ValueError(f"{path}: no column {column!r}")
+        return rows[0][column]
+    value: Any = json.loads(src.read_text(encoding="utf-8"))
+    for part in selector.split("."):
+        value = value[int(part)] if isinstance(value, list) else value[part]
+    return value
+
+
+def _fmt(value: Any, spec: str) -> str:
+    if not spec:
+        return str(value)
+    if isinstance(value, str) and spec[-1] in "%fegd":
+        value = int(value) if spec[-1] == "d" else float(value)
+    return format(value, spec)
+
+
+def render_text(src: str, out_path: Path, root: Path) -> str:
+    def one(m: re.Match[str]) -> str:
+        parts = [p.strip() for p in m.group(1).split("|")]
+        if len(parts) != 4:
+            raise ValueError(f"placeholder needs 4 fields: {m.group(0)}")
+        path, selector, column, spec = parts
+        nolink = spec.endswith("!nolink")
+        spec = spec.removesuffix("!nolink").strip()
+        text = _fmt(resolve(root, path, selector, column), spec)
+        if nolink:
+            return text
+        return f"[{text}]({Path(os.path.relpath(root / path, out_path.parent)).as_posix()})"
+    return PLACEHOLDER.sub(one, src)
+
+
+def render_charts(root: Path) -> dict[Path, str]:
+    """Charts (Task 6)."""
+    return {}
 
 
 def render_all(root: Path, write: bool) -> dict[Path, str]:
-    """Rendered docs and charts (Task 5)."""
-    return {}
+    out: dict[Path, str] = {}
+    for src in sorted((root / "docs").glob("*.src.md")):
+        target = src.with_name(src.name.removesuffix(".src.md") + ".md")
+        out[target] = render_text(src.read_text(encoding="utf-8"), target, root)
+    out.update(render_charts(root))
+    if write:
+        for path, text in out.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+    return out
+
+
+def check_docs(root: Path, rep: Report) -> None:
+    for path, text in render_all(root, write=False).items():
+        on_disk = path.read_bytes().decode("utf-8") if path.exists() else None
+        if on_disk != text:
+            rep.drift.append(f"{_rel(path)}: differs from its source; run python -m rlsproof.verify render")
+        rep.checked.append(_rel(path))
 
 
 def _docs(root: Path) -> list[Path]:
