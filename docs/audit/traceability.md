@@ -2,7 +2,7 @@
 
 One row per requirement. Sources: **MP** = master plan, **LG** = evidence ledger, **CL** = CLAUDE.md,
 **RP** = repo plan `docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md`, **PR** = the phase prompt
-(E/D/Q/S engineering and O DevOps principles). **BL** = `docs/audit/baseline.md`. How current: the F04, F11, Edge Function, answer endpoint and canary-in-context rows were checked on 2026-12-17 (week 7b, `results/2026-12-17-73902bf/`). Section A and every row that cites
+(E/D/Q/S engineering and O DevOps principles). **BL** = `docs/audit/baseline.md`. How current: checked on 2026-12-17 (week 8). Within that, the F04, F11, Edge Function, answer endpoint and canary-in-context rows were checked on 2026-12-17 (week 7b, `results/2026-12-17-73902bf/`). Section A and every row that cites
 `results/2026-12-16-44a6039/` were checked on 2026-12-16 (week 4). Every other row was last checked at the commit or
 phase it names; most date from the Phase 1 audit at commit `8b28275` and may be out of date. A full refresh is deferred. "Phase" = the phase that closes the gap (0, 0.5, W1–W10), or "—" when nothing is missing.
 
@@ -27,7 +27,7 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 | X03 no cascade; chunk checks own tenant only | CL §7 | `leakyrag/flaws/X03_no_cascade/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-16-44a6039/X03.md` | none for W3 | W3 done |
 | X04 anon `using(true)` + grant | CL §7 | `leakyrag/flaws/X04_anon_open/` (flaw + twin + README); entry in `leakyrag/manifest.json` | `make leakyrag-selftest`; `tests/test_manifest.py`, `tests/test_selftest.py`; report `results/2026-12-16-44a6039/X04.md` | none for W3 | W3 done |
 | Every flaw: twin + README + `manifest.json` entry; selftest proves leak and twin-clean | MP; CL §7 | `leakyrag/flaws/*/{flaw.sql,twin.sql,README.md}`, `leakyrag/manifest.json`, `leakyrag/selftest.py`, `leakyrag/stack.py`: 34 forms (18 flaw forms, 16 twins) | `make leakyrag-selftest`; `results/2026-12-16-44a6039/selftest.txt` (32/32 on plain Postgres); `results/2026-12-16-44a6039/stack/stack.md` (F04 and its twin) | none for W4 | W4 done |
-| A flaw that cannot leak in 1 day is dropped and recorded | MP risks; CL §7 | n/a so far; no flaw was dropped in weeks 3 and 4 | `docs/flaws.md` | process | W3–W4 |
+| A flaw that cannot leak in 1 day is dropped and recorded | MP risks; CL §7 | no flaw was dropped; every one of the 16 flaws is kept with a twin | `docs/flaws.md` | none | W3–W4 done |
 
 ## B. Verifier paths
 
@@ -39,7 +39,7 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 | Direct SQL, transaction mode (6543) | MP | closed (week 6): probes run through Supavisor in transaction mode on all five retrieval paths; F05 is kept on Supavisor | [../../results/2026-12-16-a6031fc/stack/tx/fixed.md](../../results/2026-12-16-a6031fc/stack/tx/fixed.md); [../../results/2026-12-16-a6031fc/stack/stack.md](../../results/2026-12-16-a6031fc/stack/stack.md) | closed | W6 done |
 | Edge Function path | MP | probed on a scratch Supabase stack (`leakyrag/stack.py`): `edge` transport for A, A2, B, revoked, anon; the fixed `edge:search` row has N = 300, 0 leaks | [results/2026-12-17-73902bf/stack/tx/fixed.md](../../results/2026-12-17-73902bf/stack/tx/fixed.md) (`edge:search`, edge); [F04.md](../../results/2026-12-17-73902bf/stack/tx/F04.md) | not a verifier path for arbitrary functions; `server` and `no_token` have no Edge form | W4 (F04), W7b done |
 | Answer endpoint: capture assembled context + citations | MP; CL §2.4 | `context` path: the app's real answer step runs in-process (`app/answer.py`), judged by canary sections in the assembled text | [results/2026-12-17-73902bf/fixed.md](../../results/2026-12-17-73902bf/fixed.md) (`context` row: N = 300, 0 leaks, 95% upper bound 0.99%); [F11.md](../../results/2026-12-17-73902bf/F11.md) | the `server` identity's context probe checks `match_sections` row ids only, it does not run the answer step or scan assembled text; citations not covered | W4, W7b done |
-| Concurrency: interleaved A/B on a small pool | MP | absent | — | second on the cut list | W4, W7 |
+| Concurrency: interleaved A/B on a small pool | MP | absent after week 7b: no probe interleaves A and B on a small pool; F05 through Supavisor runs one request at a time | — | interleaved A/B on a small pool; second on the cut list | W4, W7 |
 | Discover chunk-returning functions/views from the catalog | MP verifier | closed (week 6): `rlsproof/discover.py` lists chunk-returning tables, views and functions from the catalog and the report lists discovered, ignored and not-probed paths | [../../results/2026-12-16-a6031fc/fixed.md](../../results/2026-12-16-a6031fc/fixed.md) (Discovered paths); `tests/test_discover.py` | closed | W6 done |
 | Six identities A, A2, B, anon, revoked, server | CL §6; MP | `A`, `A2`, `B`, `anon`, `revoked`, `server` in `leakyrag/manifest.json` and `rlsproof/seed.py` | `tests/test_probes.py`; `results/2026-12-16-44a6039/fixed.md` (10 scenarios) | the demo API (`app/corpus.py`) keeps the v0.1 user names | W3 done |
 | Report counts per identity × path × mode (O9) | PR O9 | closed (week 6): each cell shows probes sent, N, denied, invalid and gone; a cell that sent nothing reads "0 sent" | [../../results/2026-12-16-a6031fc/fixed.md](../../results/2026-12-16-a6031fc/fixed.md) (Probe matrix and Leak bound table) | closed | W6 done |
@@ -61,64 +61,64 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 |---|---|---|---|---|---|
 | Exit 0 clean | CL §9 | yes | BL §2.3 | — | — |
 | Exit 1 on any leak | CL §9 | yes | BL §2.2 | — | — |
-| Exit 2 recall gate failed | CL §9 | absent | `run.py:172` | gate + code | W7 |
+| Exit 2 recall gate failed | CL §9 | built: `exit_code` in `rlsproof/run.py` returns 2 when a recall cell fails the gate; `make recall` exits 2 on the shipped setting | `rlsproof/run.py` `exit_code`; `tests/test_run_exit.py`; [gate.csv](../../results/2026-12-17-69b2468/calibration/gate.csv) | none | W7 done |
 | Exit 3 invalid probes | CL §9 | exit 3 on invalid probes; exit 4 on crash; exit 2 reserved | `tests/test_run_exit.py` | exit 2 meaning arrives with the recall gate | W3 done, W7 |
-| SARIF 2.1.0, one result per leaking path, ruleId = flaw class | CL §9; MP | absent | — | — | W8 |
-| pgTAP replay file per failing probe | CL §9; MP | absent | — | — | W8 |
+| SARIF 2.1.0, one result per leaking path, ruleId = flaw class | CL §9; MP | built: `rlsproof/sarif.py` writes SARIF 2.1.0, one result per (finding, path), ruleId = flaw class; `action.yml` uploads it to code scanning; the CI job `action-selftest` checks that `F-RPC-BYPASS` appears when F01 is added | `rlsproof/sarif.py`, `tests/test_sarif.py`; `action.yml`; job `action-selftest` in `.github/workflows/ci.yml` | locations come from a text search of the migrations (README Limits) | W8 done |
+| pgTAP replay file per failing probe | CL §9; MP | built: `rlsproof/replay.py` writes one pgTAP file per failing table, view or RPC probe on the sql transport; the file fails on the flaw and passes on the twin | `rlsproof/replay.py`, `tests/test_replay_pgtap.py` (run by `make pgtap`) | pooler, answer-context, owner-role, Edge Function and `server` leaks have no replay (README Limits) | W8 done |
 | Markdown report: per-path N, leaks, upper bound | CL §9 | one row per probed path with N, leaks, denied, invalid, gone and an exact 95% upper bound | `results/2026-12-16-44a6039/fixed.md` (Leak bound table) | none for W4 | W4 done |
-| Versioned JSON schemas for `probes.jsonl`, `grid.csv`, `recall.csv`, `env.json` | PR D3 | ad-hoc JSON | — | — | 0.5 (env), W6–W7 |
+| Versioned JSON schemas for `probes.jsonl`, `grid.csv`, `recall.csv`, `env.json` | PR D3 | `env.json` has `schema_version` (4); `recall.csv` and `grid.csv` have fixed header rows but no schema version or schema file | [../../results/2026-12-17-73902bf/env.json](../../results/2026-12-17-73902bf/env.json) (`schema_version`); `rlsproof/results.py` | no versioned schema for `recall.csv`, `grid.csv` or `recall.jsonl`; no schema file to validate against | 0.5 (env), W6–W7 |
 
 ## E. Studies and statistics
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| Detection grid 4 tools × 12 flaws: caught / missed / FP on twin; versions + dates | MP; LG | absent; one manual Splinter run | BL §2.6 | runners, pins, twins | W5 |
+| Detection grid 4 tools × 12 flaws: caught / missed / FP on twin; versions + dates | MP; LG | 3 pinned tools (Splinter, rlsgrid, SupaShield) over 13 database-layer flaws (15 forms, 13 twins) on a scratch Supabase stack; caught, missed and findings on twins are recorded; pins and date are in `env.json` and `baselines/pins.json` | [grid.csv](../../results/2026-12-16-e9fd7ff/baselines/grid.csv), [twins.csv](../../results/2026-12-16-e9fd7ff/baselines/twins.csv), [summary.txt](../../results/2026-12-16-e9fd7ff/baselines/summary.txt), [env.json](../../results/2026-12-16-e9fd7ff/baselines/env.json); `docs/decision-wk5.md` | none (the "4 tools × 12 flaws" wording is superseded by CLAUDE.md §4: 3 tools, 13 flaws) | W5 done |
 | Leak bound ≥ 3,000 probes, per path with own N, exact formula | MP; CL §8 | exact `1 - 0.05^(1/N)` per path and transport, N = 300 valid probes each (`PROBES` default); denied, invalid and gone probes are out of N | [../../results/2026-12-16-a6031fc/fixed.md](../../results/2026-12-16-a6031fc/fixed.md) (Leak bound table); [../../results/2026-12-16-a6031fc/stack/tx/fixed.md](../../results/2026-12-16-a6031fc/stack/tx/fixed.md); [../../results/2026-12-16-a6031fc/stack/session/fixed.md](../../results/2026-12-16-a6031fc/stack/session/fixed.md) | N is per path and transport, 300 each, not 3,000 per path | W6 done (N per path) |
-| Recall: 3 sizes × 4 settings × ≥ 200 queries; Wilson on full-recall proportion; bootstrap CI on mean (10,000, fixed seed); p50/p95 latency, 5 warm runs | MP; CL §8 | 3 × 3 × 40; Wilson over hits; no latency; synthetic vectors | BL suspect 6, §2.4 | all of it | W7 |
-| Recall on real text with a real embedding model | MP; LG | Gaussian clusters | BL suspect 6 | corpus + fastembed | W2, W7 |
-| CI recall gate: lower Wilson bound for full recall < 0.90 fails | CL §8; MP | absent | — | — | W7 |
+| Recall: 3 sizes × 4 settings × ≥ 200 queries; Wilson on full-recall proportion; bootstrap CI on mean (10,000, fixed seed); p50/p95 latency, 5 warm runs | MP; CL §8 | built: `rlsproof/recall.py` runs 3 tenant sizes × 5 cells × 200 queries with Wilson and bootstrap intervals and p50/p95 latency over 5 timed passes after a warm-up pass; the setup is in `docs/methodology.md` | [recall.csv](../../results/2026-12-17-69b2468/recall.csv); [gate.csv](../../results/2026-12-17-69b2468/calibration/gate.csv); `tests/test_recall.py` | none | W7 done |
+| Recall on real text with a real embedding model | MP; LG | the study embeds with the pinned fastembed model, but the text is generated from templates (16 domains × 4 aspects), not real documents | `docs/methodology.md` §2; [recall.csv](../../results/2026-12-17-69b2468/recall.csv) | real documents are not used | W2, W7 |
+| CI recall gate: lower Wilson bound for full recall < 0.90 fails | CL §8; MP | built: the gate fails with exit 2 and the shipped setting fails it ([gate.csv](../../results/2026-12-17-69b2468/calibration/gate.csv)); CI turns exit 2 into a warning | `rlsproof/run.py` `exit_code`; `.github/workflows/ci.yml` (full bench step) | CI does not fail on a gate failure while the shipped setting fails it | W7 |
 | `rlsproof/stats.py`: Wilson, bootstrap, exact bound, tested on known inputs | CL §8 | `zero_leak_upper` (exact `1 - 0.05^(1/N)`) and Wilson, one bound per path | `rlsproof/stats.py`; `tests/test_stats.py`; `results/2026-12-16-44a6039/fixed.md` | bootstrap CI | W3 done (bound), W7 |
-| Results regenerate within stated tolerance (E5) | MP; PR E5 | recall moves 0.25 pt between identical runs | BL §2.4 B1 | tolerance in `verify-results` or repeatable build | W7, W9 |
+| Results regenerate within stated tolerance (E5) | MP; PR E5 | two runs of the same build disagree beyond the tolerance in one cell; the agreement exit is NOT MET (see CLAUDE.md §12) | [runC](../../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [runD](../../results/2026-12-17-893a4ea-confirm/runD/recall.csv), [tolerance.csv](../../results/2026-12-17-69b2468/calibration/tolerance.csv); `docs/methodology.md` §5 | agreement is to be redesigned to compare means over several builds per run; `make verify-results` is not built | W7, W9 |
 
 ## F. Environment pinning (`env.json`)
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| `env.json` in every results folder | CL §2.6 | absent | — | RP Task 2 | 0 |
+| `env.json` in every results folder | CL §2.6 | every run writes `env.json` next to its reports | [../../results/2026-12-17-73902bf/env.json](../../results/2026-12-17-73902bf/env.json); `rlsproof/results.py`; `tests/test_results.py` | none | 0 done |
 | Supabase CLI version | CL §2.6; MP | CLI 3.6.0 (`docs/repro.md`, Versions) | — | — | W1 (done) |
-| Postgres image tag **and digest** | CL §2.6; O2 | tag only | BL §1, suspect 7 | digest | 0.5 |
-| Postgres server version, pgvector `extversion` | CL §2.6 | pgvector in report JSON only | BL §2.5 | RP Task 2 adds postgres | 0 |
+| Postgres image tag **and digest** | CL §2.6; O2 | the image is recorded by digest | [../../results/2026-12-17-73902bf/env.json](../../results/2026-12-17-73902bf/env.json) (`postgres_image`); `PG_IMAGE` in `Makefile` | none | 0.5 done |
+| Postgres server version, pgvector `extversion` | CL §2.6 | recorded | [../../results/2026-12-17-73902bf/env.json](../../results/2026-12-17-73902bf/env.json) (`postgres` 17.12, `pgvector` 1.0.0) | none | 0 done |
 | fastembed version + model (+ hash) | CL §2.6; MP | pinned | `results/2026-12-15-c164719/env.json` (`packages.fastembed`, `embed_model`) | — | W2 (done) |
-| Python lockfile hash | CL §2.6; O2 | no lockfile | BL B12 | uv lock | 0.5 |
-| Seeds | CL §2.6 | defaults in code (7, 1, 0) | `probes.py:127`, `recall.py:33` | RP Task 2 | 0 |
-| git SHA | RP | absent | — | RP Task 2 | 0 |
+| Python lockfile hash | CL §2.6; O2 | `uv.lock` is committed; its sha256 is recorded | `uv.lock`; [../../results/2026-12-17-73902bf/env.json](../../results/2026-12-17-73902bf/env.json) (`lockfile_sha256`) | none | 0.5 done |
+| Seeds | CL §2.6 | recorded | [../../results/2026-12-17-73902bf/env.json](../../results/2026-12-17-73902bf/env.json) (`seeds`); `tests/test_results.py` | none | 0 done |
+| git SHA | RP | recorded, with a dirty-tree flag | [../../results/2026-12-17-73902bf/env.json](../../results/2026-12-17-73902bf/env.json) (`git_sha`, `git_dirty`) | none | 0 done |
 
 ## G. Make targets and DevOps
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| `make setup` (safe to run twice, O3) | CL §4; O3 | no Makefile | — | RP Task 3 | 0 |
-| `make db` idempotent | CL §4; O3 | planned recipe fails on rerun | BL suspect 2 | reuse or recreate container | 0 (amend RP) |
-| `make test` | CL §4 | — | — | RP Task 3 | 0 |
-| `make probe TARGET=fixed` | CL §4 | — | — | RP Task 3 | 0 |
-| `make bench` correct on Windows and ubuntu | CL §4; O4 | planned recipe inverts under cmd.exe | BL suspect 3 | portable recipe | 0 (amend RP) |
-| `make recall` | CL §4 | — | — | RP Task 3; full study W7 | 0, W7 |
+| `make setup` (safe to run twice, O3) | CL §4; O3 | `make setup` runs `uv sync --locked`, which is safe to run twice | `Makefile` (`setup`) | none | 0 done |
+| `make db` idempotent | CL §4; O3 | `make db` starts the existing container, or creates it if it is missing | `Makefile` (`db`: `docker start rlsp-pg || docker run ...`) | none | 0 (amend RP) done |
+| `make test` | CL §4 | built | `Makefile` (`test`); job `rls-proof` in `.github/workflows/ci.yml` | none | 0 done |
+| `make probe TARGET=fixed` | CL §4 | built | `Makefile` (`probe`); [fixed.md](../../results/2026-12-17-73902bf/fixed.md) | none | 0 done |
+| `make bench` correct on Windows and ubuntu | CL §4; O4 | `make bench` is one Python call with no shell conditionals; CI runs it on ubuntu and it runs locally on Windows | `Makefile` (`bench`); `.github/workflows/ci.yml` | none | 0 (amend RP) done |
+| `make recall` | CL §4 | built: `make recall` runs the study and exits 2 while the shipped setting fails the gate | `Makefile` (`recall`); [recall.csv](../../results/2026-12-17-69b2468/recall.csv); [gate.csv](../../results/2026-12-17-69b2468/calibration/gate.csv) | none; the agreement exit is tracked in the recall-tolerance row | 0, W7 done |
 | `make e2e` | CL §4 | built | `app/e2e.py`; `tests/test_sample_corpus.py`; CI job `e2e` in `.github/workflows/ci.yml` | local run 20/20 is not frozen in `results/` | W2 (built) |
 | `make leakyrag-selftest` | CL §4 | built: runs every flaw form and twin against the manifest | `make leakyrag-selftest`; `results/2026-12-16-44a6039/` | — | W3 done |
 | `make leakyrag-stack` | CL §4 | built: F04, and F05 through Supavisor, on a scratch Supabase stack; CI job `leakyrag-stack` | `leakyrag/stack.py`; `tests/test_stack.py`; `results/2026-12-16-44a6039/stack/` | the committed run was local, on shifted ports | W4 done |
-| `make baselines` | CL §4 | — | — | stub | 0 stub, W5 |
+| `make baselines` | CL §4 | built: `make baselines` runs the three pinned tools on a scratch Supabase stack | `Makefile` (`baselines`); `baselines/run.py`; [summary.txt](../../results/2026-12-16-e9fd7ff/baselines/summary.txt) | none | 0 stub, W5 done |
 | `make verify-results` | CL §4 | — | — | stub | 0 stub, W9 |
 | `make all` | CL §4 | — | — | grows weekly | 0 → W9 |
-| CI calls only `make` targets (O1) | PR O1 | CI calls python directly | `ci.yml:27-34` | RP Task 3 | 0 |
-| uv lockfile, ruff, `mypy --strict` on rlsproof, pre-commit | PR O2, Q1; CL §10 | none | BL B12 | — | 0.5 |
-| Actions pinned by SHA, least-privilege `permissions:`, `concurrency` | PR O2, O5 | tag-pinned, none | BL suspect 7 | — | 0.5 |
-| Layered CI (lint/type/unit → DB tests → bench/recall on main + nightly) with caches | PR O5 | one job | `ci.yml` | — | 0.5 |
-| Results uploaded as artifact each run; committed only via `git add -f` | PR O6 | uploads `reports/` | `ci.yml:38-42` | path + an ignore pattern that does not hit legacy | 0 (amend RP) |
+| CI calls only `make` targets (O1) | PR O1 | most jobs call `make` targets; the pgtap job calls `supabase db start`, and the full-bench step calls `uv run python -m rlsproof.run` to keep exit code 2 apart from the others | `.github/workflows/ci.yml` | direct calls remain in the pgtap job and the full-bench step | 0 |
+| uv lockfile, ruff, `mypy --strict` on rlsproof, pre-commit | PR O2, Q1; CL §10 | `uv.lock`, ruff and `mypy` (in `make lint`) and a pre-commit hook for ruff | `uv.lock`; `pyproject.toml` (`[tool.mypy]`); `.pre-commit-config.yaml`; job `lint` in `.github/workflows/ci.yml` | none | 0.5 done |
+| Actions pinned by SHA, least-privilege `permissions:`, `concurrency` | PR O2, O5 | every action is pinned by SHA, the workflow has `permissions: contents: read` and a `concurrency` group | `.github/workflows/ci.yml` | none | 0.5 done |
+| Layered CI (lint/type/unit → DB tests → bench/recall on main + nightly) with caches | PR O5 | jobs `lint`, `pgtap`, `leakyrag-stack`, `rls-proof`, `e2e`, `action-selftest`; the lint job gates the rest; the full bench and recall run on main, nightly and by hand; model and vector caches | `.github/workflows/ci.yml` | none | 0.5 done |
+| Results uploaded as artifact each run; committed only via `git add -f` | PR O6 | job `rls-proof` uploads `results/` as an artifact; `.gitignore` has `results/20*-*/`, which does not match `results/legacy-v0.1/`; a results folder is committed with `git add -f` | `.github/workflows/ci.yml`; `.gitignore` | none | 0 (amend RP) done |
 | CI gates: fixed leak, uncaught flaw, recall gate, invalid probes, lint/type, results drift, secret scan | PR O7 | fixed-leak gate + "leaky exits 1" | `ci.yml:26-34` | the rest | 0.5 → W9 |
-| Dependabot/Renovate; SARIF upload; `SECURITY.md` | PR O8 | none | — | — | 0.5, W8, W10 |
+| Dependabot/Renovate; SARIF upload; `SECURITY.md` | PR O8 | `.github/dependabot.yml` lists github-actions and uv; `action.yml` uploads SARIF; `SECURITY.md` is committed | `.github/dependabot.yml`; `action.yml`; `SECURITY.md` | no Dependabot update has been checked; semver tags and a release checklist are W10 | 0.5, W8, W10 |
 | Semver tags, CHANGELOG, release checklist | PR O10 | none | — | — | W8–W10 |
-| UTF-8 outputs on every platform | PR O4 | cp1252 on Windows | BL B2 | `encoding="utf-8"` | 0.5 (behavior commit) |
-| `.github/modernize/` kept out of the repo | PR §3.2 | self-ignored, untracked | BL §3 last row | root ignore entry | 0.5 |
+| UTF-8 outputs on every platform | PR O4 | `tests/test_encoding.py` fails if a `read_text` or `write_text` call in `app/` or `rlsproof/` does not name UTF-8 | `tests/test_encoding.py` | none | 0.5 (behavior commit) done |
+| `.github/modernize/` kept out of the repo | PR §3.2 | ignored in `.gitignore` | `.gitignore` (`.github/modernize/`) | none | 0.5 done |
 
 ## H. Fixed-variant rules (CLAUDE.md §2.4) and domain model (§6)
 
@@ -130,7 +130,7 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 | Policies read `memberships` keyed by `(select auth.uid())` | CL §2.4 | yes | `supabase/migrations/20261215000000_foundation.sql`; conflicts C1 (closed) | — | W1 (done) |
 | Service key never on retrieval/context path | CL §2.4 | yes (`service_role` only in seed/delete); API request path connects as `authenticator` | `rlsproof/seed.py:97`, `app/ingest.py:66`; `tests/test_retrieve.py`, `tests/test_answer.py`, `tests/test_target_guard.py` | none for W3 | W2, W3 done |
 | `set_config('request.jwt.claims', $1, true)` inside the transaction | CL §2.4 | yes for fixed (`app/db.py:80-82`) | BL §2.2 pooled_session 0 on fixed | — | — |
-| Answer context only from `match_sections` rows | CL §2.4 | yes | `app/answer.py:74-85` | context-capture probe | W7 |
+| Answer context only from `match_sections` rows | CL §2.4 | yes; the `context` probe runs the app's real answer step and counts canary text in the assembled context | `app/answer.py`; [fixed.md](../../results/2026-12-17-73902bf/fixed.md) (`context` row); [F11.md](../../results/2026-12-17-73902bf/F11.md) | the `server` identity's context probe checks `match_sections` row ids only | W7 done |
 | Section tenant must match its document's tenant (composite foreign key; FK checks bypass RLS) | CL §6 | composite foreign key | `supabase/migrations/20261215000000_foundation.sql`; `supabase/tests/access_test.sql` | — | W1 (done) |
 | `match_sections(vector(384), text, k)` hybrid RRF with `SET hnsw.iterative_scan = relaxed_order` | CL §6; MP | 384-d, RRF with `row_number() over (order by ...)`, function-level SET | `supabase/migrations/20261216000000_rag_app.sql`; `tests/test_retrieval_rank.py`; `docs/repro.md` (function-level hnsw.iterative_scan) | — | W2 (done) |
 | `vector` in the `extensions` schema | CL §3 | in `extensions` | `supabase/migrations/20261215000000_foundation.sql` | — | W1 (done) |
@@ -141,18 +141,18 @@ phase it names; most date from the Phase 1 audit at commit `8b28275` and may be 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
 | Shim → real Supabase auth (CLI stack, `supabase test db`, pgTAP) | CL §3, §5; MP W1 | closed for week 6: the verifier's probes run on the Supabase CLI stack over PostgREST and Supavisor; plain-Postgres runs still use the shim | [../../results/2026-12-16-a6031fc/stack/stack.md](../../results/2026-12-16-a6031fc/stack/stack.md); [../../results/2026-12-16-a6031fc/stack/tx/fixed.md](../../results/2026-12-16-a6031fc/stack/tx/fixed.md) | closed | W1, W6 done |
-| Splinter run on the real stack for the grid | MP W5 | runs on the shim with partial lint coverage | BL suspect 8 | — | W5 |
+| Splinter run on the real stack for the grid | MP W5 | the baselines ran on a scratch Supabase stack (week 5) | [summary.txt](../../results/2026-12-16-e9fd7ff/baselines/summary.txt); `docs/decision-wk5.md` | none | W5 done |
 | 256-d hashing → 384-d fastembed `BAAI/bge-small-en-v1.5` | CL §3; MP | app: fastembed 0.10.0 `BAAI/bge-small-en-v1.5`, file sha256 pinned; verifier: 384-d hashing | `app/embed.py`; `tests/test_embed.py`; `results/2026-12-15-c164719/env.json` (`embed_model`) | — | W2 (done) |
 | LLM only for the demo answer; verifier and tests need none | CL §3 | yes (extractive default) | BL §2.1 ran with no key | — | — |
-| Write probes only on local or `ALLOWED_TARGETS` (S2, CL §2.7) | CL §2.7; S2 | no `ALLOWED_TARGETS` check in code | — | guard before any hosted run | W2 |
+| Write probes only on local or `ALLOWED_TARGETS` (S2, CL §2.7) | CL §2.7; S2 | `app.db.connect` raises for a host that is not local and not in `ALLOWED_TARGETS` | `app/db.py`; `tests/test_target_guard.py` | none | W2 done |
 
 ## J. Governance, claims and kill point
 
 | Requirement | Source | Current state | Evidence | Gap | Phase |
 |---|---|---|---|---|---|
-| Every public number links to `results/` | CL §2.2 | README numbers come from `reports/` | README lines 24–63 | move to `results/legacy-v0.1/` | 0 |
-| No "leak-proof / secure / guaranteed"-strength wording | CL §2.2 | README line 3: "proves from database state that retrieval never returns a chunk the caller may not read" | `README.md:3` | **overclaim**; rewrite to the bound wording | 0.5 (docs commit) |
-| Week-5 kill point: baselines miss ≤ 2 flaws → stop verifier, publish benchmark, Option 2 | CL §12; MP | not measurable yet; one Splinter run on the shim misses F03, F05, X01–X04 (preliminary, not a grid) | BL §2.6 | pinned runners, real stack, 12 flaws + twins | W5 |
+| Every public number links to `results/` | CL §2.2 | README numbers link to files under `results/`; no link to `reports/` remains | `README.md` | none | 0 done |
+| No "leak-proof / secure / guaranteed"-strength wording | CL §2.2 | README line 3 now states the bound: "0 leaks in 300 probes ... 95% upper bound 0.99% ... for this probe set"; no "leak-proof", "secure" or "guaranteed" in the README | `README.md` | none | 0.5 (docs commit) done |
+| Week-5 kill point: baselines miss ≤ 2 flaws → stop verifier, publish benchmark, Option 2 | CL §12; MP | decided on 2026-12-16: the baselines missed 7 of 13, so the verifier build continues (Option A) | `docs/decision-wk5.md`; [summary.txt](../../results/2026-12-16-e9fd7ff/baselines/summary.txt) | none | W5 done |
 | Secret + PII scan of full history before any public push (S3) | PR S3 | none | — | gitleaks in CI + sanitizer | 0.5, W10 |
 | Weekly plan written with `superpowers:writing-plans` | CL §10 | roadmap plan only | — | per week | each week |
 | CLAUDE.md §5/§12 updated with each phase | CL §5, §12 | current (Phase 0) | — | — | each phase |

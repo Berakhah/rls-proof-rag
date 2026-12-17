@@ -108,6 +108,28 @@ curl -s localhost:8000/ask -H 'X-Demo-User: amir' -H 'Content-Type: application/
 
 Demo API users: `alice` (clinic, clinical group), `amir` (clinic, billing group), `rita` (clinic, revoked), `bob` (logistics, ops group). `leakyrag.demo` and the verifier use the six identities of `leakyrag/manifest.json` instead. The API's request path connects as `authenticator` (`RAG_APP_DSN`, default derived from `RAG_DSN`).
 
+## Use it in CI
+
+```yaml
+on: [push, pull_request]
+jobs:
+  rls-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: Berakhah/rls-proof-rag@1278219bd0ec8ede6da80c7b5c61e6dab6536b3a
+```
+
+The action starts a throwaway Postgres on the runner, applies your `supabase/migrations/`, and probes
+every retrieval path as six identities. It writes the report to the job summary, uploads SARIF to
+code scanning, uploads pgTAP replay files as an artifact, and exits 0 clean, 1 leak, 3 invalid
+probes, 4 crash. It removes its Postgres container at the end and pins uv 0.13.9 with no cache.
+Inputs: `migrations`, `probes` (default 300), `upload-sarif`, `artifact-name`.
+A demo run: [docs/action-demo.md](docs/action-demo.md).
+
 ## Limits (read these)
 
 - **Mostly plain Postgres with a Supabase shim.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. The fixed schema is also tested with pgTAP on the Supabase CLI stack (`make pgtap`). On a real Supabase stack (`make leakyrag-stack`), the five retrieval paths are probed over PostgREST ([report](results/2026-12-16-a6031fc/stack/tx/fixed.md)), Supavisor transaction mode ([same report](results/2026-12-16-a6031fc/stack/tx/fixed.md)) and Supavisor session mode ([report](results/2026-12-16-a6031fc/stack/session/fixed.md)), and F04 and F05 run there too ([stack.md](results/2026-12-16-a6031fc/stack/stack.md)). The synthetic paths (`context`, `owner_role`, `pooled_session`) are probed over direct SQL only, and F03, F05 and F11 list `sql` as their only transport in `leakyrag/manifest.json`. Supavisor transaction mode ran with `default_pool_size` 0 (one server connection) and session mode with `default_pool_size` 2 ([env.json](results/2026-12-16-a6031fc/stack/env.json)); larger pools were not tested.
@@ -116,6 +138,17 @@ Demo API users: `alice` (clinic, clinical group), `amir` (clinic, billing group)
 - **Scope:** Postgres/pgvector retrieval paths only. No prompt injection and no other vector databases. The only Edge Function probed is F04's.
 - The demo API picks the user from an `X-Demo-User` header. A real deployment verifies a Supabase JWT.
 - Supabase's own Security Advisor may flag some of the static issues (S01–S03). Not compared yet.
+- **The Action needs the schema contract.** Your migrations must define `tenants`, `memberships`, `documents` and `document_sections` with `embedding vector(384)`, and `match_sections(vector, text, integer)` (CLAUDE.md §6). Otherwise it exits 4 and names every missing object. It also exits 4 if `match_sections` or `document_sections` is not reachable by the API roles. They run on plain Postgres plus `db/00_supabase_shim.sql`, so objects the shim does not fake (for example `storage`, or `auth` tables beyond `auth.users`) also make it exit 4.
+- **The Action's probes use the hashing embedder**, so they say nothing about recall with a real model. Recall is `make recall`.
+- **pgTAP replay covers table, view and RPC paths over SQL only.** Pooler, answer-context, owner-role, Edge Function and `server`-identity leaks are listed in the report under "No pgTAP replay". A replay that hits a refused read prints `rlsproof: read refused (...)` and counts as clean, the same as the verifier's "denied" outcome.
+- **SARIF locations come from a text search** of your migrations for the last `create [or replace] function|view|table` line. An object defined across several lines points at the first migration, line 1, with `located: false`.
+- **The Action connects only to the Postgres it starts on the runner** (127.0.0.1). It never connects to your project.
+- **A pull request author can game it.** The probes use fixed identities whose ids are public in `leakyrag/manifest.json`, and they cover only the paths discovery finds. A hostile migration can behave well only for those identities, or add a path in a schema the verifier does not scan. The action catches honest regressions. It is not a gate against a malicious contributor. Require human review (for example CODEOWNERS) of migration changes.
+- **Your migrations run as the Postgres superuser** inside the throwaway container on the runner. On GitHub-hosted runners that container is discarded. On self-hosted runners, use ephemeral runners, block container access to cloud metadata, and do not run the action on pull requests from forks.
+- **Set `timeout-minutes` on the job.** A composite action cannot set its own, and a slow migration can hold the runner.
+- **Use `persist-credentials: false` on `actions/checkout`.** The action does not need the token.
+- **The report artifact names your schema objects.** On a public repository anyone can download it.
+- **One use per job.** Use `artifact-name` to give each use its own name. The SARIF category is fixed at `rls-proof`, so a second use in the same job fails the SARIF upload.
 
 ## Related work
 
