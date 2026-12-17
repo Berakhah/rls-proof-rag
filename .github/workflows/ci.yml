@@ -193,6 +193,9 @@ jobs:
           cp supabase/migrations/*.sql .rlsproof-fx/renamed/
           sed -i -e 's/memberships_own/m_own_x/g' -e 's/tenants_member/t_member_x/g' \
                  -e 's/documents_read/d_read_x/g' -e 's/sections_read/s_read_x/g' .rlsproof-fx/renamed/*.sql
+          grep -q m_own_x .rlsproof-fx/renamed/*.sql || { echo "::error::policy rename matched nothing"; exit 1; }
+          mkdir -p .rlsproof-fx/offcontract
+          echo 'create table public.tenants (id bigint primary key, name text);' > .rlsproof-fx/offcontract/001.sql
       - name: F01 added must leak (exit 1)
         id: leaky
         continue-on-error: true
@@ -217,3 +220,20 @@ jobs:
           probes: "50"
           upload-sarif: "false"
           artifact-name: rls-proof-renamed
+      # Last: a crash must fail the job, not pass it quietly (exit 4, no report).
+      - name: Off-contract schema must crash (exit 4)
+        id: crash
+        continue-on-error: true
+        uses: ./
+        with:
+          migrations: .rlsproof-fx/offcontract
+          probes: "50"
+          upload-sarif: "false"
+          artifact-name: rls-proof-crash
+      - name: Check the crash run failed with exit 4
+        env:
+          RC: ${{ steps.crash.outputs.exit-code }}
+          OUTCOME: ${{ steps.crash.outcome }}
+        run: |
+          test "$RC" = 4 || { echo "::error::off-contract run exited '${RC}', expected 4"; exit 1; }
+          test "$OUTCOME" = failure || { echo "::error::off-contract step outcome '${OUTCOME}', expected failure"; exit 1; }

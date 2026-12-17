@@ -32,7 +32,7 @@ runs:
         echo "RLSPROOF_PORT=$port" >> "$GITHUB_ENV"
         echo "RLSPROOF_CID=$cid" >> "$GITHUB_ENV"
         for _ in $(seq 60); do
-          if docker exec "$cid" pg_isready -U postgres -q; then exit 0; fi
+          if docker exec "$cid" pg_isready -h 127.0.0.1 -U postgres -q; then exit 0; fi
           sleep 1
         done
         echo "::error::Postgres did not become ready"
