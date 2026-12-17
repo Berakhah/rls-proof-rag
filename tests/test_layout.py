@@ -48,3 +48,18 @@ def test_fixed_edge_functions_never_use_the_service_key():
     assert files, "supabase/functions/search is missing"
     for f in files:
         assert "service_role" not in f.read_text(encoding="utf-8").lower(), f
+
+
+def test_demo_workflow_fits_in_ten_lines():
+    wf = ROOT / "examples" / "demo-repo" / ".github" / "workflows" / "rls-proof.yml"
+    lines = [x for x in wf.read_text(encoding="utf-8").splitlines() if x.strip()]
+    assert len(lines) <= 10, lines
+    pin = next(x for x in lines if "Berakhah/rls-proof-rag@" in x)
+    assert len(pin.split("@", 1)[1].split()[0]) == 40     # a full commit sha, not a tag
+
+
+def test_demo_migrations_are_ours():
+    ours = {f.name: f.read_bytes() for f in (ROOT / "supabase" / "migrations").glob("*.sql")}
+    demo = {f.name: f.read_bytes()
+            for f in (ROOT / "examples" / "demo-repo" / "supabase" / "migrations").glob("*.sql")}
+    assert demo == ours
