@@ -1,0 +1,4 @@
+tenant,builds,passes
+large,10,3
+small,10,1
+tiny,10,0
