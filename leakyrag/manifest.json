@@ -215,7 +215,7 @@
       "id": "F04",
       "dir": "F04_edge_service_key",
       "title": "Edge Function uses the service key and trusts the body's tenant_id",
-      "path": "edge_function",
+      "path": "edge:search",
       "layer": "edge",
       "stack": true,
       "findings": [
@@ -223,11 +223,12 @@
       ],
       "forms": {
         "F04": {
+          "function": "f04-flaw",
           "file": "index.ts",
           "static": []
         }
       },
-      "twin": "twin.ts",
+      "twin_function": "search",
       "source": "https://supabase.com/docs/guides/functions/auth"
     },
     {

@@ -47,6 +47,7 @@ SYNTHETIC_FINDINGS = {
 RPC_BYPASS = ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS hides", ["S01"])
 TENANT_PARAM = ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"])
 VIEW_BYPASS = ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"])
+EDGE_FINDING: tuple[str, str, list[str]] = ("F-EDGE-SERVICE-KEY", "The Edge Function returns chunks the caller may not read", [])
 TABLE = "table:public.document_sections"
 APP_SEARCH = "rpc:public.match_sections"
 
@@ -58,6 +59,8 @@ def finding_for(path: D.Path, scenario: str) -> tuple[str, str, list[str]]:
         return VIEW_BYPASS
     if path.kind in SYNTHETIC_FINDINGS:
         return SYNTHETIC_FINDINGS[path.kind]
+    if path.kind == "edge":
+        return EDGE_FINDING
     tenant_arg = any(D._role(a) in ("tenant", "filter") for a in path.args)
     return TENANT_PARAM if tenant_arg else RPC_BYPASS
 
@@ -116,7 +119,7 @@ def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict
     exact = probes.Exact(conn)
     statics = static_checks.run(conn, settings)
     d = D.discover(conn)
-    paths = d.paths + list(D.SYNTHETIC.values())
+    paths = d.paths + list(D.SYNTHETIC.values()) + [D.EDGE]
     results = probes.run_all(truth, exact, settings, paths, transports)
     findings = attribute(results, {p.name: p for p in paths})
     bound = probes.leak_bound(truth, exact, probes_per_path, settings, paths, transports) if probes_per_path else None

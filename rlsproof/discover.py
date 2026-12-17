@@ -39,6 +39,11 @@ class Path:
 
 
 SYNTHETIC = {k: Path(k, k) for k in ("context", "owner_role", "pooled_session")}
+# The Edge Function search path (week 7b). Its body is filled like an RPC's arguments: tenant_id gets the
+# target's tenant (the tenant move), query_text the canary, query_embedding the canary's vector.
+EDGE = Path("edge:search", "edge", obj="search",
+            args=(Arg("tenant_id", "bigint", False), Arg("query_text", "text", False),
+                  Arg("query_embedding", "extensions.vector(384)", False)))
 
 
 @dataclass

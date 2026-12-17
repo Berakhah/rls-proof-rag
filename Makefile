@@ -41,7 +41,8 @@ leakyrag-selftest:
 	$(PY) -m leakyrag.selftest
 
 # F04, F05, and every stack form on PostgREST and Supavisor (both pool modes): starts a scratch
-# Supabase project, probes it, removes it. STACK_SET=smoke for F01, F02, F06, F07; PROBES per path.
+# Supabase project, probes it, removes it. STACK_SET=smoke for F01, F02, F06, F07 plus the fixed `search` Edge
+# Function on the edge transport (the F04 flaw form runs only in STACK_SET=all); PROBES per path.
 leakyrag-stack: export SUPABASE := $(SUPABASE)
 leakyrag-stack: export STACK_SET ?= all
 leakyrag-stack: export PROBES := $(PROBES)

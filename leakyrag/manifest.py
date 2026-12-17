@@ -96,6 +96,19 @@ def stack_flaws() -> list[dict[str, Any]]:
     return [f for f in flaws() if f.get("stack")]
 
 
+def edge_forms() -> dict[str, Form]:
+    """Stack-only flaws' forms (F04), probed on the edge transport by make leakyrag-stack. The setting
+    names the function to call; the twin is the fixed app's own `search` (supabase/functions/search)."""
+    out: dict[str, Form] = {}
+    for f in stack_flaws():
+        for fid, spec in f["forms"].items():
+            out[fid] = Form(fid, f["id"], False, f["path"], None, {"edge_function": spec["function"]},
+                            frozenset(f["findings"]), frozenset(spec["static"]), ("edge",))
+        out[f"{f['id']}-twin"] = Form(f"{f['id']}-twin", f["id"], True, f["path"], None,
+                                      {"edge_function": f["twin_function"]}, frozenset(), frozenset(), ("edge",))
+    return out
+
+
 def _form(fid: str, flaw: str, twin: bool, path: str, file: Path, findings: frozenset[str],
           static: frozenset[str], transports: tuple[str, ...]) -> Form:
     if file.suffix == ".json":
