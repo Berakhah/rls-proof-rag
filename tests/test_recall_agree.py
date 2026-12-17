@@ -13,7 +13,7 @@ def _c(tenant, setting, mean, full_lo=0.95, queries=200):
 
 
 RUN = [_c("tiny", "ef40", 0.60), _c("tiny", "iterative", 0.97)]
-TOL = {("tiny", "ef40"): (0.125, 200, 5), ("tiny", "iterative"): (0.125, 200, 5)}
+TOL = {("tiny", "ef40"): (0.125, 200, 5, 1), ("tiny", "iterative"): (0.125, 200, 5, 1)}
 
 
 def test_agree_within_tolerance():
@@ -28,7 +28,7 @@ def test_one_cell_outside_tolerance():
 def test_difference_equal_to_tolerance_agrees():
     # binary-exact: 0.625 - 0.5 == 0.125
     a, b = [_c("tiny", R.GATED, 0.5)], [_c("tiny", R.GATED, 0.625)]
-    assert A.compare(a, b, {("tiny", R.GATED): (0.125, 200, 5)}) == []
+    assert A.compare(a, b, {("tiny", R.GATED): (0.125, 200, 5, 1)}) == []
 
 
 def test_gate_verdict_difference_is_not_a_cell_problem():
@@ -62,18 +62,18 @@ def test_missing_cell():
 
 def test_cell_missing_from_tolerance_is_bad_input():
     with pytest.raises(ValueError, match="no tolerance"):
-        A.compare(RUN, RUN, {("tiny", "ef40"): (0.1, 200, 5)})
+        A.compare(RUN, RUN, {("tiny", "ef40"): (0.1, 200, 5, 1)})
 
 
 def test_tolerance_cell_in_neither_run_is_bad_input():
     with pytest.raises(ValueError, match="neither run"):
-        A.compare(RUN, RUN, {**TOL, ("small", "ef40"): (0.1, 200, 5)})
+        A.compare(RUN, RUN, {**TOL, ("small", "ef40"): (0.1, 200, 5, 1)})
 
 
 def test_one_hit_difference_at_the_floor_agrees():
     # 0.9705 - 0.97 is 0.000500000000000056 in floats, above the floor 1/(10*200)
     a, b = [_c("tiny", R.GATED, 0.9705)], [_c("tiny", R.GATED, 0.9700)]
-    assert A.compare(a, b, {("tiny", R.GATED): (1 / (10 * 200), 200, 5)}) == []
+    assert A.compare(a, b, {("tiny", R.GATED): (1 / (10 * 200), 200, 5, 1)}) == []
 
 
 def test_query_count_differs_from_tolerance_file():
@@ -155,7 +155,7 @@ def test_tolerance_csv_round_trip(tmp_path):
     rows = A.calibrate([[_c("tiny", "ef40", m)] for m in (0.90, 0.92, 0.94)])
     p = tmp_path / "t.csv"
     A.write_tolerance(p, rows)
-    assert A.read_tolerance(p) == {("tiny", "ef40"): (pytest.approx(0.08), 200, 3)}
+    assert A.read_tolerance(p) == {("tiny", "ef40"): (pytest.approx(0.08), 200, 3, 1)}
 
 
 @pytest.mark.parametrize("bad", ["nan", "-0.1", "inf"])
@@ -288,3 +288,66 @@ def test_calibrate_failure_writes_neither_file(tmp_path):
     out = tmp_path / "tol.csv"
     assert _main("calibrate", "--out", str(out), *dirs) == 4
     assert not out.exists() and not (tmp_path / "gate.csv").exists()
+
+
+def test_pooled_tolerance_shrinks_with_sqrt_builds():
+    runs = [[_c("tiny", "ef40", m)] for m in (0.90, 0.92, 0.94, 0.96)]
+    one, five = A.calibrate(runs)[0], A.calibrate(runs, builds=5)[0]
+    assert five["builds"] == 5
+    assert math.isclose(five["tolerance"], one["tolerance"] / math.sqrt(5))
+
+
+def test_pooled_tolerance_keeps_the_one_hit_floor():
+    runs = [[_c("tiny", "ef40", 0.9)] for _ in range(4)]
+    assert A.calibrate(runs, builds=5)[0]["tolerance"] == 1 / (10 * 200)
+
+
+def test_mean_of_builds():
+    builds = [[_c("tiny", "ef40", m)] for m in (0.90, 0.95, 1.0)]
+    (cell,) = A.mean_of_builds(builds)
+    assert math.isclose(cell["mean_recall"], 0.95) and cell["queries"] == 200
+
+
+def test_mean_of_builds_rejects_different_cells():
+    with pytest.raises(ValueError, match="cell"):
+        A.mean_of_builds([[_c("tiny", "ef40", 0.9)], [_c("tiny", "ef200", 0.9)]])
+
+
+def _write_run(root, name, n, mean=0.9):
+    for i in range(1, n + 1):
+        d = root / name / f"build{i}"
+        d.mkdir(parents=True)
+        R.write_csv(d / "recall.csv", [{**dict.fromkeys(R.CSV_FIELDS, 0.0), "tenant": "tiny", "rows": 1,
+                    "setting": "iterative", "queries": 200, "mean_recall": mean, "full_lo": 0.95,
+                    "index_used": "", "gated": "yes"}])
+
+
+def _tol5(tmp_path):
+    tol = tmp_path / "tolerance.csv"
+    A.write_tolerance(tol, [{"tenant": "tiny", "setting": "iterative", "runs": 20, "queries": 200,
+                             "mean_of_means": 0.9, "sd": 0.01, "tolerance": 0.02, "builds": 5}])
+    return tol
+
+
+def test_compare_builds_agree_exits_0(tmp_path):
+    _write_run(tmp_path, "A", 5, 0.90)
+    _write_run(tmp_path, "B", 5, 0.91)
+    with pytest.raises(SystemExit) as e:
+        A.main(["compare", "--builds", "5", "--tolerance", str(_tol5(tmp_path)), str(tmp_path / "A"), str(tmp_path / "B")])
+    assert e.value.code == 0
+
+
+def test_compare_with_wrong_build_count_exits_4(tmp_path):
+    _write_run(tmp_path, "A", 5)
+    _write_run(tmp_path, "B", 4)
+    with pytest.raises(SystemExit) as e:
+        A.main(["compare", "--builds", "5", "--tolerance", str(_tol5(tmp_path)), str(tmp_path / "A"), str(tmp_path / "B")])
+    assert e.value.code == 4
+
+
+def test_compare_with_tolerance_for_other_b_exits_4(tmp_path):
+    _write_run(tmp_path, "A", 3)
+    _write_run(tmp_path, "B", 3)
+    with pytest.raises(SystemExit) as e:
+        A.main(["compare", "--builds", "3", "--tolerance", str(_tol5(tmp_path)), str(tmp_path / "A"), str(tmp_path / "B")])
+    assert e.value.code == 4

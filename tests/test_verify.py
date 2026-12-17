@@ -239,3 +239,23 @@ def test_unparsed_placeholder_is_an_error(tmp_path, src):
     root = _root(tmp_path)
     with pytest.raises(ValueError, match="unparsed placeholder"):
         V.render_text(src, root / "docs" / "w.md", root)
+
+
+def test_pooled_tolerance_from_builds_txt(tmp_path, monkeypatch):
+    monkeypatch.setattr(V, "ROOT", tmp_path)
+    tol = _cal_folder(tmp_path)
+    builds = [tol.parent / f"run{i}" for i in (1, 2, 3)]
+    pooled = tmp_path / "agree"
+    pooled.mkdir()
+    (pooled / "builds.txt").write_text("".join(b.relative_to(tmp_path).as_posix() + "\n" for b in builds),
+                                       encoding="utf-8")
+    runs = [R.read_csv(b / "recall.csv") for b in builds]
+    A.write_tolerance(pooled / "tolerance.csv", A.calibrate(runs, builds=5))
+    rep = V.Report()
+    V.check_tolerance(pooled / "tolerance.csv", rep)
+    assert rep.drift == []
+    text = (pooled / "tolerance.csv").read_text(encoding="utf-8").replace(",5\n", ",1\n")
+    (pooled / "tolerance.csv").write_text(text, encoding="utf-8")
+    rep = V.Report()
+    V.check_tolerance(pooled / "tolerance.csv", rep)
+    assert rep.drift

@@ -2,9 +2,13 @@
 
 python -m rlsproof.recall_agree calibrate --out tolerance.csv <run dir> <run dir> <run dir> [...]
 python -m rlsproof.recall_agree compare --tolerance tolerance.csv <run dir A> <run dir B>
+python -m rlsproof.recall_agree calibrate --builds B --out tolerance.csv <build dir> <build dir> [...]
+python -m rlsproof.recall_agree compare --builds B --tolerance tolerance.csv <run dir A> <run dir B>
 
 calibrate: from K >= 3 runs, each (tenant, setting) cell gets tolerance = max(4 x SD of mean
 recall@10 over the runs, 1 / (10 x queries)), the second term being one chunk hit.
+With --builds B > 1 a run is the mean of B builds, so the tolerance is divided by sqrt(B) (floor kept),
+calibrate also writes builds.txt, and compare takes run folders that hold B buildN/ folders each.
 calibrate also writes gate.csv (tenant, builds, passes) next to the tolerance file.
 compare: two runs agree when every cell's means differ by no more than its tolerance and both runs
 have the same cells. The gate is only reported: a tenant is unstable when A and B differ or when
@@ -26,7 +30,7 @@ from rlsproof.recall import read_csv, recall_gate
 
 MIN_RUNS = 3
 SD_FACTOR = 4
-TOL_FIELDS = ["tenant", "setting", "runs", "queries", "mean_of_means", "sd", "tolerance"]
+TOL_FIELDS = ["tenant", "setting", "runs", "queries", "mean_of_means", "sd", "tolerance", "builds"]
 GATE_FIELDS = ["tenant", "builds", "passes"]
 Key = tuple[str, str]
 
@@ -64,8 +68,31 @@ def calibrate(runs: list[list[dict[str, Any]]], builds: int = 1) -> list[dict[st
         sd = statistics.stdev(means)
         out.append({"tenant": t, "setting": s, "runs": len(runs), "queries": q,
                     "mean_of_means": statistics.fmean(means), "sd": sd,
-                    "tolerance": max(SD_FACTOR * sd, 1 / (10 * q))})
+                    "tolerance": max(SD_FACTOR * sd / math.sqrt(builds), 1 / (10 * q)), "builds": builds})
     return out
+
+
+def mean_of_builds(builds: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """A run of B builds: each cell's mean recall@10 is the mean of its B build means (week 9 spec §4)."""
+    idx = [_index(b, f"build {i + 1}") for i, b in enumerate(builds)]
+    if any(set(i) != set(idx[0]) for i in idx):
+        raise ValueError("builds do not have the same cell set")
+    out = []
+    for key in sorted(idx[0]):
+        cells = [i[key] for i in idx]
+        if len({c["queries"] for c in cells}) != 1:
+            raise ValueError(f"{key[0]}/{key[1]}: queries differ between builds")
+        out.append({"tenant": key[0], "setting": key[1], "queries": cells[0]["queries"],
+                    "gated": cells[0]["gated"], "mean_recall": statistics.fmean(c["mean_recall"] for c in cells),
+                    "full_lo": min(c["full_lo"] for c in cells)})
+    return out
+
+
+def _builds_of(run: Path, b: int) -> list[list[dict[str, Any]]]:
+    dirs = sorted((d for d in run.iterdir() if d.is_dir() and d.name.startswith("build")), key=lambda d: d.name)
+    if len(dirs) != b:
+        raise ValueError(f"{run}: {len(dirs)} build folders, --builds says {b}")
+    return [read_csv(d / "recall.csv") for d in dirs]
 
 
 def write_tolerance(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -75,9 +102,9 @@ def write_tolerance(path: Path, rows: list[dict[str, Any]]) -> None:
         w.writerows(rows)
 
 
-def read_tolerance(path: Path) -> dict[Key, tuple[float, int, int]]:
-    """(tolerance, queries, runs) per cell."""
-    out: dict[Key, tuple[float, int, int]] = {}
+def read_tolerance(path: Path) -> dict[Key, tuple[float, int, int, int]]:
+    """(tolerance, queries, runs, builds) per cell."""
+    out: dict[Key, tuple[float, int, int, int]] = {}
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             key, tol = (row["tenant"], row["setting"]), float(row["tolerance"])
@@ -85,12 +112,12 @@ def read_tolerance(path: Path) -> dict[Key, tuple[float, int, int]]:
                 raise ValueError(f"{path}: duplicate cell {key[0]}/{key[1]}")
             if not math.isfinite(tol) or tol < 0:
                 raise ValueError(f"{path}: {key[0]}/{key[1]} tolerance {tol} is not finite and non-negative")
-            out[key] = (tol, int(row["queries"]), int(row["runs"]))
+            out[key] = (tol, int(row["queries"]), int(row["runs"]), int(row.get("builds") or 1))
     return out
 
 
 def compare(a: list[dict[str, Any]], b: list[dict[str, Any]],
-            tolerance: dict[Key, tuple[float, int, int]]) -> list[str]:
+            tolerance: dict[Key, tuple[float, int, int, int]]) -> list[str]:
     ka, kb = _index(a, "run A"), _index(b, "run B")
     missing = sorted((ka.keys() | kb.keys()) - tolerance.keys())
     if missing:
@@ -100,7 +127,7 @@ def compare(a: list[dict[str, Any]], b: list[dict[str, Any]],
         raise ValueError("tolerance cells in neither run: " + ", ".join(f"{t}/{s}" for t, s in extra))
     problems = [f"{t}/{s}: in one run only" for t, s in sorted(ka.keys() ^ kb.keys())]
     for t, s in sorted(ka.keys() & kb.keys()):
-        tol, q, _ = tolerance[(t, s)]
+        tol, q, _, _ = tolerance[(t, s)]
         if ka[(t, s)]["queries"] != q or kb[(t, s)]["queries"] != q:
             raise ValueError(f"{t}/{s}: queries differ from the tolerance file ({q})")
         ma, mb = ka[(t, s)]["mean_recall"], kb[(t, s)]["mean_recall"]
@@ -140,7 +167,7 @@ def read_gate(path: Path) -> dict[str, tuple[int, int]]:
 
 
 def gate_lines(a: list[dict[str, Any]], b: list[dict[str, Any]], counts: dict[str, tuple[int, int]],
-               tolerance: dict[Key, tuple[float, int, int]]) -> list[str]:
+               tolerance: dict[Key, tuple[float, int, int, int]]) -> list[str]:
     """One line per gated tenant; unstable when A and B differ or the calibration builds disagree.
 
     gate.csv must cover exactly the runs' gated tenants and come from the builds tolerance.csv used."""
@@ -148,7 +175,7 @@ def gate_lines(a: list[dict[str, Any]], b: list[dict[str, Any]], counts: dict[st
     tenants = sorted({c["tenant"] for c in a + b if c["gated"] == "yes"})
     if set(tenants) != counts.keys():
         raise ValueError(f"gate.csv tenants {sorted(counts)} differ from the runs' gated tenants {tenants}")
-    for (t, s), (_, _, runs) in sorted(tolerance.items()):
+    for (t, s), (_, _, runs, _) in sorted(tolerance.items()):
         if t in counts and counts[t][0] != runs:
             raise ValueError(f"{t}: gate.csv has {counts[t][0]} builds, tolerance.csv {t}/{s} has {runs} runs")
     lines = []
@@ -165,9 +192,11 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     cal = sub.add_parser("calibrate", help="write per-cell tolerances from K >= 3 runs")
     cal.add_argument("--out", type=Path, required=True)
+    cal.add_argument("--builds", type=int, default=1)
     cal.add_argument("runs", type=Path, nargs="+")
     cmp_ = sub.add_parser("compare", help="do two runs agree within the calibrated tolerances?")
     cmp_.add_argument("--tolerance", type=Path, required=True)
+    cmp_.add_argument("--builds", type=int, default=1)
     cmp_.add_argument("run_a", type=Path)
     cmp_.add_argument("run_b", type=Path)
     return ap
@@ -183,18 +212,33 @@ def main(argv: list[str] | None = None) -> None:
             if len({d.resolve() for d in args.runs}) != len(args.runs):
                 raise ValueError("the same run directory is given more than once")
             runs = [read_csv(d / "recall.csv") for d in args.runs]
-            rows, gate = calibrate(runs), gate_counts(runs)
+            rows, gate = calibrate(runs, args.builds), gate_counts(runs)
             write_tolerance(args.out, rows)
             write_gate(args.out.parent / "gate.csv", gate)
+            if args.builds > 1:
+                root = Path(__file__).resolve().parent.parent
+                (args.out.parent / "builds.txt").write_text(
+                    "".join(d.resolve().relative_to(root).as_posix() + "\n" for d in args.runs), encoding="utf-8")
             print(args.out)
             for g in gate:
                 print(f"gate {g['tenant']}: {g['passes']}/{g['builds']} builds pass")
             sys.exit(0)
-        run_a, run_b = read_csv(args.run_a / "recall.csv"), read_csv(args.run_b / "recall.csv")
         tolerance = read_tolerance(args.tolerance)
-        problems = compare(run_a, run_b, tolerance)
-        for line in gate_lines(run_a, run_b, read_gate(args.tolerance.parent / "gate.csv"), tolerance):
-            print(line)
+        if args.builds > 1:
+            wrong = sorted({b for *_, b in tolerance.values()} - {args.builds})
+            if wrong:
+                raise ValueError(f"tolerance file is for builds={wrong}, --builds is {args.builds}")
+            ba, bb = _builds_of(args.run_a, args.builds), _builds_of(args.run_b, args.builds)
+            problems = compare(mean_of_builds(ba), mean_of_builds(bb), tolerance)
+            ga, gb = gate_counts(ba), gate_counts(bb)
+            for x, y in zip(ga, gb, strict=True):
+                print(f"gate {x['tenant']}: A passes {x['passes']}/{x['builds']} builds, "
+                      f"B passes {y['passes']}/{y['builds']} builds")
+        else:
+            run_a, run_b = read_csv(args.run_a / "recall.csv"), read_csv(args.run_b / "recall.csv")
+            problems = compare(run_a, run_b, tolerance)
+            for line in gate_lines(run_a, run_b, read_gate(args.tolerance.parent / "gate.csv"), tolerance):
+                print(line)
     except Exception as e:  # noqa: BLE001 - any bad input is unreadable, never agreement
         print(f"cannot compare: {e}", file=sys.stderr)
         sys.exit(4)
