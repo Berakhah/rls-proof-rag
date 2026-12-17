@@ -106,3 +106,16 @@ def test_a_crash_leaves_no_stale_sarif(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as e:
         run.main(["--variant", "fixed", "--probes-per-path", "0", "--out", str(tmp_path)])
     assert e.value.code == 4 and not (tmp_path / "fixed.sarif").exists()
+
+
+def test_a_contract_crash_leaves_no_stale_reports(tmp_path):
+    mig, out = tmp_path / "mig", tmp_path / "out"
+    mig.mkdir()
+    out.mkdir()
+    (mig / "20260101000000_t.sql").write_text("create table public.tenants (id bigint primary key, name text);",
+                                              encoding="utf-8")
+    for ext in ("sarif", "json", "md"):
+        (out / f"migrations.{ext}").write_text("stale", encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        run.main(["--migrations", str(mig), "--probes-per-path", "0", "--out", str(out)])
+    assert e.value.code == 4 and not list(out.glob("migrations.*"))

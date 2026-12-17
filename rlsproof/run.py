@@ -144,8 +144,16 @@ def _require_retrieval_paths(conn: Any) -> None:
                                      + "; ".join(problems))
 
 
+def _clear_reports(out_dir: Path, variant: str) -> None:
+    """No stale report from an earlier run in a shared --out, whatever crashes later."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for ext in ("sarif", "json", "md"):
+        (out_dir / f"{variant}.{ext}").unlink(missing_ok=True)
+
+
 def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str | None = None,
         migrations: Path | None = None) -> dict[str, Any]:
+    _clear_reports(out_dir, target)
     form = None if target in ("fixed", "migrations") else M.forms()[target]
     settings: dict[str, Any] = {**probes.FIXED_APP, **(form.settings if form else {})}
     db = "rlsp_" + target.lower().replace("-", "_")
@@ -169,9 +177,7 @@ def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict
            transports: list[Transport], probes_per_path: int, recall: bool, out_dir: Path,
            sha: str | None, *, sources: Sequence[Path] = ()) -> dict[str, Any]:
     sha = sha or git_sha()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for ext in ('sarif', 'json', 'md'):   # no stale report from an earlier run in a shared --out
-        (out_dir / f'{variant}.{ext}').unlink(missing_ok=True)
+    _clear_reports(out_dir, variant)
     exact = probes.Exact(conn)
     statics = static_checks.run(conn, settings)
     d = D.discover(conn)
