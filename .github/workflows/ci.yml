@@ -34,13 +34,25 @@ jobs:
   pgtap:
     needs: lint
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RAG_DSN: "host=localhost port=5432 user=postgres password=postgres dbname=postgres"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 3.6.0
+      - run: uv sync --locked
       - run: supabase db start
       - name: Record the Postgres image
         run: docker inspect -f '{{.Config.Image}}' supabase_db_rls-proof-rag >> "$GITHUB_STEP_SUMMARY"

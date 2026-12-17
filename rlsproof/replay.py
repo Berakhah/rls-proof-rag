@@ -24,6 +24,8 @@ Finding = Callable[[D.Path, str], tuple[str, str, list[str]]]
 REPLAYABLE = frozenset({"table", "view", "rpc"})
 WHY = {"pooled_session": "needs a pooler", "context": "needs the app's answer step",
        "owner_role": "needs the verifier's owner role", "edge": "needs HTTP"}
+# A fixed schema may refuse the read outright (no grant): that is "nothing leaked", not an error.
+LEAKED_FN = ("begin return query execute q; exception when insufficient_privilege then return; end")
 REVOKED_COLUMN = ("select 1 from information_schema.columns where table_schema = 'public' "
                   "and table_name = 'memberships' and column_name = 'revoked_at'")
 
@@ -100,13 +102,16 @@ def render(conn: psycopg.Connection[Any], truth: Truth, sc: Scenario, path: D.Pa
             L.append(ins + ";")
     for d in sorted(set(docs) & truth.deleted_docs):
         L += ["set local role service_role;", f"delete from documents where id = {_lit(conn, d)};", "reset role;"]
+    L.append("create function pg_temp.leaked(q text) returns setof bigint language plpgsql as "
+             f"{_lit(conn, LEAKED_FN)};")
     claims = "" if ident.claims is None else json.dumps(ident.claims)
     L += [f"set local role {ident.role};", f"select set_config('request.jwt.claims', {_lit(conn, claims)}, true);"]
     ids = "array[" + ", ".join(map(str, leaked)) + "]::bigint[]"
     for aim in aims:
         q = _call(conn, path, D.fill_args(path, truth, aim, K))
         label = _lit(conn, f"{fid}: {sc.key} on {path.name} (aimed at section {aim})")
-        query = _lit(conn, f"select id from ({q}) t where id = any({ids})")
+        inner = _lit(conn, f"select id from ({q}) t where id = any({ids})")
+        query = _lit(conn, f"select * from pg_temp.leaked({inner})")
         L.append(f"select is_empty({query}, {label});")
     L += ["select * from finish();", "rollback;"]
     return "\n".join(L) + "\n"

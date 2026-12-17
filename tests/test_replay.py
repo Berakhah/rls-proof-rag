@@ -76,3 +76,10 @@ def test_hostile_name_stays_quoted(tmp_path, monkeypatch):
     body = "\n".join(lines[len(head):])
     assert "$replay$" not in re.sub(r"'(?:[^']|'')*'", "''", body)   # only inside a string literal, if at all
     assert not any(x.startswith("select 'pwn'") for x in lines)
+
+
+def test_replay_treats_a_refused_read_as_clean(tmp_path):
+    # A fixed schema may revoke the grant; pgTAP's is_empty would raise, so the check goes through a catching helper.
+    text = next((tmp_path / f).read_text(encoding="utf-8")
+                for f in run.run("X04", 0, False, tmp_path)["files"]["replay"])
+    assert "insufficient_privilege" in text and "pg_temp.leaked(" in text

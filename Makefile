@@ -24,9 +24,12 @@ lint:
 test:
 	$(PY) -m pytest -q
 
-# Needs the Supabase stack: run `supabase db start` first. Kept out of `make test`, which needs only Postgres.
+# Needs the Supabase stack (`supabase db start`) and, for the replay check, `make db` and RAG_DSN.
+# Kept out of `make test`, which needs only Postgres.
+pgtap: export RLSPROOF_SUPABASE_DSN ?= host=127.0.0.1 port=54322 user=postgres password=postgres dbname=postgres
 pgtap:
 	"$(SUPABASE)" test db
+	$(PY) -m pytest -q tests/test_replay_pgtap.py
 
 probe:
 	$(PY) -m rlsproof.run --variant $(TARGET) --probes-per-path $(PROBES)
