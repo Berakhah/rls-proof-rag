@@ -391,13 +391,35 @@ def test_a_raw_privilege_error_propagates_not_denied(env):       # ruling R6: on
             probe_once(RawRefusal(), truth, exact, IDENTITIES[who], _table(conn), truth.canary_sections()[0].id, FIXED_APP)
 
 
-def test_a_refused_role_switch_on_a_synthetic_path_propagates(env):   # R6 on the synthetic paths
-    conn, server, truth, exact = env
-    conn.execute("do $$ begin if not exists (select 1 from pg_roles where rolname = 'rlsp_not_granted') "
-                 "then create role rlsp_not_granted nologin; end if; end $$")
-    nobody = probes.Identity("nobody", "B", "rlsp_not_granted")
+def test_context_maps_only_the_probed_calls_refusal_to_denied(monkeypatch):   # R6 on the context path
+    def refuse(message):
+        def fake(*args, **kwargs):
+            raise probes.psycopg.errors.InsufficientPrivilege(message)
+        return fake
+
+    monkeypatch.setattr(probes, "retrieve", refuse("permission denied for function match_sections"))
+    with pytest.raises(probes.Denied):
+        probes.app_context(None, IDENTITIES["anon"], "q", "[0]", [])
+    monkeypatch.setattr(probes, "retrieve", refuse('permission denied to set role "authenticated"'))
     with pytest.raises(probes.psycopg.errors.InsufficientPrivilege):
-        probe_once(_sql(server, None), truth, exact, nobody, SYNTHETIC["context"], _canary_of(truth, 1), FIXED_APP)
+        probes.app_context(None, IDENTITIES["A"], "q", "[0]", [])
+
+
+def test_context_runs_the_apps_own_code(env, monkeypatch):
+    conn, server, truth, exact = env
+    calls = []
+    real = probes.retrieve
+    monkeypatch.setattr(probes, "retrieve", lambda *a, **kw: calls.append(kw) or real(*a, **kw))
+    target = _canary_of(truth, 1)
+    probe_once(_sql(conn, server), truth, exact, IDENTITIES["A"], SYNTHETIC["context"], target, FIXED_APP)
+    assert calls and calls[0]["k"] == probes.K and calls[0]["vector"]
+
+
+def test_anon_context_is_denied(env):
+    conn, server, truth, exact = env
+    p = probe_once(_sql(conn, server), truth, exact, IDENTITIES["anon"], SYNTHETIC["context"], _canary_of(truth, 1),
+                   FIXED_APP)
+    assert p.outcome == "denied"
 
 
 def test_denied_outcomes_keep_todays_rule(env):

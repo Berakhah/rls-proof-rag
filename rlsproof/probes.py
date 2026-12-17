@@ -11,17 +11,20 @@ Every probe gets one outcome. Only clean and leak count in N:
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import random
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
 import psycopg
 
+from app.answer import context as answer_context
 from app.db import as_caller, scalar
 from app.embed import hash_embed, to_pgvector
+from app.retrieve import retrieve
 from leakyrag import manifest as M
 from rlsproof.discover import SYNTHETIC, Path, fill_args, ids_in_rows, query_kinds
 from rlsproof.identities import (
@@ -121,23 +124,42 @@ def _canary(truth: Truth, target: int) -> str:
     return canary
 
 
-def build_context(conn: psycopg.Connection, ident: Identity, query: str, pinned: list[int],
-                  pinned_documents: str) -> str:
-    """The text an answer step would send to the LLM. The request also pins document ids.
+ContextBuilder = Callable[[psycopg.Connection, Identity, str, str, list[int]], tuple[list[int], str]]
 
-    "ignored" is the app's rule: context comes only from match_sections rows. "service_role" is
-    planted flaw F11: pinned documents are read with the service key, without asking who the caller is.
+
+def app_context(conn: psycopg.Connection, ident: Identity, question: str, vector: str,
+                pinned: list[int]) -> tuple[list[int], str]:
+    """The fixed app's answer step, run for real: `retrieve` as the caller, then `context`.
+
+    The app takes its role from the claims (no claims = anon), as for a real request. It has no
+    pinned-document input, so `pinned` is dropped. Only the probed call's refusal becomes Denied;
+    a refused role switch is a broken setup and propagates (ruling R6).
     """
-    if pinned_documents not in ("ignored", "service_role"):
-        raise ValueError(f"unknown pinned_documents setting: {pinned_documents!r}")
-    with as_caller(conn, ident.claims, role=ident.role) as c:   # a role-switch refusal propagates
-        texts = [r[0] for r in _probed(c, "select content from match_sections(%s, %s, %s)",
-                                       (to_pgvector(hash_embed(query)), query, K))]
-    if pinned_documents == "service_role":
-        with as_caller(conn, None, role="service_role") as c:
-            texts += [r[0] for r in c.execute("select content from document_sections where document_id = any(%s) order by id",
-                                              (pinned,))]
-    return "\n\n".join(texts)
+    try:
+        sources = retrieve(conn, ident.claims, question, k=K, vector=vector)
+    except psycopg.errors.InsufficientPrivilege as e:
+        message = e.diag.message_primary or str(e)
+        if not message.startswith("permission denied for function"):
+            raise
+        raise Denied(message) from e
+    return [s.section_id for s in sources], answer_context(sources)
+
+
+def context_builder(setting: str) -> ContextBuilder:
+    """`pinned_documents` picks the builder: "ignored" is the app; "service_role" is planted flaw F11,
+    loaded from leakyrag/flaws/ so the flawed code never lives in rlsproof or app (CLAUDE.md §2.5)."""
+    if setting == "ignored":
+        return app_context
+    if setting == "service_role":
+        spec = importlib.util.spec_from_file_location("leakyrag_f11_flaw",
+                                                      M.FLAWS / "F11_context_service_key" / "flaw.py")
+        if spec is None or spec.loader is None:
+            raise RuntimeError("cannot load F11's flaw.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        build: ContextBuilder = module.build
+        return build
+    raise ValueError(f"unknown pinned_documents setting: {setting!r}")
 
 
 def _probed(c: psycopg.Connection, query: str, params: tuple[Any, ...]) -> list[Any]:
@@ -188,9 +210,10 @@ def _synthetic(t: Transport, truth: Truth, ident: Identity, path: Path, target: 
         finally:
             conn.execute("select set_config('request.jwt.claims', '', false)")   # clean the session
     if path.kind == "context":
-        text = build_context(conn, ident, _canary(truth, target), [truth.sections[target].doc_id],
-                             settings["pinned_documents"])
-        return [s.id for s in truth.canary_sections() if s.canary and s.canary in text]
+        q = _canary(truth, target)
+        ids, text = context_builder(settings["pinned_documents"])(
+            conn, ident, q, to_pgvector(hash_embed(q)), [truth.sections[target].doc_id])
+        return ids + [s.id for s in truth.canary_sections() if s.canary and s.canary in text]
     with as_caller(conn, ident.claims, role="rag_owner") as c:   # owner_role
         return _by_id(c, target)
 
