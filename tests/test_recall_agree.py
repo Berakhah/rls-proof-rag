@@ -13,7 +13,7 @@ def _c(tenant, setting, mean, full_lo=0.95, queries=200):
 
 
 RUN = [_c("tiny", "ef40", 0.60), _c("tiny", "iterative", 0.97)]
-TOL = {("tiny", "ef40"): (0.125, 200), ("tiny", "iterative"): (0.125, 200)}
+TOL = {("tiny", "ef40"): (0.125, 200, 5), ("tiny", "iterative"): (0.125, 200, 5)}
 
 
 def test_agree_within_tolerance():
@@ -28,7 +28,7 @@ def test_one_cell_outside_tolerance():
 def test_difference_equal_to_tolerance_agrees():
     # binary-exact: 0.625 - 0.5 == 0.125
     a, b = [_c("tiny", R.GATED, 0.5)], [_c("tiny", R.GATED, 0.625)]
-    assert A.compare(a, b, {("tiny", R.GATED): (0.125, 200)}) == []
+    assert A.compare(a, b, {("tiny", R.GATED): (0.125, 200, 5)}) == []
 
 
 def test_gate_verdict_difference_is_not_a_cell_problem():
@@ -45,15 +45,15 @@ def test_gate_counts_known_inputs():
 
 def test_gate_lines_unstable_from_a_b_mismatch():
     a, b = [_c("tiny", R.GATED, 0.9)], [_c("tiny", R.GATED, 0.9, full_lo=0.5)]
-    (line,) = A.gate_lines(a, b, {"tiny": (5, 5)})
+    (line,) = A.gate_lines(a, b, {"tiny": (5, 5)}, TOL)
     assert "pass" in line and "fail" in line and line.endswith("unstable")
 
 
 def test_gate_lines_unstable_from_counts():
     a = [_c("tiny", R.GATED, 0.9)]
-    assert A.gate_lines(a, a, {"tiny": (5, 2)})[0].endswith("unstable")
-    assert not A.gate_lines(a, a, {"tiny": (5, 5)})[0].endswith("unstable")
-    assert not A.gate_lines(a, a, {"tiny": (5, 0)})[0].endswith("unstable")
+    assert A.gate_lines(a, a, {"tiny": (5, 2)}, TOL)[0].endswith("unstable")
+    assert not A.gate_lines(a, a, {"tiny": (5, 5)}, TOL)[0].endswith("unstable")
+    assert not A.gate_lines(a, a, {"tiny": (5, 0)}, TOL)[0].endswith("unstable")
 
 
 def test_missing_cell():
@@ -62,18 +62,18 @@ def test_missing_cell():
 
 def test_cell_missing_from_tolerance_is_bad_input():
     with pytest.raises(ValueError, match="no tolerance"):
-        A.compare(RUN, RUN, {("tiny", "ef40"): (0.1, 200)})
+        A.compare(RUN, RUN, {("tiny", "ef40"): (0.1, 200, 5)})
 
 
 def test_tolerance_cell_in_neither_run_is_bad_input():
     with pytest.raises(ValueError, match="neither run"):
-        A.compare(RUN, RUN, {**TOL, ("small", "ef40"): (0.1, 200)})
+        A.compare(RUN, RUN, {**TOL, ("small", "ef40"): (0.1, 200, 5)})
 
 
 def test_one_hit_difference_at_the_floor_agrees():
     # 0.9705 - 0.97 is 0.000500000000000056 in floats, above the floor 1/(10*200)
     a, b = [_c("tiny", R.GATED, 0.9705)], [_c("tiny", R.GATED, 0.9700)]
-    assert A.compare(a, b, {("tiny", R.GATED): (1 / (10 * 200), 200)}) == []
+    assert A.compare(a, b, {("tiny", R.GATED): (1 / (10 * 200), 200, 5)}) == []
 
 
 def test_query_count_differs_from_tolerance_file():
@@ -155,7 +155,7 @@ def test_tolerance_csv_round_trip(tmp_path):
     rows = A.calibrate([[_c("tiny", "ef40", m)] for m in (0.90, 0.92, 0.94)])
     p = tmp_path / "t.csv"
     A.write_tolerance(p, rows)
-    assert A.read_tolerance(p) == {("tiny", "ef40"): (pytest.approx(0.08), 200)}
+    assert A.read_tolerance(p) == {("tiny", "ef40"): (pytest.approx(0.08), 200, 3)}
 
 
 @pytest.mark.parametrize("bad", ["nan", "-0.1", "inf"])
@@ -237,3 +237,54 @@ def test_usage_error_is_exit_4():
 
 def test_help_exits_0():
     assert _main("--help") == 0
+
+
+def _gate_csv(tmp_path, text):
+    (tmp_path / "gate.csv").write_text("tenant,builds,passes\n" + text, encoding="utf-8")
+
+
+def test_gate_tenant_not_in_runs_is_exit_4(tmp_path):
+    a, b, tol = _write(tmp_path, "a", RUN), _write(tmp_path, "b", RUN), _tol_file(tmp_path)
+    _gate_csv(tmp_path, "tiny,5,5\nlarge,5,5\n")
+    assert _main("compare", "--tolerance", tol, a, b) == 4
+
+
+def test_gate_builds_differ_from_tolerance_runs_is_exit_4(tmp_path):
+    a, b, tol = _write(tmp_path, "a", RUN), _write(tmp_path, "b", RUN), _tol_file(tmp_path)
+    _gate_csv(tmp_path, "tiny,4,4\n")  # tolerance.csv says 5 runs
+    assert _main("compare", "--tolerance", tol, a, b) == 4
+
+
+def test_read_gate_rejects_zero_builds(tmp_path):
+    _gate_csv(tmp_path, "tiny,0,0\n")
+    with pytest.raises(ValueError, match="builds"):
+        A.read_gate(tmp_path / "gate.csv")
+
+
+@pytest.mark.parametrize("text", [
+    "tenant,builds,passes\ntiny,5,6\n",               # passes > builds
+    "tenant,builds,passes\ntiny,5,x\n",               # not an integer
+    "tenant,builds,passes\ntiny,5,5\ntiny,5,5\n",     # duplicate tenant
+    "tenant,builds\ntiny,5\n",                        # missing column
+    "tenant,builds,passes\ntiny,0,0\n",               # zero builds
+])
+def test_bad_gate_csv_is_exit_4(tmp_path, text):
+    a, b, tol = _write(tmp_path, "a", RUN), _write(tmp_path, "b", RUN), _tol_file(tmp_path)
+    (tmp_path / "gate.csv").write_text(text, encoding="utf-8")
+    assert _main("compare", "--tolerance", tol, a, b) == 4
+
+
+def test_cell_problem_with_gate_output_is_exit_1(tmp_path, capsys):
+    a, tol = _write(tmp_path, "a", RUN), _tol_file(tmp_path)
+    b = _write(tmp_path, "b", [_c("tiny", "ef40", 0.75), _c("tiny", "iterative", 0.97, full_lo=0.85)])
+    assert _main("compare", "--tolerance", tol, a, b) == 1
+    out = capsys.readouterr().out
+    assert "gate tiny" in out and "unstable" in out and "tiny/ef40" in out
+
+
+def test_calibrate_failure_writes_neither_file(tmp_path):
+    # calibrate() succeeds on these runs; gate_counts() fails (no gated cell)
+    dirs = [_write(tmp_path, f"r{i}", [_c("tiny", "ef40", m)]) for i, m in enumerate((0.90, 0.92, 0.94))]
+    out = tmp_path / "tol.csv"
+    assert _main("calibrate", "--out", str(out), *dirs) == 4
+    assert not out.exists() and not (tmp_path / "gate.csv").exists()

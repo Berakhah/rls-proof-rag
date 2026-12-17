@@ -8,7 +8,8 @@ recall@10 over the runs, 1 / (10 x queries)), the second term being one chunk hi
 calibrate also writes gate.csv (tenant, builds, passes) next to the tolerance file.
 compare: two runs agree when every cell's means differ by no more than its tolerance and both runs
 have the same cells. The gate is only reported: a tenant is unstable when A and B differ or when
-gate.csv shows some but not all builds passing. Needs gate.csv next to the tolerance file.
+gate.csv shows some but not all builds passing. Needs gate.csv next to the tolerance file,
+with the runs' gated tenants and builds equal to the tolerance file's runs.
 Exit 0 agree (or calibrated), 1 disagree, 4 unreadable input.
 """
 from __future__ import annotations
@@ -74,9 +75,9 @@ def write_tolerance(path: Path, rows: list[dict[str, Any]]) -> None:
         w.writerows(rows)
 
 
-def read_tolerance(path: Path) -> dict[Key, tuple[float, int]]:
-    """(tolerance, queries) per cell."""
-    out: dict[Key, tuple[float, int]] = {}
+def read_tolerance(path: Path) -> dict[Key, tuple[float, int, int]]:
+    """(tolerance, queries, runs) per cell."""
+    out: dict[Key, tuple[float, int, int]] = {}
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             key, tol = (row["tenant"], row["setting"]), float(row["tolerance"])
@@ -84,12 +85,12 @@ def read_tolerance(path: Path) -> dict[Key, tuple[float, int]]:
                 raise ValueError(f"{path}: duplicate cell {key[0]}/{key[1]}")
             if not math.isfinite(tol) or tol < 0:
                 raise ValueError(f"{path}: {key[0]}/{key[1]} tolerance {tol} is not finite and non-negative")
-            out[key] = (tol, int(row["queries"]))
+            out[key] = (tol, int(row["queries"]), int(row["runs"]))
     return out
 
 
 def compare(a: list[dict[str, Any]], b: list[dict[str, Any]],
-            tolerance: dict[Key, tuple[float, int]]) -> list[str]:
+            tolerance: dict[Key, tuple[float, int, int]]) -> list[str]:
     ka, kb = _index(a, "run A"), _index(b, "run B")
     missing = sorted((ka.keys() | kb.keys()) - tolerance.keys())
     if missing:
@@ -99,7 +100,7 @@ def compare(a: list[dict[str, Any]], b: list[dict[str, Any]],
         raise ValueError("tolerance cells in neither run: " + ", ".join(f"{t}/{s}" for t, s in extra))
     problems = [f"{t}/{s}: in one run only" for t, s in sorted(ka.keys() ^ kb.keys())]
     for t, s in sorted(ka.keys() & kb.keys()):
-        tol, q = tolerance[(t, s)]
+        tol, q, _ = tolerance[(t, s)]
         if ka[(t, s)]["queries"] != q or kb[(t, s)]["queries"] != q:
             raise ValueError(f"{t}/{s}: queries differ from the tolerance file ({q})")
         ma, mb = ka[(t, s)]["mean_recall"], kb[(t, s)]["mean_recall"]
@@ -132,19 +133,24 @@ def read_gate(path: Path) -> dict[str, tuple[int, int]]:
             if row["tenant"] in out:
                 raise ValueError(f"{path}: duplicate tenant {row['tenant']}")
             builds, passes = int(row["builds"]), int(row["passes"])
-            if not 0 <= passes <= builds:
+            if builds < 1 or not 0 <= passes <= builds:
                 raise ValueError(f"{path}: {row['tenant']} has {passes} passes in {builds} builds")
             out[row["tenant"]] = (builds, passes)
     return out
 
 
-def gate_lines(a: list[dict[str, Any]], b: list[dict[str, Any]], counts: dict[str, tuple[int, int]]) -> list[str]:
-    """One line per gated tenant; unstable when A and B differ or the calibration builds disagree."""
+def gate_lines(a: list[dict[str, Any]], b: list[dict[str, Any]], counts: dict[str, tuple[int, int]],
+               tolerance: dict[Key, tuple[float, int, int]]) -> list[str]:
+    """One line per gated tenant; unstable when A and B differ or the calibration builds disagree.
+
+    gate.csv must cover exactly the runs' gated tenants and come from the builds tolerance.csv used."""
     fa, fb = set(recall_gate(a)), set(recall_gate(b))
     tenants = sorted({c["tenant"] for c in a + b if c["gated"] == "yes"})
-    unknown = [t for t in tenants if t not in counts]
-    if unknown:
-        raise ValueError("no gate counts for " + ", ".join(unknown))
+    if set(tenants) != counts.keys():
+        raise ValueError(f"gate.csv tenants {sorted(counts)} differ from the runs' gated tenants {tenants}")
+    for (t, s), (_, _, runs) in sorted(tolerance.items()):
+        if t in counts and counts[t][0] != runs:
+            raise ValueError(f"{t}: gate.csv has {counts[t][0]} builds, tolerance.csv {t}/{s} has {runs} runs")
     lines = []
     for t in tenants:
         builds, passes = counts[t]
@@ -185,8 +191,9 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"gate {g['tenant']}: {g['passes']}/{g['builds']} builds pass")
             sys.exit(0)
         run_a, run_b = read_csv(args.run_a / "recall.csv"), read_csv(args.run_b / "recall.csv")
-        problems = compare(run_a, run_b, read_tolerance(args.tolerance))
-        for line in gate_lines(run_a, run_b, read_gate(args.tolerance.parent / "gate.csv")):
+        tolerance = read_tolerance(args.tolerance)
+        problems = compare(run_a, run_b, tolerance)
+        for line in gate_lines(run_a, run_b, read_gate(args.tolerance.parent / "gate.csv"), tolerance):
             print(line)
     except Exception as e:  # noqa: BLE001 - any bad input is unreadable, never agreement
         print(f"cannot compare: {e}", file=sys.stderr)
