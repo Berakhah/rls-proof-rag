@@ -4,6 +4,8 @@
 
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
 
+Write-up: [where Supabase + pgvector RAG apps leak, and how to check yours](docs/writeup.md). Limits: [docs/limits.md](docs/limits.md).
+
 ```
 $ uv run python -m leakyrag.demo --flaw F01
 
