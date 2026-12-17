@@ -13,6 +13,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import traceback
 from collections.abc import Sequence
@@ -25,7 +26,7 @@ import psycopg
 from app.db import connect, connect_app, create_database, scalar
 from leakyrag import manifest as M
 from leakyrag.manifest import deleted_doc
-from rlsproof import contract, probes, sarif, static_checks
+from rlsproof import contract, probes, replay, sarif, static_checks
 from rlsproof import discover as D
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
@@ -149,6 +150,7 @@ def _clear_reports(out_dir: Path, variant: str) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for ext in ("sarif", "json", "md"):
         (out_dir / f"{variant}.{ext}").unlink(missing_ok=True)
+    shutil.rmtree(out_dir / "replay" / variant, ignore_errors=True)
 
 
 def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str | None = None,
@@ -209,7 +211,10 @@ def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict
     if recall:
         env["recall"] = report["recall"]["meta"]
     write_env(out_dir, env, variant, probes_per_path, recall)
-    report["files"] = {"sarif": f"{variant}.sarif", "replay": [], "no_replay": []}
+    files = replay.emit(out_dir / "replay" / variant, report, truth, {p.name: p for p in paths}, conn, finding_for)
+    report["files"] = {"sarif": f"{variant}.sarif",
+                       "replay": [f"replay/{variant}/{n}" for n in files["replay"]],
+                       "no_replay": files["no_replay"]}
     srcs = list(sources) or sorted(MIGRATIONS.glob("*.sql"))
     root = Path(os.environ.get("GITHUB_WORKSPACE") or ROOT)
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -333,6 +338,13 @@ def render(r: dict[str, Any]) -> str:
               "| tenant | short / queries | rate (95% CI) |", "|---|---|---|"]
         for label, s in rc["for_tenant_short"].items():
             L.append(f"| {label} | {s['short']} / {s['queries']} | {_pct(s['rate'])} ({_pct(s['lo'])} – {_pct(s['hi'])}) |")
+    files = r.get("files")
+    if files:
+        L += ["", "## Files", "", f"- SARIF 2.1.0: [{files['sarif']}]({files['sarif']})"]
+        L += ([f"- pgTAP replay: [{f}]({f})" for f in files["replay"]]
+              or ["- pgTAP replay: none (no failing table, view or RPC cell over sql)"])
+        L += ["", "### No pgTAP replay (needs pooler / app / HTTP)", ""]
+        L += [f"- {x}" for x in files["no_replay"]] or ["None."]
     return "\n".join(L) + "\n"
 
 
