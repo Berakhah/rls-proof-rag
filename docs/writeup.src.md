@@ -6,7 +6,7 @@ You turned on row level security (RLS). Your tables have policies. Then a search
 alter function public.match_sections(extensions.vector, text, int) security definer;
 ```
 
-Now the search function runs as its owner. On Supabase that owner skips RLS. Every user can retrieve every tenant's chunks, and the chatbot will quote them. Your table policies did not change, and they still pass their tests.
+Now the search function runs as its owner. On Supabase that owner skips RLS. Every signed-in user can retrieve every tenant's chunks, and the chatbot will quote them. Your table policies did not change, and they still pass their tests.
 
 This page is for engineers who ship RAG apps on Supabase and pgvector. It shows where such apps leak, what three existing tools caught, how this repo checks for leaks from database state, and what the check costs in search recall. Every result number links to the file in `results/` that holds it.
 
@@ -26,7 +26,7 @@ Most of these do not show up when you test the table alone. And a test that read
 
 LeakyRAG is the same app with 12 planted flaws, F01 to F12 (plus 4 extended ones kept from an earlier version). Each flaw has a fixed twin. The full list, with the mechanism and the fix for each, is in [docs/flaws.md](flaws.md).
 
-The table shows one leaking path per flaw from the latest run. "Leaked" counts valid probes that returned a chunk the identity may not read. A valid probe is one where exact search confirms its canary chunk is in the true top results.
+The table shows one leaking path per flaw from the latest run of each. "Leaked" counts valid probes that returned a chunk the identity may not read. A valid probe is one where exact search confirms its canary chunk is in the true top results.
 
 | Flaw | What is wrong | Path shown | Leaked of valid probes |
 |---|---|---|---|
@@ -45,7 +45,7 @@ The table shows one leaking path per flaw from the latest run. "Leaked" counts v
 
 Read the counts in two groups:
 
-- **Definer and ownership flaws leak on every probe.** F01, F02, F03, F07, F08, F11 and F12 skip RLS for the whole path. So every probe on that path leaks.
+- **Definer, ownership and service-key flaws leak on every probe.** F01, F02, F03, F07, F08, F11 and F12 skip RLS for the whole path. So every probe on that path leaks.
 - **Policy and data flaws leak on some probes.** F06 and F10 leak only for the identities and documents the bad policy touches. F09 has the fixed policies; its cause is one misfiled row: a tenant A chunk stored under a tenant B document, because the foreign key leaves out `tenant_id`. Access follows the document, so every path that respects RLS shows that chunk to tenant B. All three leak on several paths at once, because the cause sits under every RLS path. The per-flaw reports list each path, for example [F10.md](../results/2026-12-17-b8a2fb2/F10.md).
 
 F05 is a timing flaw. It leaks only when the pool hands a used connection to a caller who sends no claims. Its count depends on the pool, so it is not a rate you can carry to your app. F04 runs only on a real Supabase stack ([F04.md](../results/2026-12-17-73902bf/stack/tx/F04.md)). Its fixed twin is this repo's own Edge Function.
@@ -143,7 +143,7 @@ The fix that keeps RLS is iterative index scans (`hnsw.iterative_scan = relaxed_
 
 Much better, but not enough. The repo's recall gate asks that the lower Wilson bound of full recall be at least 0.90 for every tenant. **The gate fails on the shipped setting, and `make recall` exits 2.** The HNSW build is random, so the verdict changes from build to build. In the calibration, the large tenant passed in {{results/2026-12-17-69b2468/calibration/gate.csv | tenant=large | passes | d}} of {{results/2026-12-17-69b2468/calibration/gate.csv | tenant=large | builds | d !nolink}} builds, and the tiny tenant in {{results/2026-12-17-69b2468/calibration/gate.csv | tenant=tiny | passes | d}} of {{results/2026-12-17-69b2468/calibration/gate.csv | tenant=tiny | builds | d !nolink}}. Over the larger pool of earlier builds, the tiny tenant passed in {{results/2026-12-18-438d515-agree/gate.csv | tenant=tiny | passes | d}} of {{results/2026-12-18-438d515-agree/gate.csv | tenant=tiny | builds | d !nolink}}.
 
-Does the study repeat? With one build per run, two runs did not agree within the tolerance set in advance. That result stands: see [docs/methodology.md](methodology.md) section 5. We then pre-registered a new rule: a run is the mean of 5 builds. Two fresh 5-build runs met it; [compare.txt](../results/2026-12-18-438d515-agree/compare.txt) says "agree". That is one pair of runs. It does not prove the means are stable.
+Does the study repeat? With one build per run, two runs did not agree within the tolerance set in advance ([runC](../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [runD](../results/2026-12-17-893a4ea-confirm/runD/recall.csv), [tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv)). That result stands: see [docs/methodology.md](methodology.md) section 5. We then pre-registered a new rule: a run is the mean of 5 builds. Two fresh 5-build runs met it; [compare.txt](../results/2026-12-18-438d515-agree/compare.txt) says "agree". That is one pair of runs. It does not prove the means are stable.
 
 What to take from this: if your tenants are small next to the whole table, measure recall per tenant, as each tenant's user. Turn on iterative scans. And never trade RLS for recall.
 
@@ -175,7 +175,7 @@ A leak fails the job. It also puts a SARIF result in code scanning. On pull requ
 Read [docs/limits.md](limits.md) before you rely on any number here. The main ones:
 
 - **"0 leaks" is a bound for one probe set.** It covers the 6 identities, the seeded queries and the paths the verifier discovers. A hostile migration can behave well for these fixed identities only. Keep human review on migration changes.
-- **Most probes run on plain Postgres with a Supabase shim.** The shim fakes the roles and `auth.uid()`. PostgREST, Supavisor and the Edge Function run only in the scratch Supabase stack. F05 was tested through Supavisor with one server connection only.
+- **Most probes run on plain Postgres with a Supabase shim.** The shim fakes the roles and `auth.uid()`. PostgREST, Supavisor and the Edge Function run only in the scratch Supabase stack. F05 was tested through Supavisor with one server connection only ([stack.md](../results/2026-12-16-a6031fc/stack/stack.md)).
 - **The `server` identity's context probe checks row IDs only.** It does not read the assembled context for that identity.
 - **Recall was measured on one corpus and one model.** The gate still fails on the shipped setting. Recall of hybrid search (vector plus full text) is not measured.
 - **The baseline comparison is for this schema.** Most misses were checks that did not run, not checks that cannot work.
