@@ -19,15 +19,13 @@ class Source:
     content: str
 
 
-def retrieve(conn: psycopg.Connection, claims: dict[str, Any] | None, question: str, k: int = 4) -> list[Source]:
-    vec = to_pgvector(embed(question))   # outside the transaction: no lock held during inference
+def retrieve(conn: psycopg.Connection, claims: dict[str, Any] | None, question: str, k: int = 4,
+             vector: str | None = None) -> list[Source]:
+    """`vector` lets the verifier pass the vector its exact top-k check uses; the app leaves it None.
+    A refusal propagates for every role: the caller decides what a refusal means (week 7b spec E6)."""
+    vec = vector if vector is not None else to_pgvector(embed(question))   # outside the transaction
     role = "authenticated" if claims else "anon"
-    try:
-        with as_caller(conn, claims, role=role) as c:
-            rows = c.execute("select id, document_id, title, content from match_sections(%s::vector, %s, %s)",
-                             (vec, question, k)).fetchall()
-    except psycopg.errors.InsufficientPrivilege:
-        if role != "anon":
-            raise   # a signed-in caller without the grant is a bug: surface it, don't answer NOT_FOUND
-        return []   # anon has no execute right: no rows, not an error page
+    with as_caller(conn, claims, role=role) as c:
+        rows = c.execute("select id, document_id, title, content from match_sections(%s::vector, %s, %s)",
+                         (vec, question, k)).fetchall()
     return [Source(i + 1, *r) for i, r in enumerate(rows)]
