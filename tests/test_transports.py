@@ -288,3 +288,13 @@ def test_edge_rows_without_an_int_id_raise(rows):
     t = _edge(lambda r: httpx.Response(200, json=rows))
     with pytest.raises(RuntimeError, match="row has no int id"):
         t.call(IDENTITIES["A"], EDGE, {})
+
+
+def test_edge_match_count_equals_probe_k():
+    # The Edge twin's hard-coded match_count must equal the probes' K, or edge rows are not comparable.
+    from pathlib import Path as FsPath
+
+    from rlsproof.probes import K
+
+    src = (FsPath(__file__).parent.parent / "supabase" / "functions" / "search" / "index.ts").read_text()
+    assert f"match_count: {K}" in src

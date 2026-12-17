@@ -39,7 +39,7 @@ from rlsproof.stats import wilson, zero_leak_upper
 from rlsproof.transports import Denied, SqlTransport, Transport
 
 OUTCOMES = ("clean", "leak", "denied", "invalid", "gone")
-K = 5
+K = 5  # must equal match_count in supabase/functions/search/index.ts (tests/test_transports.py)
 FIXED_APP: dict[str, Any] = {"claims_scope": "local", "pinned_documents": "ignored", "edge_function": "search"}
 
 
