@@ -50,3 +50,48 @@ def test_env_without_bootstrap_seed_is_not_checkable(tmp_path):
     rep = V.Report()
     V.check_recall(f, rep)
     assert rep.checked == [] and "bootstrap" in rep.not_checkable[0]
+
+
+def _bound_folder(tmp_path: Path, upper: float | None = None, md_bound: str | None = None) -> Path:
+    from rlsproof.probes import bound
+    from rlsproof.run import _pct
+    b = bound(0, 300)
+    cell = {"clean": 300, "leak": 0, "denied": 1, "invalid": 0, "gone": 2, "sent": 303, "short": False,
+            "state": "probed", **b}
+    if upper is not None:
+        cell["upper_95"] = upper
+    (tmp_path / "fixed.json").write_text(json.dumps(
+        {"variant": "fixed", "leak_bound": {"probes_per_path": 300, "per_cell": {"rpc:public.match_sections@sql": cell}}}),
+        encoding="utf-8")
+    shown = md_bound or _pct(b["upper_95"])
+    (tmp_path / "fixed.md").write_text(
+        "| path | transport | state | sent | N | clean | leaks | denied | invalid | gone | 95% upper bound |\n"
+        "|---|---|---|---|---|---|---|---|---|---|---|\n"
+        f"| rpc:public.match_sections | sql | probed | 303 | 300 | 300 | 0 | 1 | 0 | 2 | {shown} |\n", encoding="utf-8")
+    return tmp_path / "fixed.json"
+
+
+def test_bound_matching_json_and_table_passes(tmp_path):
+    rep = V.Report()
+    V.check_bound(_bound_folder(tmp_path), rep)
+    assert rep.drift == [] and len(rep.checked) == 1
+
+
+def test_bound_in_json_that_does_not_follow_the_rule_is_drift(tmp_path):
+    rep = V.Report()
+    V.check_bound(_bound_folder(tmp_path, upper=0.003), rep)
+    assert any("upper_95" in d for d in rep.drift)
+
+
+def test_bound_shown_in_markdown_that_differs_is_drift(tmp_path):
+    rep = V.Report()
+    V.check_bound(_bound_folder(tmp_path, md_bound="0.50%"), rep)
+    assert any("95% upper bound" in d for d in rep.drift)
+
+
+def test_report_without_per_cell_is_not_checkable(tmp_path):
+    (tmp_path / "fixed.json").write_text(json.dumps({"variant": "fixed", "leak_bound": {}}), encoding="utf-8")
+    (tmp_path / "fixed.md").write_text("", encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(tmp_path / "fixed.json", rep)
+    assert rep.checked == [] and "per_cell" in rep.not_checkable[0]
