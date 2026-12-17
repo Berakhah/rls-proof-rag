@@ -390,3 +390,60 @@ def test_calibrate_builds_outside_repo_writes_nothing(tmp_path):
     out.parent.mkdir()
     assert _main("calibrate", "--builds", "5", "--out", str(out), *dirs) == 4
     assert list(out.parent.iterdir()) == []
+
+
+# --- final review fixes (C11-C13) ---
+
+def test_compare_same_run_twice_is_exit_4(tmp_path):
+    a = _write(tmp_path, "a", RUN)
+    assert _main("compare", "--tolerance", _tol_file(tmp_path), a, a) == 4
+
+
+def test_compare_empty_tolerance_is_exit_4(tmp_path):
+    a, b = _write(tmp_path, "a", RUN), _write(tmp_path, "b", RUN)
+    tol = tmp_path / "tolerance.csv"
+    A.write_tolerance(tol, [])
+    A.write_gate(tmp_path / "gate.csv", [{"tenant": "tiny", "builds": 5, "passes": 5}])
+    assert _main("compare", "--tolerance", str(tol), a, b) == 4
+    with pytest.raises(ValueError, match="no rows"):
+        A.compare_lines(tol, tmp_path / "a", tmp_path / "b", 1, tmp_path)
+
+
+def test_compare_build_folder_listed_in_builds_txt_is_exit_4(tmp_path):
+    _write_run(tmp_path, "A", 5, 0.90)
+    _write_run(tmp_path, "B", 5, 0.91)
+    tol = _tol5(tmp_path)
+    (tmp_path / "builds.txt").write_text("B/build3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="builds.txt"):
+        A.compare_lines(tol, tmp_path / "A", tmp_path / "B", 5, tmp_path)
+
+
+def test_compare_lines_returns_main_output(tmp_path, capsys):
+    _write_run(tmp_path, "A", 5, 0.90)
+    _write_run(tmp_path, "B", 5, 0.91)
+    tol = _tol5(tmp_path)
+    lines, ok = A.compare_lines(tol, tmp_path / "A", tmp_path / "B", 5, tmp_path)
+    assert ok and lines[-1] == "agree"
+    assert _main("compare", "--builds", "5", "--tolerance", str(tol), str(tmp_path / "A"), str(tmp_path / "B")) == 0
+    assert capsys.readouterr().out.splitlines() == lines
+
+
+def test_mean_of_builds_rejects_different_gated():
+    a, b = _c("tiny", "ef40", 0.9), {**_c("tiny", "ef40", 0.9), "gated": "yes"}
+    with pytest.raises(ValueError, match="gated"):
+        A.mean_of_builds([[a], [b]])
+
+
+def test_builds_gate_tenants_differ_is_exit_4(tmp_path):
+    for name, tenant in (("A", "tiny"), ("B", "small")):
+        for i in (1, 2):
+            d = tmp_path / name / f"build{i}"
+            d.mkdir(parents=True)
+            R.write_csv(d / "recall.csv", [{**dict.fromkeys(R.CSV_FIELDS, 0.0), "tenant": tenant, "rows": 1,
+                        "setting": "iterative", "queries": 200, "mean_recall": 0.9, "full_lo": 0.95,
+                        "index_used": "", "gated": "yes"}])
+    tol = tmp_path / "tolerance.csv"
+    A.write_tolerance(tol, [{"tenant": t, "setting": "iterative", "runs": 4, "queries": 200,
+                             "mean_of_means": 0.9, "sd": 0.0, "tolerance": 0.02, "builds": 2}
+                            for t in ("small", "tiny")])
+    assert _main("compare", "--builds", "2", "--tolerance", str(tol), str(tmp_path / "A"), str(tmp_path / "B")) == 4

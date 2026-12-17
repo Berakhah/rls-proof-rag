@@ -82,17 +82,22 @@ def mean_of_builds(builds: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
     out = []
     for key in sorted(idx[0]):
         cells = [i[key] for i in idx]
-        if len({c["queries"] for c in cells}) != 1:
-            raise ValueError(f"{key[0]}/{key[1]}: queries differ between builds")
+        for col in ("queries", "gated"):
+            if len({c[col] for c in cells}) != 1:
+                raise ValueError(f"{key[0]}/{key[1]}: {col} differ between builds")
         out.append({"tenant": key[0], "setting": key[1], "queries": cells[0]["queries"],
                     "gated": cells[0]["gated"], "mean_recall": statistics.fmean(c["mean_recall"] for c in cells),
                     "full_lo": min(c["full_lo"] for c in cells)})
     return out
 
 
-def _builds_of(run: Path, b: int) -> list[list[dict[str, Any]]]:
-    dirs = sorted((d for d in run.iterdir() if d.is_dir() and re.fullmatch(r"build\d+", d.name)),
+def _build_dirs_of(run: Path) -> list[Path]:
+    return sorted((d for d in run.iterdir() if d.is_dir() and re.fullmatch(r"build\d+", d.name)),
                   key=lambda d: int(d.name[5:]))
+
+
+def _builds_of(run: Path, b: int) -> list[list[dict[str, Any]]]:
+    dirs = _build_dirs_of(run)
     if len(dirs) != b:
         raise ValueError(f"{run}: {len(dirs)} build folders, --builds says {b}")
     return [read_csv(d / "recall.csv") for d in dirs]
@@ -190,6 +195,46 @@ def gate_lines(a: list[dict[str, Any]], b: list[dict[str, Any]], counts: dict[st
     return lines
 
 
+def compare_lines(tol_path: Path, run_a: Path, run_b: Path, builds: int,
+                  root: Path = ROOT) -> tuple[list[str], bool]:
+    """What compare prints (gate lines, problems, verdict) and whether the runs agree.
+
+    Used by main and by make verify-results to recheck a committed compare.txt."""
+    if run_a.resolve() == run_b.resolve():
+        raise ValueError("run A and run B are the same folder")
+    tolerance = read_tolerance(tol_path)
+    if not tolerance:
+        raise ValueError(f"{tol_path}: no rows")
+    wrong = sorted({b for *_, b in tolerance.values()} - {builds})
+    if wrong:
+        raise ValueError(f"tolerance file is for builds={wrong}, --builds is {builds}")
+    lines: list[str] = []
+    if builds > 1:
+        listed = tol_path.parent / "builds.txt"
+        calibration = {(root / x.strip()).resolve() for x in listed.read_text(encoding="utf-8").splitlines()
+                       if x.strip()} if listed.exists() else set()
+        for run in (run_a, run_b):
+            reused = [d for d in _build_dirs_of(run) if d.resolve() in calibration]
+            if reused:
+                raise ValueError(f"{reused[0]} is a calibration build listed in builds.txt")
+        ba, bb = _builds_of(run_a, builds), _builds_of(run_b, builds)
+        problems = compare(mean_of_builds(ba), mean_of_builds(bb), tolerance)
+        ga = {g["tenant"]: g for g in gate_counts(ba)}
+        gb = {g["tenant"]: g for g in gate_counts(bb)}
+        if ga.keys() != gb.keys():
+            raise ValueError(f"gated tenants differ: A {sorted(ga)}, B {sorted(gb)}")
+        for t in sorted(ga):
+            lines.append(f"gate {t}: A passes {ga[t]['passes']}/{ga[t]['builds']} builds, "
+                         f"B passes {gb[t]['passes']}/{gb[t]['builds']} builds")
+    else:
+        a, b = read_csv(run_a / "recall.csv"), read_csv(run_b / "recall.csv")
+        problems = compare(a, b, tolerance)
+        lines += gate_lines(a, b, read_gate(tol_path.parent / "gate.csv"), tolerance)
+    lines += problems
+    lines.append("agree" if not problems else f"disagree: {len(problems)} problem(s)")
+    return lines, not problems
+
+
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -231,30 +276,13 @@ def main(argv: list[str] | None = None) -> None:
             for g in gate:
                 print(f"gate {g['tenant']}: {g['passes']}/{g['builds']} builds pass")
             sys.exit(0)
-        tolerance = read_tolerance(args.tolerance)
-        wrong = sorted({b for *_, b in tolerance.values()} - {args.builds})
-        if wrong:
-            raise ValueError(f"tolerance file is for builds={wrong}, --builds is {args.builds}")
-        if args.builds > 1:
-            ba, bb = _builds_of(args.run_a, args.builds), _builds_of(args.run_b, args.builds)
-            problems = compare(mean_of_builds(ba), mean_of_builds(bb), tolerance)
-            ga, gb = gate_counts(ba), gate_counts(bb)
-            for x, y in zip(ga, gb, strict=True):
-                print(f"gate {x['tenant']}: A passes {x['passes']}/{x['builds']} builds, "
-                      f"B passes {y['passes']}/{y['builds']} builds")
-        else:
-            run_a, run_b = read_csv(args.run_a / "recall.csv"), read_csv(args.run_b / "recall.csv")
-            problems = compare(run_a, run_b, tolerance)
-            for line in gate_lines(run_a, run_b, read_gate(args.tolerance.parent / "gate.csv"), tolerance):
-                print(line)
+        lines, ok = compare_lines(args.tolerance, args.run_a, args.run_b, args.builds)
     except Exception as e:  # noqa: BLE001 - any bad input is unreadable, never agreement
         print(f"cannot compare: {e}", file=sys.stderr)
         sys.exit(4)
-    for p in problems:
-        print(p)
-    print("agree" if not problems else f"disagree: {len(problems)} problem(s)")
-    sys.exit(1 if problems else 0)
-
+    for line in lines:
+        print(line)
+    sys.exit(0 if ok else 1)
 
 if __name__ == "__main__":
     main()
