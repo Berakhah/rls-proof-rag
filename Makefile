@@ -73,5 +73,6 @@ all: lint test bench probe recall e2e
 e2e:
 	$(PY) -m app.e2e
 
+# Recompute results tables from raw rows, re-render docs, check results/ links. No database, no LLM.
 verify-results:
-	@$(PY) -c "import sys; print('make $@: not built yet; see $(PLAN)'); sys.exit(2)"
+	$(PY) -m rlsproof.verify check

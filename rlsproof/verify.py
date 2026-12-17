@@ -8,10 +8,12 @@ A file that cannot be recomputed is reported as not checkable, never as passed.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import math
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -157,3 +159,85 @@ def check_tolerance(tol_path: Path, rep: Report) -> None:
         with gate.open(newline="", encoding="utf-8") as fh:
             _compare_rows(_rel(gate), list(csv.DictReader(fh)), recall_agree.gate_counts(runs), ("tenant",), rep)
         rep.checked.append(_rel(gate))
+
+
+LINK = re.compile(r"\]\(([^)\s]*results/[^)\s]*)\)")
+
+
+def check_links(doc: Path, rep: Report) -> None:
+    for target in LINK.findall(doc.read_text(encoding="utf-8")):
+        if "://" in target:
+            continue
+        if not (doc.parent / target.split("#", 1)[0]).resolve().exists():
+            rep.drift.append(f"{_rel(doc)}: link to {target} does not resolve")
+    rep.checked.append(_rel(doc))
+
+
+def check_docs(root: Path, rep: Report) -> None:
+    """Rendered docs and charts against their sources (Task 5)."""
+
+
+def render_all(root: Path, write: bool) -> dict[Path, str]:
+    """Rendered docs and charts (Task 5)."""
+    return {}
+
+
+def _docs(root: Path) -> list[Path]:
+    docs = [root / "README.md", root / "SECURITY.md"]
+    docs += [p for p in sorted((root / "docs").rglob("*.md"))
+             if "superpowers" not in p.parts and not p.name.endswith(".src.md")]
+    return [d for d in docs if d.exists()]
+
+
+def _is_report(j: Path) -> bool:
+    if not j.with_suffix(".md").exists():
+        return False
+    data = json.loads(j.read_text(encoding="utf-8"))
+    return isinstance(data, dict) and "variant" in data
+
+
+def check_all(root: Path = ROOT) -> Report:
+    rep = Report()
+    results = root / "results"
+    for folder in sorted(p for p in results.rglob("*") if p.is_dir() and "legacy-v0.1" not in p.parts):
+        check_recall(folder, rep)
+        for j in sorted(folder.glob("*.json")):
+            if _is_report(j):
+                check_bound(j, rep)
+        if (folder / "tolerance.csv").exists():
+            check_tolerance(folder / "tolerance.csv", rep)
+    check_links(results / "legacy-v0.1" / "README.md", rep)
+    for d in _docs(root):
+        check_links(d, rep)
+    check_docs(root, rep)
+    return rep
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("cmd", choices=["check", "render"])
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as e:
+        sys.exit(4 if e.code else 0)
+    try:
+        if args.cmd == "render":
+            for path in render_all(ROOT, write=True):
+                print(_rel(path))
+            sys.exit(0)
+        rep = check_all()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001 - unreadable input is never "clean"
+        print(f"verify-results: cannot check: {e}", file=sys.stderr)
+        sys.exit(4)
+    for line in rep.not_checkable:
+        print(f"not checkable: {line}")
+    for line in rep.drift:
+        print(f"DRIFT {line}")
+    print(f"checked {len(rep.checked)}, drift {len(rep.drift)}, not checkable {len(rep.not_checkable)}")
+    sys.exit(1 if rep.drift else 0)
+
+
+if __name__ == "__main__":
+    main()

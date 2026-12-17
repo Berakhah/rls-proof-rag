@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from rlsproof import recall as R
 from rlsproof import recall_agree as A
 from rlsproof import verify as V
@@ -135,3 +137,38 @@ def test_edited_gate_count_is_drift(tmp_path):
     rep = V.Report()
     V.check_tolerance(tol, rep)
     assert any("gate.csv" in d for d in rep.drift)
+
+
+def test_broken_results_link_is_drift(tmp_path):
+    (tmp_path / "results" / "x").mkdir(parents=True)
+    (tmp_path / "results" / "x" / "a.md").write_text("", encoding="utf-8")
+    doc = tmp_path / "docs" / "d.md"
+    doc.parent.mkdir()
+    doc.write_text("[ok](../results/x/a.md) [bad](../results/x/b.md) [web](https://e.com/results/z)", encoding="utf-8")
+    rep = V.Report()
+    V.check_links(doc, rep)
+    assert len(rep.drift) == 1 and "results/x/b.md" in rep.drift[0]
+
+
+def test_main_exit_codes(monkeypatch):
+    monkeypatch.setattr(V, "check_all", lambda root=V.ROOT: V.Report(checked=["a"]))
+    with pytest.raises(SystemExit) as e:
+        V.main(["check"])
+    assert e.value.code == 0
+    monkeypatch.setattr(V, "check_all", lambda root=V.ROOT: V.Report(drift=["x"]))
+    with pytest.raises(SystemExit) as e:
+        V.main(["check"])
+    assert e.value.code == 1
+
+    def boom(root=V.ROOT):
+        raise ValueError("malformed")
+    monkeypatch.setattr(V, "check_all", boom)
+    with pytest.raises(SystemExit) as e:
+        V.main(["check"])
+    assert e.value.code == 4
+
+
+def test_unknown_command_exits_4():
+    with pytest.raises(SystemExit) as e:
+        V.main(["nope"])
+    assert e.value.code == 4
