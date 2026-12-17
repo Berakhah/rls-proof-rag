@@ -121,8 +121,8 @@ reads `recall.csv` from K >= 3 calibration runs (the exit uses 5). For each tena
 tolerance = max(4 × sample SD of mean recall@10 over the runs, 1 / (10 × queries)); the floor is one
 chunk hit. `compare --tolerance <tolerance.csv> <runA> <runB>` fails a cell when
 |mean A − mean B| > its tolerance, and fails the pair when the gate verdicts differ or when the
-cell sets differ. Exit 0 agree, 1 disagree (cells listed), 4 on unreadable input (a cell missing
-from the tolerance file included).
+cell sets differ. Exit 0 agree, 1 disagree (cells listed), 4 on unreadable input (a cell in a run but
+not in the tolerance file, or the reverse, and a query count that differs from the tolerance file, included).
 `docs/methodology.md` states the rule and why the only source of difference is the HNSW build
 (same queries, same cached vectors).
 

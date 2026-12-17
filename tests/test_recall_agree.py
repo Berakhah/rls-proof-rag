@@ -13,7 +13,7 @@ def _c(tenant, setting, mean, full_lo=0.95, queries=200):
 
 
 RUN = [_c("tiny", "ef40", 0.60), _c("tiny", "iterative", 0.97)]
-TOL = {("tiny", "ef40"): 0.125, ("tiny", "iterative"): 0.125}
+TOL = {("tiny", "ef40"): (0.125, 200), ("tiny", "iterative"): (0.125, 200)}
 
 
 def test_agree_within_tolerance():
@@ -28,7 +28,7 @@ def test_one_cell_outside_tolerance():
 def test_difference_equal_to_tolerance_agrees():
     # binary-exact: 0.625 - 0.5 == 0.125
     a, b = [_c("tiny", R.GATED, 0.5)], [_c("tiny", R.GATED, 0.625)]
-    assert A.compare(a, b, {("tiny", R.GATED): 0.125}) == []
+    assert A.compare(a, b, {("tiny", R.GATED): (0.125, 200)}) == []
 
 
 def test_gate_verdict_differs():
@@ -42,7 +42,41 @@ def test_missing_cell():
 
 def test_cell_missing_from_tolerance_is_bad_input():
     with pytest.raises(ValueError, match="no tolerance"):
-        A.compare(RUN, RUN, {("tiny", "ef40"): 0.1})
+        A.compare(RUN, RUN, {("tiny", "ef40"): (0.1, 200)})
+
+
+def test_tolerance_cell_in_neither_run_is_bad_input():
+    with pytest.raises(ValueError, match="neither run"):
+        A.compare(RUN, RUN, {**TOL, ("small", "ef40"): (0.1, 200)})
+
+
+def test_one_hit_difference_at_the_floor_agrees():
+    # 0.9705 - 0.97 is 0.000500000000000056 in floats, above the floor 1/(10*200)
+    a, b = [_c("tiny", R.GATED, 0.9705)], [_c("tiny", R.GATED, 0.9700)]
+    assert A.compare(a, b, {("tiny", R.GATED): (1 / (10 * 200), 200)}) == []
+
+
+def test_query_count_differs_from_tolerance_file():
+    with pytest.raises(ValueError, match="queries"):
+        A.compare(RUN, [RUN[0], _c("tiny", "iterative", 0.97, queries=100)], TOL)
+
+
+def test_calibrate_rejects_no_cells():
+    with pytest.raises(ValueError, match="no cells"):
+        A.calibrate([[], [], []])
+
+
+def test_calibrate_rejects_same_run_twice(tmp_path):
+    d = [_write(tmp_path, f"r{i}", [_c("tiny", "ef40", 0.9)]) for i in range(2)]
+    assert _main("calibrate", "--out", str(tmp_path / "t.csv"), d[0], d[1], d[0]) == 4
+
+
+def test_bad_tolerance_file_is_exit_4(tmp_path):
+    a, b = _write(tmp_path, "a", RUN), _write(tmp_path, "b", RUN)
+    assert _main("compare", "--tolerance", str(tmp_path / "missing.csv"), a, b) == 4
+    bad = tmp_path / "bad.csv"
+    bad.write_text("tenant,setting\ntiny,ef40\n", encoding="utf-8")
+    assert _main("compare", "--tolerance", str(bad), a, b) == 4
 
 
 def test_calibrate_known_inputs():
@@ -99,7 +133,7 @@ def test_tolerance_csv_round_trip(tmp_path):
     rows = A.calibrate([[_c("tiny", "ef40", m)] for m in (0.90, 0.92, 0.94)])
     p = tmp_path / "t.csv"
     A.write_tolerance(p, rows)
-    assert A.read_tolerance(p) == {("tiny", "ef40"): pytest.approx(0.08)}
+    assert A.read_tolerance(p) == {("tiny", "ef40"): (pytest.approx(0.08), 200)}
 
 
 @pytest.mark.parametrize("bad", ["nan", "-0.1", "inf"])
@@ -155,7 +189,7 @@ def test_calibrate_main(tmp_path, capsys):
     out = tmp_path / "tol.csv"
     assert _main("calibrate", "--out", str(out), *dirs) == 0
     assert str(out) in capsys.readouterr().out
-    assert math.isclose(A.read_tolerance(out)[("tiny", "ef40")], 0.08)
+    assert math.isclose(A.read_tolerance(out)[("tiny", "ef40")][0], 0.08)
     assert _main("calibrate", "--out", str(out), *dirs[:2]) == 4
     assert _main("calibrate", "--out", str(out), *dirs[:2], str(tmp_path / "missing")) == 4
 

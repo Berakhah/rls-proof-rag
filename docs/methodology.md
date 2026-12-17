@@ -84,7 +84,7 @@ uv run python -m rlsproof.recall_agree compare --tolerance results/<date>-<sha>/
     results/<date>-<sha> results/<date>-<sha>/rerun
 ```
 
-`calibrate` needs at least 3 runs with the same cells and query counts. `compare` exits 0 when the runs agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows, a cell missing from the tolerance file).
+`calibrate` needs at least 3 runs with the same cells and query counts. `compare` exits 0 when the runs agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows, a cell in a run but not in the tolerance file or the other way round, a query count that differs from the tolerance file). `calibrate` also exits 4 for runs with no cells or the same run directory given twice.
 
 ## 6. Limits
 

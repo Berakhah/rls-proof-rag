@@ -45,6 +45,8 @@ def calibrate(runs: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
         raise ValueError(f"calibration needs at least {MIN_RUNS} runs, got {len(runs)}")
     idx = [_index(r, f"run {i + 1}") for i, r in enumerate(runs)]
     keys = set(idx[0])
+    if not keys:
+        raise ValueError("calibration runs have no cells")
     if any(set(i) != keys for i in idx):
         raise ValueError("calibration runs do not have the same cell set")
     out = []
@@ -69,8 +71,9 @@ def write_tolerance(path: Path, rows: list[dict[str, Any]]) -> None:
         w.writerows(rows)
 
 
-def read_tolerance(path: Path) -> dict[Key, float]:
-    out: dict[Key, float] = {}
+def read_tolerance(path: Path) -> dict[Key, tuple[float, int]]:
+    """(tolerance, queries) per cell."""
+    out: dict[Key, tuple[float, int]] = {}
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             key, tol = (row["tenant"], row["setting"]), float(row["tolerance"])
@@ -78,20 +81,27 @@ def read_tolerance(path: Path) -> dict[Key, float]:
                 raise ValueError(f"{path}: duplicate cell {key[0]}/{key[1]}")
             if not math.isfinite(tol) or tol < 0:
                 raise ValueError(f"{path}: {key[0]}/{key[1]} tolerance {tol} is not finite and non-negative")
-            out[key] = tol
+            out[key] = (tol, int(row["queries"]))
     return out
 
 
-def compare(a: list[dict[str, Any]], b: list[dict[str, Any]], tolerance: dict[Key, float]) -> list[str]:
+def compare(a: list[dict[str, Any]], b: list[dict[str, Any]],
+            tolerance: dict[Key, tuple[float, int]]) -> list[str]:
     ka, kb = _index(a, "run A"), _index(b, "run B")
     missing = sorted((ka.keys() | kb.keys()) - tolerance.keys())
     if missing:
         raise ValueError("no tolerance for " + ", ".join(f"{t}/{s}" for t, s in missing))
+    extra = sorted(tolerance.keys() - (ka.keys() | kb.keys()))
+    if extra:
+        raise ValueError("tolerance cells in neither run: " + ", ".join(f"{t}/{s}" for t, s in extra))
     problems = [f"{t}/{s}: in one run only" for t, s in sorted(ka.keys() ^ kb.keys())]
     for t, s in sorted(ka.keys() & kb.keys()):
-        ma, mb, tol = ka[(t, s)]["mean_recall"], kb[(t, s)]["mean_recall"], tolerance[(t, s)]
+        tol, q = tolerance[(t, s)]
+        if ka[(t, s)]["queries"] != q or kb[(t, s)]["queries"] != q:
+            raise ValueError(f"{t}/{s}: queries differ from the tolerance file ({q})")
+        ma, mb = ka[(t, s)]["mean_recall"], kb[(t, s)]["mean_recall"]
         diff = abs(ma - mb)
-        if diff > tol:
+        if diff > tol + 1e-9:  # float noise: 0.9705 - 0.97 exceeds one chunk hit by 5e-17
             problems.append(f"{t}/{s}: mean recall@10 {ma:.4f} vs {mb:.4f}, "
                             f"differs by {diff:.4f} > tolerance {tol:.4f}")
     ga, gb = recall_gate(a), recall_gate(b)
@@ -120,6 +130,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(4 if e.code else 0)
     try:
         if args.cmd == "calibrate":
+            if len({d.resolve() for d in args.runs}) != len(args.runs):
+                raise ValueError("the same run directory is given more than once")
             write_tolerance(args.out, calibrate([read_csv(d / "recall.csv") for d in args.runs]))
             print(args.out)
             sys.exit(0)
