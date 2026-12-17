@@ -169,3 +169,50 @@ jobs:
           path: .cache/fastembed
           key: fastembed-bge-small-en-v1.5-51f1bd0addd6e859
       - run: make e2e
+
+  action-selftest:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Clean schema must exit 0
+        uses: ./
+        with:
+          probes: "50"
+          upload-sarif: "false"
+          artifact-name: rls-proof-clean
+      # Built at job time: no flaw SQL is committed outside leakyrag/flaws/ (CLAUDE.md §2.5, D6).
+      - name: Build the leaking and the renamed-policy fixtures
+        run: |
+          mkdir -p .rlsproof-fx/leaky .rlsproof-fx/renamed
+          cp supabase/migrations/*.sql .rlsproof-fx/leaky/
+          cp leakyrag/flaws/F01_definer_rpc/flaw.sql .rlsproof-fx/leaky/99999999999999_f01.sql
+          cp supabase/migrations/*.sql .rlsproof-fx/renamed/
+          sed -i -e 's/memberships_own/m_own_x/g' -e 's/tenants_member/t_member_x/g' \
+                 -e 's/documents_read/d_read_x/g' -e 's/sections_read/s_read_x/g' .rlsproof-fx/renamed/*.sql
+      - name: F01 added must leak (exit 1)
+        id: leaky
+        continue-on-error: true
+        uses: ./
+        with:
+          migrations: .rlsproof-fx/leaky
+          probes: "50"
+          upload-sarif: "false"
+          artifact-name: rls-proof-leaky
+      # Before the renamed run: every run clears and rewrites the same $RUNNER_TEMP/rlsproof.
+      - name: Check the leaking run's outputs
+        env:
+          LEAKY: ${{ steps.leaky.outputs.exit-code }}
+          SARIF: ${{ steps.leaky.outputs.sarif }}
+        run: |
+          test "$LEAKY" = 1 || { echo "::error::leaking run exited '${LEAKY}', expected 1"; exit 1; }
+          grep -q '"ruleId": "F-RPC-BYPASS"' "$SARIF" || { echo "::error::F-RPC-BYPASS missing from $SARIF"; exit 1; }
+      - name: Renamed policies must exit 0 (generic overlay, D7)
+        uses: ./
+        with:
+          migrations: .rlsproof-fx/renamed
+          probes: "50"
+          upload-sarif: "false"
+          artifact-name: rls-proof-renamed
