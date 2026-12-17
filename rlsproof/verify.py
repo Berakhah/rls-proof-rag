@@ -223,9 +223,20 @@ def render_text(src: str, out_path: Path, root: Path) -> str:
     return out
 
 
+RECALL_SRC = "results/2026-12-17-69b2468/recall.csv"
+COVERAGE_SRC = "results/2026-12-16-e9fd7ff/baselines/grid.csv"
+
+
 def render_charts(root: Path) -> dict[Path, str]:
-    """Charts (Task 6)."""
-    return {}
+    from rlsproof.charts import coverage_chart, recall_chart
+    if not (root / RECALL_SRC).exists() or not (root / COVERAGE_SRC).exists():
+        return {}
+    cells = [c for c in read_csv(root / RECALL_SRC) if c["tenant"] != "all"]
+    with (root / COVERAGE_SRC).open(newline="", encoding="utf-8") as fh:
+        grid = list(csv.DictReader(fh))
+    charts = root / "docs" / "charts"
+    return {charts / "recall-full-rate.svg": recall_chart(cells, RECALL_SRC),
+            charts / "baseline-coverage.svg": coverage_chart(grid, COVERAGE_SRC)}
 
 
 def render_all(root: Path, write: bool) -> dict[Path, str]:
