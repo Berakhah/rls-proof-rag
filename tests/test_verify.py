@@ -232,3 +232,10 @@ def test_hand_edited_rendered_doc_is_drift(tmp_path):
     rep = V.Report()
     V.check_docs(root, rep)
     assert rep.drift and "docs/w.md" in rep.drift[0]
+
+
+@pytest.mark.parametrize("src", ["{{results/r/recall.csv | tenant=large", "{{results/r/recall.csv |\n tenant=large | full_rate | .1%}}"])
+def test_unparsed_placeholder_is_an_error(tmp_path, src):
+    root = _root(tmp_path)
+    with pytest.raises(ValueError, match="unparsed placeholder"):
+        V.render_text(src, root / "docs" / "w.md", root)

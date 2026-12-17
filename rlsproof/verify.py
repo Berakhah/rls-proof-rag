@@ -216,7 +216,11 @@ def render_text(src: str, out_path: Path, root: Path) -> str:
         if nolink:
             return text
         return f"[{text}]({Path(os.path.relpath(root / path, out_path.parent)).as_posix()})"
-    return PLACEHOLDER.sub(one, src)
+    out = PLACEHOLDER.sub(one, src)
+    for line in out.splitlines():
+        if "{{" in line or "}}" in line:
+            raise ValueError(f"unparsed placeholder near: {line.strip()[:80]}")
+    return out
 
 
 def render_charts(root: Path) -> dict[Path, str]:
