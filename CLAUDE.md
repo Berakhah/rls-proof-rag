@@ -114,8 +114,8 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (discover, identities, probes, results, recall, recall_corpus, recall_agree, run, seed, static_checks, stats, transports) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
-| Fixed schema | `supabase/{config.jsonc,migrations/,tests/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
-| Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
+| Fixed schema | `supabase/{config.jsonc,migrations/,tests/,functions/search/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
+| Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py`; F11's `flaw.py`; F04's twin is `supabase/functions/search` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | `baselines/` (`run.py`, `run_splinter.py`, `run_rlsgrid.py`, `run_supashield.py`, `grid.py`, `common.py`, `pins.json`, `mapping.json`, `rlsgrid.toml`, `policy.yaml`, `overlay.sql`, `requirements-rlsgrid.txt`, `node/`); decision in `docs/decision-wk5.md` | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
 | Docs | `docs/flaws.md`, `docs/repro.md`, `docs/repro/`, `docs/methodology.md` | + `repro.md`, `decision-wk5.md`, `methodology.md`, `limits.md`, `writeup.md` | weeks 1–9 |
@@ -138,7 +138,7 @@ tenant AND (owner OR shared group).
 A composite foreign key `(document_id, tenant_id)` rejects a section whose tenant differs from
 its document, for every role.
 
-Retrieval contract: `match_sections(query_embedding vector(384), query_text text, k int)`,
+Retrieval contract: `match_sections(query_embedding vector(384), query_text text, match_count int default 5)`,
 SECURITY INVOKER, hybrid HNSW + full-text with reciprocal rank fusion, declared with
 `SET hnsw.iterative_scan = relaxed_order`. Returns chunk IDs, scores, content.
 
@@ -152,14 +152,14 @@ Headline set F01–F12; extended set X01–X04 is kept from v0.1 and reported se
 | F01 | LR-01 | search RPC is SECURITY DEFINER | RPC | have (`leakyrag/`) |
 | F02 | LR-02 | search view without security_invoker | View | have (`leakyrag/`) |
 | F03 | LR-07 | API role owns tables, RLS not forced | Direct SQL | have (`leakyrag/`) |
-| F04 | — | Edge Function uses service key, trusts body tenant_id | Edge Function | have (`leakyrag/`; Supabase stack) |
+| F04 | — | Edge Function uses service key, trusts body tenant_id | Edge Function | have (`leakyrag/`; edge transport on the Supabase stack, leak bound) |
 | F05 | LR-09 | session-level SET of tenant on pooled connection | Pooler | have (`leakyrag/`; app pool; leaks through Supavisor with one server connection, `default_pool_size` 0 (1 allows a second backend), larger pools not tested) |
 | F06 | LR-05 | policy reads raw_user_meta_data | Any | have (`leakyrag/`; `user_metadata`; recheck on real auth) |
 | F07 | LR-10 | isolation only via caller-supplied metadata filter | RPC | have (`leakyrag/`; two forms) |
 | F08 | — | full-text branch in a definer function | Hybrid RPC | have (`leakyrag/`) |
 | F09 | — | chunk of tenant A points at tenant B document (composite foreign key missing) | Ingest | have (`leakyrag/`) |
 | F10 | — | group ACL matched by name without tenant | Any | have (`leakyrag/`) |
-| F11 | — | context builder re-fetches docs with service key | LLM context | have (`leakyrag/`) |
+| F11 | — | context builder re-fetches docs with service key | LLM context | have (`leakyrag/`; probed through the app's real answer step) |
 | F12 | — | low-recall "fix": search switched to definer | RPC | have (`leakyrag/`; same mechanism as F01) |
 | X01 | LR-03 | policy ignores revocation | Any | have (`leakyrag/`) |
 | X02 | LR-04 | group/private document ACL ignored | Any | have (`leakyrag/`) |
@@ -242,7 +242,8 @@ Update this line at the start of each phase, together with the §5 "Now" column:
 `PHASE: 7 — Edge Function + answer-context probes; recall study. Exit: make bench and make recall produce committed results; two make recall runs agree within the stated tolerance.`
 
 Week 7a (recall study): the study and its results are committed: `results/2026-12-17-69b2468/` (10 calibration builds, `calibration/tolerance.csv` and `gate.csv`), attempt 1 in `results/2026-12-17-69b2468-attempt1/`, the pre-registered confirmation in `results/2026-12-17-893a4ea-confirm/`. The agreement exit is NOT MET: the confirmation pair disagreed in large/partial_literal ([runC](results/2026-12-17-893a4ea-confirm/runC/recall.csv) 0.9830 vs [runD](results/2026-12-17-893a4ea-confirm/runD/recall.csv) 0.9495, tolerance 0.0291 in [tolerance.csv](results/2026-12-17-69b2468/calibration/tolerance.csv)), and the attempt 2 "agree" is post hoc (spec D9 and D10 were set after seeing data; see `docs/methodology.md` §5). The recall gate fails on the shipped setting ([gate.csv](results/2026-12-17-69b2468/calibration/gate.csv)); `make recall` exits 2. Agreement is to be redesigned in a later week to compare means over several builds per run.
-Next: week 7b, Edge Function + answer-context probes; write its plan in `docs/superpowers/plans/` first.
+Week 7b (Edge Function + answer-context probes): `make lint`, `make test`, `make bench`, `make probe TARGET=fixed`, `make leakyrag-selftest` and `make leakyrag-stack STACK_SET=all` all exit 0. Results: `results/2026-12-17-73902bf/`. Fixed app `context` path: 0 leaks, N = 300 ([fixed.md](results/2026-12-17-73902bf/fixed.md)); `edge:search` on the fixed function: 0 leaks, N = 300 ([stack/tx/fixed.md](results/2026-12-17-73902bf/stack/tx/fixed.md)); F04 leaks ([F04.md](results/2026-12-17-73902bf/stack/tx/F04.md)); F04-twin clean ([F04-twin.md](results/2026-12-17-73902bf/stack/tx/F04-twin.md)). Limit: the `server` identity's context probe checks `match_sections` row ids only.
+Next: week 8, GitHub Action, SARIF 2.1.0, pgTAP replay emitter, Markdown report; README limits; `SECURITY.md`. Write its plan in `docs/superpowers/plans/` first.
 
 Kill point (week 5): if baselines miss <= 2 of the 13 database-layer flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).

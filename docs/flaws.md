@@ -33,10 +33,15 @@ forms and 16 twins. F06 and F07 have two forms each. No flaw was dropped.
   the same defect, not a separate probed path.
 - **F10**: a policy that has both a cross-tenant flaw and a metadata flaw reports only F-CROSS-TENANT. The
   run still exits 1.
-- **F11** is judged on the `context` path. That path is a model of the app's answer step, written in
-  `rlsproof/`, and it looks only for canary sections in the assembled text. A layout test reads the source of
-  `app/answer.py` and fails if it queries the database or names the service role.
-- **F04** is checked only on a real Supabase stack (`make leakyrag-stack`), as one signed-in user (B).
+- **F11** is judged on the `context` path. For the signed-in identities it runs the fixed app's real answer
+  step (`app.retrieve.retrieve` and `app.answer.context`) and looks for canary sections in the assembled text;
+  the flawed service-key builder is `leakyrag/flaws/F11_context_service_key/flaw.py`. The `server` identity is
+  weaker: its context probe runs `match_sections` directly on the app's login connection and checks returned
+  row ids only, so it does not run the answer step or scan assembled text. The fixed app's `context` row:
+  0 leaks, N = 300 ([fixed.md](../results/2026-12-17-73902bf/fixed.md)). F11 leaks ([F11.md](../results/2026-12-17-73902bf/F11.md)).
+- **F04** is checked on a real Supabase stack (`make leakyrag-stack`) through the `edge` transport, as the
+  anonymous caller and the signed-in identities. The fixed function `supabase/functions/search` is its twin:
+  0 leaks in N = 300 ([fixed.md](../results/2026-12-17-73902bf/stack/tx/fixed.md)); F04 leaks ([F04.md](../results/2026-12-17-73902bf/stack/tx/F04.md)).
 
 ## Self-test expectation per form (from `leakyrag/manifest.json`)
 
