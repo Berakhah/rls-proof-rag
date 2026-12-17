@@ -22,7 +22,7 @@
 - An error message from an HTTP reply carries status and code only, never the body (it could carry a key).
 - ruff clean; `mypy --strict` clean on `rlsproof/`. Type-hint everything.
 - Commits as the user, conventional messages, no co-author line.
-- **Start condition:** week 7a has merged into `main` and this branch is rebased onto it. Do not run any command that touches Postgres or Docker while the week 7a calibration job is running.
+- **Start condition:** met. Week 7a is merged into `feat/week-6-discover-probes` (028d934) and this branch is rebased onto it. Weeks 6 and 7a are not in `main` yet; this branch merges back into `feat/week-6-discover-probes`.
 
 ## File map
 
