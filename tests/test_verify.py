@@ -32,11 +32,13 @@ def test_recall_csv_matching_its_raw_rows_passes(tmp_path):
 
 def test_one_changed_cell_is_drift_and_names_the_cell(tmp_path):
     f = _recall_folder(tmp_path)
-    text = (f / "recall.csv").read_text(encoding="utf-8").replace("0.9", "0.8", 1)
-    (f / "recall.csv").write_text(text, encoding="utf-8")
+    cells = R.read_csv(f / "recall.csv")
+    (cell,) = [c for c in cells if c["setting"] == "ef40"]
+    cell["mean_recall"] = 0.123
+    R.write_csv(f / "recall.csv", cells)
     rep = V.Report()
     V.check_recall(f, rep)
-    assert rep.drift and "tiny/" in rep.drift[0]
+    assert len(rep.drift) == 1 and rep.drift[0].split(": ", 1)[1].startswith("tiny/ef40 mean_recall 0.123 ")
 
 
 def test_recall_csv_without_raw_rows_is_not_checkable_not_passed(tmp_path):
@@ -128,7 +130,7 @@ def test_edited_tolerance_is_drift(tmp_path):
     tol.write_text(head + "\n" + ",".join(cols) + "\n", encoding="utf-8")
     rep = V.Report()
     V.check_tolerance(tol, rep)
-    assert any("tolerance" in d for d in rep.drift)
+    assert [d.split(": ", 1)[1].split(" '")[0] for d in rep.drift] == ["tiny/iterative tolerance"]
 
 
 def test_edited_gate_count_is_drift(tmp_path):
@@ -241,8 +243,7 @@ def test_unparsed_placeholder_is_an_error(tmp_path, src):
         V.render_text(src, root / "docs" / "w.md", root)
 
 
-def test_pooled_tolerance_from_builds_txt(tmp_path, monkeypatch):
-    monkeypatch.setattr(V, "ROOT", tmp_path)
+def test_pooled_tolerance_from_builds_txt(tmp_path):
     tol = _cal_folder(tmp_path)
     builds = [tol.parent / f"run{i}" for i in (1, 2, 3)]
     pooled = tmp_path / "agree"
@@ -252,15 +253,225 @@ def test_pooled_tolerance_from_builds_txt(tmp_path, monkeypatch):
     runs = [R.read_csv(b / "recall.csv") for b in builds]
     A.write_tolerance(pooled / "tolerance.csv", A.calibrate(runs, builds=5))
     rep = V.Report()
-    V.check_tolerance(pooled / "tolerance.csv", rep)
-    assert rep.drift == []
+    V.check_tolerance(pooled / "tolerance.csv", rep, tmp_path)   # builds.txt resolved against root (C9)
+    assert rep.drift == [] and rep.not_checkable == []
     text = (pooled / "tolerance.csv").read_text(encoding="utf-8").replace(",5\n", ",1\n")
     (pooled / "tolerance.csv").write_text(text, encoding="utf-8")
     rep = V.Report()
-    V.check_tolerance(pooled / "tolerance.csv", rep)
+    V.check_tolerance(pooled / "tolerance.csv", rep, tmp_path)
     assert rep.drift
 
 
 def test_json_selector_with_bracketed_key(tmp_path):
     (tmp_path / "r.json").write_text(json.dumps({"per_cell": {"rpc:a.b@sql": {"n": 300}}}), encoding="utf-8")
     assert V.resolve(tmp_path, "r.json", "per_cell[rpc:a.b@sql].n", "") == 300
+
+
+# --- final review fixes (C1-C10) ---
+
+def _rewrite_csv(path: Path, header: list[str], rows: list[dict]) -> None:
+    import csv
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=header, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _read(path: Path) -> list[dict]:
+    import csv
+    with path.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def test_tolerance_with_an_extra_column_is_drift(tmp_path):
+    tol = _cal_folder(tmp_path)
+    rows = _read(tol)
+    _rewrite_csv(tol, [*rows[0], "note"], [{**r, "note": "x"} for r in rows])
+    rep = V.Report()
+    V.check_tolerance(tol, rep)
+    assert any("note" in d for d in rep.drift)
+
+
+def test_tolerance_missing_a_column_is_drift(tmp_path):
+    tol = _cal_folder(tmp_path)
+    rows = _read(tol)
+    _rewrite_csv(tol, [c for c in rows[0] if c != "sd"], rows)
+    rep = V.Report()
+    V.check_tolerance(tol, rep)
+    assert any("sd" in d for d in rep.drift)
+
+
+def test_legacy_tolerance_without_builds_column_passes_when_builds_is_1(tmp_path):
+    tol = _cal_folder(tmp_path)
+    rows = _read(tol)
+    _rewrite_csv(tol, [c for c in rows[0] if c != "builds"], rows)
+    rep = V.Report()
+    V.check_tolerance(tol, rep)
+    assert rep.drift == []
+
+
+def test_duplicate_row_in_tolerance_is_drift(tmp_path):
+    tol = _cal_folder(tmp_path)
+    rows = _read(tol)
+    _rewrite_csv(tol, list(rows[0]), rows + rows)
+    rep = V.Report()
+    V.check_tolerance(tol, rep)
+    assert any("more than once" in d for d in rep.drift)
+
+
+def test_duplicate_row_in_recall_csv_is_drift(tmp_path):
+    f = _recall_folder(tmp_path)
+    cells = R.read_csv(f / "recall.csv")
+    R.write_csv(f / "recall.csv", cells + cells[:1])
+    rep = V.Report()
+    V.check_recall(f, rep)
+    assert any("more than once" in d for d in rep.drift)
+
+
+def test_duplicate_markdown_table_row_is_drift(tmp_path):
+    j = _bound_folder(tmp_path)
+    md = j.with_suffix(".md")
+    lines = md.read_text(encoding="utf-8").splitlines()
+    md.write_text("\n".join([*lines, lines[-1]]) + "\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert any("more than once" in d for d in rep.drift)
+
+
+def test_extra_markdown_table_row_is_drift(tmp_path):
+    j = _bound_folder(tmp_path)
+    md = j.with_suffix(".md")
+    md.write_text(md.read_text(encoding="utf-8")
+                  + "| view:public.x | sql | probed | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 95.00% |\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert any("view:public.x@sql" in d for d in rep.drift)
+
+
+def test_empty_per_cell_is_not_checkable(tmp_path):
+    (tmp_path / "fixed.json").write_text(json.dumps({"variant": "fixed", "leak_bound": {"per_cell": {}}}),
+                                         encoding="utf-8")
+    (tmp_path / "fixed.md").write_text("", encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(tmp_path / "fixed.json", rep)
+    assert rep.checked == [] and "empty" in rep.not_checkable[0]
+
+
+@pytest.mark.parametrize("which", ["recall.csv", "recall.jsonl"])
+def test_empty_recall_file_is_not_checkable(tmp_path, which):
+    f = _recall_folder(tmp_path)
+    if which == "recall.csv":
+        R.write_csv(f / "recall.csv", [])
+    else:
+        (f / "recall.jsonl").write_text("", encoding="utf-8")
+    rep = V.Report()
+    V.check_recall(f, rep)
+    assert rep.checked == [] and "no rows" in rep.not_checkable[0]
+
+
+def test_report_json_without_its_markdown_is_drift(tmp_path):
+    j = _bound_folder(tmp_path)
+    j.with_suffix(".md").unlink()
+    assert V._is_report(j)
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert any(d.endswith("fixed.md missing") for d in rep.drift)
+
+
+def _agree_folder(tmp_path: Path) -> Path:
+    """A calibration (3 build folders, builds.txt) and a compared pair of runs with 2 builds each."""
+    cal = _cal_folder(tmp_path).parent
+    agree = tmp_path / "agree"
+    agree.mkdir()
+    (agree / "builds.txt").write_text("".join(f"calibration/run{i}\n" for i in (1, 2, 3)), encoding="utf-8")
+    runs = [R.read_csv(cal / f"run{i}" / "recall.csv") for i in (1, 2, 3)]
+    A.write_tolerance(agree / "tolerance.csv", A.calibrate(runs, builds=2))
+    A.write_gate(agree / "gate.csv", A.gate_counts(runs))
+    for run, mean in (("runA", 0.95), ("runB", 0.96)):
+        for b in (1, 2):
+            d = agree / run / f"build{b}"
+            d.mkdir(parents=True)
+            R.write_csv(d / "recall.csv", [{**dict.fromkeys(R.CSV_FIELDS, 0.0), "tenant": "tiny", "rows": 197,
+                        "setting": "iterative", "queries": 200, "mean_recall": mean, "full_lo": 0.95,
+                        "index_used": "", "gated": "yes"}])
+    lines, _ = A.compare_lines(agree / "tolerance.csv", agree / "runA", agree / "runB", 2, tmp_path)
+    (agree / "compare.txt").write_text("".join(x + "\n" for x in lines), encoding="utf-8")
+    return agree / "tolerance.csv"
+
+
+def test_compare_txt_matching_its_runs_passes(tmp_path):
+    tol = _agree_folder(tmp_path)
+    rep = V.Report()
+    V.check_tolerance(tol, rep, tmp_path)
+    assert rep.drift == [] and rep.not_checkable == []
+    assert any(c.endswith("agree/compare.txt") for c in rep.checked)
+
+
+def test_edited_compare_txt_is_drift(tmp_path):
+    tol = _agree_folder(tmp_path)
+    cmp_txt = tol.parent / "compare.txt"
+    cmp_txt.write_text(cmp_txt.read_text(encoding="utf-8").replace("agree", "disagree: 1 problem(s)"),
+                       encoding="utf-8")
+    rep = V.Report()
+    V.check_tolerance(tol, rep, tmp_path)
+    assert any("compare.txt" in d for d in rep.drift)
+
+
+def test_compare_txt_with_three_run_folders_is_not_checkable(tmp_path):
+    tol = _agree_folder(tmp_path)
+    (tol.parent / "runC" / "build1").mkdir(parents=True)
+    rep = V.Report()
+    V.check_tolerance(tol, rep, tmp_path)
+    assert any("compare.txt" in n for n in rep.not_checkable)
+
+
+def test_cited_results_file_not_recomputed_is_not_checkable(tmp_path):
+    root = _root(tmp_path)
+    (root / "results" / "r" / "grid.csv").write_text("tool,caught\nx,3\n", encoding="utf-8")
+    (root / "results" / "legacy-v0.1").mkdir()
+    (root / "results" / "legacy-v0.1" / "README.md").write_text("", encoding="utf-8")
+    (root / "docs" / "w.src.md").write_text("{{results/r/grid.csv | tool=x | caught | d}}", encoding="utf-8")
+    V.render_all(root, write=True)
+    rep = V.check_all(root)
+    assert any("results/r/grid.csv" in n and "cited by docs, not recomputed" in n for n in rep.not_checkable)
+
+
+def test_charts_with_missing_source_but_committed_svg_raise(tmp_path):
+    (tmp_path / "docs" / "charts").mkdir(parents=True)
+    (tmp_path / "docs" / "charts" / "recall-full-rate.svg").write_text("<svg/>", encoding="utf-8")
+    with pytest.raises(ValueError, match="recall.csv"):
+        V.render_charts(tmp_path)
+
+
+def test_committed_svg_not_produced_by_render_is_drift(tmp_path):
+    (tmp_path / V.RECALL_SRC).parent.mkdir(parents=True)
+    R.write_csv(tmp_path / V.RECALL_SRC, [{**dict.fromkeys(R.CSV_FIELDS, 0.5), "tenant": "tiny", "rows": 1,
+                "setting": "iterative", "queries": 200, "index_used": "", "gated": "yes"}])
+    (tmp_path / V.COVERAGE_SRC).parent.mkdir(parents=True)
+    (tmp_path / V.COVERAGE_SRC).write_text("form,tool,cell\nF01,splinter,caught\n", encoding="utf-8")
+    V.render_all(tmp_path, write=True)
+    (tmp_path / "docs" / "charts" / "old.svg").write_text("<svg/>", encoding="utf-8")
+    rep = V.Report()
+    V.check_docs(tmp_path, rep)
+    assert any("old.svg" in d and "not produced by render" in d for d in rep.drift)
+
+
+@pytest.mark.parametrize("value", [None, {"a": 1}, [1]])
+def test_json_placeholder_value_must_be_a_scalar(tmp_path, value):
+    (tmp_path / "r.json").write_text(json.dumps({"v": value}), encoding="utf-8")
+    with pytest.raises(ValueError):
+        V.resolve(tmp_path, "r.json", "v", "")
+
+
+def test_json_placeholder_with_a_column_is_an_error(tmp_path):
+    (tmp_path / "r.json").write_text(json.dumps({"v": 1}), encoding="utf-8")
+    with pytest.raises(ValueError, match="column"):
+        V.resolve(tmp_path, "r.json", "v", "n")
+
+
+def test_docs_under_a_superpowers_parent_folder_are_still_found(tmp_path):
+    root = tmp_path / "superpowers" / "repo"
+    (root / "docs" / "superpowers").mkdir(parents=True)
+    (root / "docs" / "a.md").write_text("", encoding="utf-8")
+    (root / "docs" / "superpowers" / "b.md").write_text("", encoding="utf-8")
+    assert [p.name for p in V._docs(root)] == ["a.md"]
