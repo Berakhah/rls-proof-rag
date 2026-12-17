@@ -191,7 +191,8 @@ def resolve(root: Path, path: str, selector: str, column: str) -> Any:
             raise ValueError(f"{path}: no column {column!r}")
         return rows[0][column]
     value: Any = json.loads(src.read_text(encoding="utf-8"))
-    for part in selector.split("."):
+    for bracket, plain in re.findall(r"\[([^\]]+)\]|([^.\[\]]+)", selector):
+        part = bracket or plain
         value = value[int(part)] if isinstance(value, list) else value[part]
     return value
 

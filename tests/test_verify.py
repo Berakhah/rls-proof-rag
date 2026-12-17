@@ -259,3 +259,8 @@ def test_pooled_tolerance_from_builds_txt(tmp_path, monkeypatch):
     rep = V.Report()
     V.check_tolerance(pooled / "tolerance.csv", rep)
     assert rep.drift
+
+
+def test_json_selector_with_bracketed_key(tmp_path):
+    (tmp_path / "r.json").write_text(json.dumps({"per_cell": {"rpc:a.b@sql": {"n": 300}}}), encoding="utf-8")
+    assert V.resolve(tmp_path, "r.json", "per_cell[rpc:a.b@sql].n", "") == 300
