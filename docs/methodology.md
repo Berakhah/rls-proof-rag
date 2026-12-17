@@ -70,9 +70,20 @@ The only intended source of difference is the HNSW build. Both runs use the same
 
 - Why 4 × SD: the difference of two fresh runs has SD of about 1.41 × SD, so 4 × SD is about 2.8 sigma of that difference. Under a normal model this falsely reports a disagreement about 0.5% of the time per cell. Using the range of five runs instead would do so about 10% of the time.
 - Why the floor: a cell whose runs are identical has SD 0. One chunk hit moves the mean by `1 / (10 × queries)`, so a smaller tolerance would fail on a single hit.
-- Why K = 10: a first attempt with K = 5 failed. In small/iterative the two runs gave 0.963 and 0.980 against a tolerance of 0.0147, and that run sat about 5 SD below the five-build mean ([recall.csv](../results/2026-12-17-69b2468-attempt1/recall.csv), [rerun/recall.csv](../results/2026-12-17-69b2468-attempt1/rerun/recall.csv), [calibration/tolerance.csv](../results/2026-12-17-69b2468-attempt1/calibration/tolerance.csv)). Five builds estimate the SD too roughly. A second attempt with K = 10 agreed in every cell.
+- Why K = 10: a first attempt with K = 5 failed. In small/iterative the two runs gave 0.963 and 0.980 against a tolerance of 0.0147, and that run sat about 5 SD below the five-build mean ([recall.csv](../results/2026-12-17-69b2468-attempt1/recall.csv), [rerun/recall.csv](../results/2026-12-17-69b2468-attempt1/rerun/recall.csv), [calibration/tolerance.csv](../results/2026-12-17-69b2468-attempt1/calibration/tolerance.csv)). Five builds estimate the SD too roughly. A second attempt with K = 10 agreed in every cell, but see the history below: that pass is post hoc.
 
 The calibration runs are separate from the two runs that are compared.
+
+**Tolerance range.** "Agree" is not tight. In the K = 10 [tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv) the smallest tolerance is the floor, 0.0005 (cells whose 10 builds were identical, such as small/partial_literal). The smallest above the floor is 0.0024 (tiny/ef40). The largest is 0.0509 (large/ef40 and large/partial_rls), about 5 points of recall.
+
+**History, and the exit is not met.** The rule changed twice after seeing data.
+
+1. The first rule (spec D2) used the bootstrap half-width. Two rebuilds at c6c68e6 differed by up to about 2 points (large/iterative 0.987 vs 0.968; [recall.csv](../results/2026-12-17-c6c68e6/recall.csv), [rerun/recall.csv](../results/2026-12-17-c6c68e6/rerun/recall.csv)). After seeing this, the rule became D9: 4 × SD over calibration builds, and the gate verdict must match.
+2. Attempt 1 (K = 5) failed in small/iterative, as above.
+3. Attempt 2 (K = 10): every cell's recall agreed, but the gate verdict for large differed (run A fail, run B pass), so the pair failed D9. After seeing this, D10 removed the gate-match clause. So the attempt 2 "agree" is post hoc.
+4. A pre-registered confirmation then froze the rule as D9 + D10, with the attempt 2 tolerances, and made two new runs ([runC](../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [runD](../results/2026-12-17-893a4ea-confirm/runD/recall.csv)). `compare` exited 1: large/partial_literal gave 0.9830 vs 0.9495, a difference of 0.0335 against a tolerance of 0.0291 ([tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv)). The other 15 of the 16 cells agreed.
+
+So the week 7a exit, "two `make recall` runs agree within the stated tolerance", is not met. One HNSW build's recall varies more than the calibration builds predict. A later week will redesign agreement so that each run compares a mean over several builds.
 
 **Gate as a pass count.** An HNSW build is random, so the gate verdict can change from one build to the next. In the second attempt the large tenant passed the 0.90 floor in 4 of 12 builds (the 10 calibration builds plus the 2 fresh ones), the small tenant in 1 of 12, and the tiny tenant in 0 of 12 ([calibration/gate.csv](../results/2026-12-17-69b2468/calibration/gate.csv), [run A](../results/2026-12-17-69b2468/recall.csv), [run B](../results/2026-12-17-69b2468/rerun/recall.csv)). So `calibrate` also writes `gate.csv` next to the tolerance file, with the columns `tenant,builds,passes`. `compare` prints, for each tenant, the gate result of run A and run B and the pass count. A tenant is marked `unstable` when A and B differ, or when some but not all of the calibration builds pass. The pass count `compare` prints ("calibration builds passing") covers only the 10 calibration builds: large 3/10, small 1/10, tiny 0/10 in `gate.csv`. The totals of 4, 1 and 0 of 12 above add the 2 fresh builds, runs A and B. A gate difference alone does not make `compare` exit 1.
 
@@ -89,6 +100,15 @@ uv run python -m rlsproof.recall_agree compare --tolerance results/<date>-<sha>/
 ```
 
 `calibrate` needs at least 3 runs with the same cells and query counts. `compare` needs `gate.csv` next to the tolerance file. It exits 0 when the cells agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows, a cell in a run but not in the tolerance file or the other way round, a query count that differs from the tolerance file, a missing or malformed `gate.csv`, a `gate.csv` whose tenants differ from the runs' gated tenants, or whose `builds` differ from the `runs` column of the tolerance file). `calibrate` also exits 4 for runs with no cells or the same run directory given twice.
+
+**CI.** In CI, the step "Full bench, and gate with recall" accepts exit 2 from the recall run and prints a warning. The gate fails on the shipped setting in most builds (see above), which is known. Any other non-zero exit (leak 1, invalid probes 3, crash 4) still fails the step. The step calls `rlsproof.run` directly, not `make recall`, because GNU make turns every recipe failure into exit 2.
+
+**Latency limits.** Latency is client wall time. It is not comparable across cells.
+
+- Cell order and cache state differ between cells. For example, `partial_rls` runs the same plan as `ef40` (the partial index is not used) but is slower in run A of [recall.csv](../results/2026-12-17-69b2468/recall.csv): large p50 2.39 ms vs 1.29 ms, small 2.45 ms vs 1.68 ms, tiny 2.51 ms vs 1.44 ms.
+- psycopg prepares a statement on the server after 5 executions of the same query text. So planning time is not in the timings.
+- The warm-up pass does not fully warm the cache. The `EXPLAIN (ANALYZE, BUFFERS)` plans still show reads from outside shared buffers; for example [explain/tiny.txt](../results/2026-12-17-69b2468/explain/tiny.txt) shows `shared hit=4945 read=887`.
+- Latency is not an input to the gate or to agreement.
 
 ## 6. Limits
 

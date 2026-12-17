@@ -26,8 +26,8 @@ Two runs of `make recall` must agree within a stated tolerance.
 | D6 | Exit precedence: crash 4 > leak 1 > invalid 3 > recall 2 > clean 0. Argparse usage errors move from 2 to 4 | Keeps today's order (leak above invalid) and gives exit 2 one meaning (week 3 known limit) |
 | D7 | 40,000 rows (tiny tenant about 200 rows), at least 200 queries per tenant | With fewer than about 100 tenant rows recall@10 says little; 200 queries is the CLAUDE.md §8 floor |
 | D8 | ef40, ef200 and the partial cells set hnsw.iterative_scan = off; the server default is recorded in meta | Found in the exit run: pgvector 1.0.0 defaults to iterative_scan = strict_order, so 'ef_search only' cells must turn it off explicitly |
-| D9 | Agreement tolerance per cell = max(4 × SD of mean recall@10 over K = 10 calibration runs, one chunk hit); replaces D2's bootstrap half-width | Exit run: two rebuilds differed by up to about 2 points, more than the bootstrap half-width, which measures query sampling, not the HNSW build. Chosen by the user. K history: attempt 1 used K=5 and failed (small/iterative 0.963 vs 0.980 against tolerance 0.0147; that run sat about 5 SD below the 5-build mean; files: [recall.csv](../../../results/2026-12-17-69b2468-attempt1/recall.csv), [rerun/recall.csv](../../../results/2026-12-17-69b2468-attempt1/rerun/recall.csv), [calibration/tolerance.csv](../../../results/2026-12-17-69b2468-attempt1/calibration/tolerance.csv)); attempt 2 used K=10 and every cell agreed. |
-| D10 | Gate reported as pass count over the K calibration builds plus the 2 fresh builds; unstable when builds disagree; D9's gate-match clause superseded | In attempt 2 the gate flipped for large (large passed in 4 of 12 builds, small in 1 of 12, tiny in 0 of 12; files: [calibration/gate.csv](../../../results/2026-12-17-69b2468/calibration/gate.csv), [run A](../../../results/2026-12-17-69b2468/recall.csv), [run B](../../../results/2026-12-17-69b2468/rerun/recall.csv)). An HNSW build is random, so one verdict is not a property of the setting. Chosen by the user. compare's "calibration builds passing" count covers only the 10 calibration builds (large 3/10, small 1/10, tiny 0/10 in gate.csv); the 12-build totals above add the 2 fresh builds, runs A and B. |
+| D9 | Agreement tolerance per cell = max(4 × SD of mean recall@10 over K = 10 calibration runs, one chunk hit); replaces D2's bootstrap half-width | Set after seeing the c6c68e6 runs: two rebuilds differed by up to about 2 points (large/iterative 0.987 vs 0.968; [recall.csv](../../../results/2026-12-17-c6c68e6/recall.csv), [rerun/recall.csv](../../../results/2026-12-17-c6c68e6/rerun/recall.csv)), more than the bootstrap half-width, which measures query sampling, not the HNSW build. Chosen by the user. K history: attempt 1 used K=5 and failed (small/iterative 0.963 vs 0.980 against tolerance 0.0147; that run sat about 5 SD below the 5-build mean; files: [recall.csv](../../../results/2026-12-17-69b2468-attempt1/recall.csv), [rerun/recall.csv](../../../results/2026-12-17-69b2468-attempt1/rerun/recall.csv), [calibration/tolerance.csv](../../../results/2026-12-17-69b2468-attempt1/calibration/tolerance.csv)); attempt 2 used K=10 and every cell agreed, but the pair failed this rule's gate-match clause (see D10 and Outcome). |
+| D10 | Gate reported as pass count over the K calibration builds plus the 2 fresh builds; unstable when builds disagree; D9's gate-match clause superseded | Set after seeing the attempt 2 pair, which failed D9 only because the gate verdict differed, so the attempt 2 "agree" is post hoc. In attempt 2 the gate flipped for large (large passed in 4 of 12 builds, small in 1 of 12, tiny in 0 of 12; files: [calibration/gate.csv](../../../results/2026-12-17-69b2468/calibration/gate.csv), [run A](../../../results/2026-12-17-69b2468/recall.csv), [run B](../../../results/2026-12-17-69b2468/rerun/recall.csv)). An HNSW build is random, so one verdict is not a property of the setting. Chosen by the user. compare's "calibration builds passing" count covers only the 10 calibration builds (large 3/10, small 1/10, tiny 0/10 in gate.csv); the 12-build totals above add the 2 fresh builds, runs A and B. |
 
 ## Data
 
@@ -39,7 +39,8 @@ Two runs of `make recall` must agree within a stated tolerance.
 - `build_corpus(seed, n_rows, n_queries) -> Corpus` is a pure function: same seed, same texts.
   `corpus_hash(corpus)` is a sha256 over the texts.
 - Vectors come from `app.embed.embed` and are cached at
-  `.cache/recall/vectors-<seed>-<n_rows>-<n_queries>-<corpus_hash[:12]>.npy`. A cache file
+  `.cache/recall/vectors-<embedder>-<seed>-<n_rows>-<n_queries>-<corpus_hash[:12]>.npy`
+  (`<embedder>` is `RAG_EMBEDDER`, default `fastembed`). A cache file
   whose name does not match the corpus hash is never read. The vectors file's sha256 goes in
   `env.json`. CI caches `.cache/recall` next to the model cache.
 - pytest uses `RAG_EMBEDDER=hashing` and a small size; only `make recall` uses the real model
@@ -62,7 +63,7 @@ Every query runs as the tenant's own user (`as_caller`), through `match_sections
 | `partial_rls` | partial HNSW index per bench tenant exists; query as above |
 | `partial_literal` | same index; query `document_sections` directly with `tenant_id = <t>` added, ordered by distance, limit 10, still as the tenant's user |
 
-The partial indexes are created after the four non-partial cells have run, so they cannot
+The partial indexes are created after the three non-partial settings and the unfiltered reference have run, so they cannot
 change those cells' plans. For both partial cells, `EXPLAIN` of one query per tenant records
 `index_used` (the partial index name appears in the plan).
 
@@ -114,8 +115,9 @@ Wilson bound for full recall below 0.90. Non-empty means exit 2, unless a higher
 - `explain/<tenant>.txt`: full EXPLAIN (ANALYZE, BUFFERS) plans.
 - `fixed.md`: the recall section is rebuilt from `recall.csv`, plus the EXPLAIN summary,
   the short-result rates and the gate verdict.
-- `env.json`: gains `recall: {corpus_seed, corpus_sha256, vectors_sha256, rows, queries_per_tenant,
-  bootstrap_seed, bootstrap_resamples}`. `SEEDS` gains `bootstrap`. `SCHEMA_VERSION` goes to 4.
+- `env.json`: gains `recall: {corpus_seed, corpus_sha256, vectors_sha256, embedder, rows,
+  queries_per_tenant, timed_passes, bootstrap_seed, bootstrap_resamples,
+  pgvector_default_iterative_scan}`. `SEEDS` gains `bootstrap`. `SCHEMA_VERSION` goes to 4.
 
 **Agreement.** `python -m rlsproof.recall_agree calibrate --out <tolerance.csv> <run> <run> <run> [...]`
 reads `recall.csv` from K >= 3 calibration runs (the exit uses 10). For each tenant × setting cell,
@@ -170,6 +172,34 @@ covered, CLAUDE.md §4, §5 and §12.
 
 Reviewers (CLAUDE.md §11, recall row): `ecc:python-reviewer`, `ecc:performance-optimizer`, plus
 `ecc:silent-failure-hunter` on the gate and exit-code paths.
+
+## Outcome
+
+The study ran and its results are committed. Exit item 3 is **not met**.
+
+- Attempt 1, K = 5 calibration builds ([folder](../../../results/2026-12-17-69b2468-attempt1/)): the pair failed
+  agreement in small/iterative (0.963 vs 0.980 against a tolerance of 0.0147;
+  [recall.csv](../../../results/2026-12-17-69b2468-attempt1/recall.csv),
+  [rerun/recall.csv](../../../results/2026-12-17-69b2468-attempt1/rerun/recall.csv),
+  [tolerance.csv](../../../results/2026-12-17-69b2468-attempt1/calibration/tolerance.csv)).
+- Attempt 2, K = 10 calibration builds ([tolerance.csv](../../../results/2026-12-17-69b2468/calibration/tolerance.csv),
+  [gate.csv](../../../results/2026-12-17-69b2468/calibration/gate.csv), [run A](../../../results/2026-12-17-69b2468/recall.csv),
+  [run B](../../../results/2026-12-17-69b2468/rerun/recall.csv)): every cell's recall agreed. The pair still failed
+  D9, the rule in force then, because the gate verdict for large differed (A fail, B pass).
+  D10 was written after seeing this pair and removed the gate-match clause. So the attempt 2
+  "agree" is post hoc.
+- Pre-registered confirmation: the rule was frozen as D9 + D10, with the attempt 2 tolerances, before
+  two new runs ([runC](../../../results/2026-12-17-893a4ea-confirm/runC/recall.csv),
+  [runD](../../../results/2026-12-17-893a4ea-confirm/runD/recall.csv)). `compare` exited 1: large/partial_literal
+  gave 0.9830 vs 0.9495, a difference of 0.0335 against a tolerance of 0.0291. The other 15 of the
+  16 cells agreed.
+- The rule changed twice after seeing data: D2 to D9 after the
+  [c6c68e6 runs](../../../results/2026-12-17-c6c68e6/), then D9 to D10 after attempt 2.
+- The recall gate fails on the shipped setting: in the 10 calibration builds, large passed 3 times,
+  small once and tiny never ([gate.csv](../../../results/2026-12-17-69b2468/calibration/gate.csv)).
+
+Conclusion: one HNSW build's recall varies more than the calibration builds predict. A later
+week will redesign agreement so it compares means over several builds per run.
 
 ## Out of scope
 
