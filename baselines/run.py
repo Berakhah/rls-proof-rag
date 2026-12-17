@@ -25,9 +25,9 @@ from baselines import grid, run_rlsgrid, run_splinter, run_supashield
 from baselines.common import ToolResult
 from leakyrag import manifest as M
 from leakyrag import stack
+from leakyrag.stack import prepare
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_INVALID
-from rlsproof.seed import delete_document, seed
 
 HERE = ROOT / "baselines"
 VENV = ROOT / ".cache" / "baselines" / "rlsgrid"
@@ -46,14 +46,6 @@ def install() -> None:
     if not SUPASHIELD.exists():
         npm = "npm.cmd" if sys.platform == "win32" else "npm"
         subprocess.run([npm, "ci"], cwd=HERE / "node", check=True)
-
-
-def prepare(work: Path, dsn: str, sql: Path | None) -> None:
-    stack._cli(work, "db", "reset")
-    with psycopg.connect(dsn, autocommit=True) as conn:
-        for path in (HERE / "overlay.sql", ROOT / "db" / "01_verifier_owner.sql", *([sql] if sql else [])):
-            conn.execute(path.read_text(encoding="utf-8"))
-        delete_document(conn, seed(conn), M.deleted_doc())
 
 
 def scan(dsn: str) -> dict[str, ToolResult]:

@@ -390,3 +390,25 @@ connection unexpectedly`): twice when it was made right after `supabase start`, 
 after the CPU limit was already set. The script now opens it before setting the limit and retries it. In run 4,
 the only run with this retry, it connected on the first try. `stack.py` first uses the pooler only after seeding and the F04 probes, and
 this was not seen there.
+
+## Week 6 facts (2026-12-16)
+
+Script: `PYTHONPATH=. uv run python docs/repro/week6_facts.py` (PowerShell: `$env:PYTHONPATH='.'` first; the repo root must be on `PYTHONPATH` because the script lives in `docs/repro/`). Local scratch stack, `supabase --version` = 3.6.0.
+
+The block mixes FACT lines with an elided traceback (the last line).
+
+```
+FACT F-d pgrst.db_schemas=(None,)
+FACT F-a mode=transaction
+FACT F-a session-setting-survives=True two-clients-share-backend=True
+FACT F-b status=200 rows=5
+FACT F-c raw=({'tenant_id': '1'},) token_user_metadata={'tenant_id': '1'}
+FACT F-a mode=session (after restart)
+psycopg.OperationalError: ... port 54329 failed: FATAL:  (EMAXCONNSESSION) max clients reached in session mode - max clients are limited to pool_size: 0
+```
+
+- F-a: differs: in session mode the pooler refuses every client at default_pool_size 0 (EMAXCONNSESSION); Task 9 changed to start session mode with default_pool_size >= 1 and to retry the first pooler connect; if it still cannot connect, supavisor-session is cut (spec D1). That the session-mode pooler came up on 54329 is inferred from the error text only: no session-mode FACT line was printed because the connect crashed. A second run with `default_pool_size` 20 failed differently (`server closed the connection unexpectedly` on the first connect) and gave no session-mode reading; it may be pooler start-up timing, so it is not settled. Transaction mode with pool size 0 behaves as assumed (one shared backend).
+  Settled by Task 9: with `pool_mode` session and `default_pool_size` 2 (`leakyrag.stack.SESSION_POOL_SIZE`), and the first pooler connect retried for up to 60 s (`POOLER_WAIT_S`), `make leakyrag-stack` connected on 54329 after the second start; A read A's own canary through `rpc:public.match_sections` on `supavisor-session` (stack test, passed). `supavisor-session` is kept. Session-mode results hold for pool size 2 only.
+- F-b: assumption holds. PostgREST accepted `to_pgvector(...)` as a string for `query_embedding`, status 200, 5 rows.
+- F-c: assumption holds. `PUT /auth/v1/user` set `raw_user_meta_data.tenant_id` and a new sign-in's token carries `user_metadata.tenant_id`.
+- F-d: assumption holds. `current_setting('pgrst.db_schemas', true)` is null on the CLI stack; `discover` falls back to `public`.

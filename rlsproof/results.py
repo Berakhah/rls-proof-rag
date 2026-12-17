@@ -15,7 +15,7 @@ from app.embed import MODEL, MODEL_FILE_SHA256
 ROOT = Path(__file__).resolve().parent.parent
 
 # Defaults already used by probes.leak_bound and recall.build.
-SEEDS: dict[str, int] = {"leak_bound": 7, "recall": 1}
+SEEDS: dict[str, int] = {"leak_bound": 7, "recall": 1, "bootstrap": 2026}
 
 
 def git_sha(root: Path = ROOT) -> str:
@@ -27,7 +27,7 @@ def git_sha(root: Path = ROOT) -> str:
     return out.stdout.strip()
 
 
-SCHEMA_VERSION = 3  # 2 added schema_version, git_dirty, lockfile_sha256, runs; 3 pins the embedder
+SCHEMA_VERSION = 4  # 2 added schema_version, git_dirty, lockfile_sha256, runs; 3 pins the embedder; 4 adds recall
 
 
 def git_dirty(root: Path = ROOT) -> bool | None:

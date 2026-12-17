@@ -67,23 +67,29 @@ def scalar(conn: psycopg.Connection, query: str) -> Any:
     return row[0]
 
 
-def schema_files(*, verifier_owner: bool = True, extra: Sequence[Path] = ()) -> list[Path]:
-    """The SQL that builds a database, in order: the shim, the real migrations, the verifier's
-    owner overlay (unless `verifier_owner` is False), then `extra` (a LeakyRAG flaw or twin)."""
+def schema_files(*, verifier_owner: bool = True, extra: Sequence[Path] = (),
+                 migrations: Path | None = None) -> list[Path]:
+    """The SQL that builds a database, in order: the shim, the migrations (`migrations`, default
+    supabase/migrations), the verifier's owner overlay (unless `verifier_owner` is False), then `extra`
+    (a LeakyRAG flaw or twin)."""
     shim = ROOT / "db" / "00_supabase_shim.sql"
-    migrations = sorted((ROOT / "supabase" / "migrations").glob("*.sql"))
+    mig = sorted((migrations or ROOT / "supabase" / "migrations").glob("*.sql"))
     overlay = [ROOT / "db" / "01_verifier_owner.sql"] if verifier_owner else []
-    return [shim, *migrations, *overlay, *extra]
+    return [shim, *mig, *overlay, *extra]
 
 
-def create_database(dbname: str, *, verifier_owner: bool = True, extra: Sequence[Path] = ()) -> None:
-    """Drop and recreate `dbname`, then replay `schema_files(...)`."""
+def create_database(dbname: str, *, verifier_owner: bool = True, extra: Sequence[Path] = (),
+                    migrations: Path | None = None) -> None:
+    """Drop and recreate `dbname`, then replay `schema_files(...)`. A failing file is named in the error."""
     with connect() as c:
         c.execute(f'drop database if exists "{dbname}" with (force)')
         c.execute(f'create database "{dbname}"')
     with connect(dbname) as c:
-        for path in schema_files(verifier_owner=verifier_owner, extra=extra):
-            c.execute(path.read_text(encoding="utf-8"))
+        for path in schema_files(verifier_owner=verifier_owner, extra=extra, migrations=migrations):
+            try:
+                c.execute(path.read_text(encoding="utf-8"))
+            except psycopg.Error as e:
+                raise RuntimeError(f"{path.name}: {e}") from e
 
 
 @contextmanager

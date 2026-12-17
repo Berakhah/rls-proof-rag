@@ -16,8 +16,8 @@ def test_git_sha_is_short_hex_or_nogit():
 def test_env_record_pins_everything():
     env = env_record(pgvector="0.8.0", postgres="17.2", sha="abc1234")
     assert {"git_sha", "python", "postgres", "pgvector", "packages", "embedder", "seeds"} <= env.keys()
-    assert env["seeds"] == SEEDS == {"leak_bound": 7, "recall": 1}
-    assert env["schema_version"] == 3 and env["embedder"] == "hashing"
+    assert env["seeds"] == SEEDS == {"leak_bound": 7, "recall": 1, "bootstrap": 2026}
+    assert env["schema_version"] == 4 and env["embedder"] == "hashing"
     assert env["embed_model"] == {"name": "BAAI/bge-small-en-v1.5",
                                   "file_sha256": "51f1bd0addd6e859e42c2c8021a5e5461385bb676a649f4b269aa445449f2431"}
     assert env["pgvector"] == "0.8.0" and env["git_sha"] == "abc1234"
@@ -26,7 +26,7 @@ def test_env_record_pins_everything():
 
 def test_env_record_has_schema_version_dirty_flag_and_lock_hash():
     env = env_record(pgvector="0.8.0", postgres="17.2", sha="abc1234")
-    assert env["schema_version"] == 3
+    assert env["schema_version"] == 4
     assert env["git_dirty"] in (True, False, None)
     assert env["lockfile_sha256"] is None or len(env["lockfile_sha256"]) == 64
 
@@ -53,5 +53,5 @@ def test_write_env_keeps_provenance_per_variant(tmp_path):
     write_env(tmp_path, {**base, "git_dirty": True, "lockfile_sha256": "a"}, "leaky", 10, False)
     write_env(tmp_path, {**base, "git_dirty": False, "lockfile_sha256": "b"}, "fixed", 20, True)
     runs = json.loads((tmp_path / "env.json").read_text(encoding="utf-8"))["runs"]
-    assert runs["leaky"] == {"leak_probes": 10, "recall": False, "embedder": "hash", "git_dirty": True, "lockfile_sha256": "a"}
-    assert runs["fixed"] == {"leak_probes": 20, "recall": True, "embedder": "hash", "git_dirty": False, "lockfile_sha256": "b"}
+    assert runs["leaky"] == {"probes_per_path": 10, "recall": False, "embedder": "hash", "git_dirty": True, "lockfile_sha256": "a"}
+    assert runs["fixed"] == {"probes_per_path": 20, "recall": True, "embedder": "hash", "git_dirty": False, "lockfile_sha256": "b"}

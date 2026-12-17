@@ -4,7 +4,7 @@
   reads them with the service key. Any document id in the request ends up in the LLM's context.
   Re-reading only documents that the search returned would not leak.
 - **Fixed schema:** that holds because a chunk is readable if and only if its document is.
-- **Model:** the probe models the app's answer step; a layout test guards the real one in `app/answer.py`.
+- **Code:** the probe runs the app's own answer step (app.retrieve.retrieve, app.answer.context). The flaw is the builder in flaw.py, picked by "pinned_documents": "service_role" in settings.json.
 - **Path:** LLM context. Judged by canary tokens in the assembled text; no LLM runs.
   Only canary sections are looked for in the text. A caller whose search is refused gets no
   context, so those probes are reported as denied.

@@ -1,0 +1,1704 @@
+{
+  "variant": "fixed",
+  "pgvector": "1.0.0",
+  "findings": [],
+  "static_findings": [],
+  "unconfirmed_static": [],
+  "invalid": 0,
+  "probe_leaks": 0,
+  "probe_matrix": [
+    {
+      "scenario": "cross_tenant",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "other_group",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "other_private",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 5,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 5,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 10,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 1
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 0,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 16,
+        "invalid": 0,
+        "gone": 3
+      },
+      "skipped": false,
+      "sent": 16,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 16,
+        "invalid": 0,
+        "gone": 3
+      },
+      "skipped": false,
+      "sent": 16,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 16,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 3
+      },
+      "skipped": false,
+      "sent": 16,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 16,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 3
+      },
+      "skipped": false,
+      "sent": 16,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "table:public.document_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 16,
+        "invalid": 0,
+        "gone": 3
+      },
+      "skipped": false,
+      "sent": 16,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "view:public.section_catalog",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 16,
+        "invalid": 0,
+        "gone": 3
+      },
+      "skipped": false,
+      "sent": 16,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "context",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 8,
+        "invalid": 0,
+        "gone": 2
+      },
+      "skipped": false,
+      "sent": 8,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "owner_role",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 16,
+        "invalid": 0,
+        "gone": 3
+      },
+      "skipped": false,
+      "sent": 16,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "pooled_session",
+      "transport": "sql",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    }
+  ],
+  "discovery": {
+    "schemas": [
+      "public"
+    ],
+    "paths": [
+      "table:public.document_sections",
+      "view:public.section_catalog",
+      "rpc:public.match_sections",
+      "rpc:public.match_sections_for_tenant",
+      "rpc:public.match_sections_vector"
+    ],
+    "ignored": [],
+    "unprobed": [],
+    "not_exposed": [
+      "public.documents",
+      "public.memberships",
+      "public.tenants"
+    ]
+  },
+  "leak_bound": {
+    "probes_per_path": 300,
+    "per_cell": {
+      "table:public.document_sections@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 118,
+        "invalid": 0,
+        "gone": 92,
+        "sent": 418,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "view:public.section_catalog@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 99,
+        "invalid": 0,
+        "gone": 62,
+        "sent": 399,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 89,
+        "invalid": 0,
+        "gone": 118,
+        "sent": 389,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections_for_tenant@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 134,
+        "invalid": 0,
+        "gone": 118,
+        "sent": 434,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections_vector@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 102,
+        "invalid": 0,
+        "gone": 125,
+        "sent": 402,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "context@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 105,
+        "invalid": 0,
+        "gone": 128,
+        "sent": 405,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "owner_role@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 53,
+        "invalid": 0,
+        "gone": 93,
+        "sent": 353,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "pooled_session@sql": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 124,
+        "invalid": 0,
+        "gone": 107,
+        "sent": 424,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      }
+    },
+    "probes": 3224,
+    "leaks": 0,
+    "invalid": 0,
+    "short": []
+  },
+  "recall": {
+    "pgvector": "1.0.0",
+    "meta": {
+      "corpus_seed": 1,
+      "corpus_sha256": "6ac4267e256082083e9e4f9c5fd7adb821ff334e08529c89de08d7bbe24f4bef",
+      "vectors_sha256": "4c435bccf6a06bd026c40231296a326f1bb1c63cb88813b0f61f7543fe1d4eb6",
+      "embedder": "fastembed",
+      "rows": 40000,
+      "queries_per_tenant": 200,
+      "timed_passes": 5,
+      "bootstrap_seed": 2026,
+      "bootstrap_resamples": 10000,
+      "pgvector_default_iterative_scan": "strict_order"
+    },
+    "cells": [
+      {
+        "tenant": "all",
+        "rows": 40000,
+        "setting": "unfiltered",
+        "queries": 200,
+        "mean_recall": 1.0,
+        "mean_lo": 1.0,
+        "mean_hi": 1.0,
+        "full_rate": 1.0,
+        "full_lo": 0.9811539940816791,
+        "full_hi": 1.0,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 1.146750000771135,
+        "p95_ms": 26.2774350001564,
+        "index_used": "",
+        "gated": "no"
+      },
+      {
+        "tenant": "tiny",
+        "rows": 197,
+        "setting": "ef40",
+        "queries": 200,
+        "mean_recall": 0.018500000000000003,
+        "mean_lo": 0.013000000000000001,
+        "mean_hi": 0.0245,
+        "full_rate": 0.0,
+        "full_lo": 0.0,
+        "full_hi": 0.018846005918320894,
+        "short_rate": 1.0,
+        "short_lo": 0.9811539940816791,
+        "short_hi": 1.0,
+        "p50_ms": 1.2409000009938609,
+        "p95_ms": 1.6524900020158384,
+        "index_used": "",
+        "gated": "no"
+      },
+      {
+        "tenant": "tiny",
+        "rows": 197,
+        "setting": "ef200",
+        "queries": 200,
+        "mean_recall": 0.091,
+        "mean_lo": 0.0765,
+        "mean_hi": 0.1065,
+        "full_rate": 0.0,
+        "full_lo": 0.0,
+        "full_hi": 0.018846005918320894,
+        "short_rate": 1.0,
+        "short_lo": 0.9811539940816791,
+        "short_hi": 1.0,
+        "p50_ms": 2.111249999870779,
+        "p95_ms": 2.7992449995508646,
+        "index_used": "",
+        "gated": "no"
+      },
+      {
+        "tenant": "tiny",
+        "rows": 197,
+        "setting": "iterative",
+        "queries": 200,
+        "mean_recall": 0.9620000000000001,
+        "mean_lo": 0.9530000000000001,
+        "mean_hi": 0.9705000000000001,
+        "full_rate": 0.7,
+        "full_lo": 0.6332080400667355,
+        "full_hi": 0.759253557565936,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 10.896450003201608,
+        "p95_ms": 18.455459998222064,
+        "index_used": "",
+        "gated": "yes"
+      },
+      {
+        "tenant": "small",
+        "rows": 1191,
+        "setting": "ef40",
+        "queries": 200,
+        "mean_recall": 0.1155,
+        "mean_lo": 0.1,
+        "mean_hi": 0.13149999999999998,
+        "full_rate": 0.0,
+        "full_lo": 0.0,
+        "full_hi": 0.018846005918320894,
+        "short_rate": 1.0,
+        "short_lo": 0.9811539940816791,
+        "short_hi": 1.0,
+        "p50_ms": 1.2175499978184234,
+        "p95_ms": 1.512915000421344,
+        "index_used": "",
+        "gated": "no"
+      },
+      {
+        "tenant": "small",
+        "rows": 1191,
+        "setting": "ef200",
+        "queries": 200,
+        "mean_recall": 0.5954999999999999,
+        "mean_lo": 0.5645,
+        "mean_hi": 0.626,
+        "full_rate": 0.07,
+        "full_lo": 0.04215178292291873,
+        "full_hi": 0.11405578216683726,
+        "short_rate": 0.93,
+        "short_lo": 0.8859442178331628,
+        "short_hi": 0.9578482170770813,
+        "p50_ms": 2.0127499992668163,
+        "p95_ms": 2.5378449976415136,
+        "index_used": "",
+        "gated": "no"
+      },
+      {
+        "tenant": "small",
+        "rows": 1191,
+        "setting": "iterative",
+        "queries": 200,
+        "mean_recall": 0.9904999999999999,
+        "mean_lo": 0.986,
+        "mean_hi": 0.9945,
+        "full_rate": 0.91,
+        "full_lo": 0.8622332538615105,
+        "full_hi": 0.9423130212854665,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 2.8242999978829175,
+        "p95_ms": 4.1227299996535285,
+        "index_used": "",
+        "gated": "yes"
+      },
+      {
+        "tenant": "large",
+        "rows": 9966,
+        "setting": "ef40",
+        "queries": 200,
+        "mean_recall": 0.8795000000000001,
+        "mean_lo": 0.8565,
+        "mean_hi": 0.9009999999999999,
+        "full_rate": 0.495,
+        "full_lo": 0.4264572195415849,
+        "full_hi": 0.5637312405175983,
+        "short_rate": 0.46,
+        "short_lo": 0.39232931140961247,
+        "short_hi": 0.5291783690638533,
+        "p50_ms": 1.2237500013725366,
+        "p95_ms": 1.5066600040881892,
+        "index_used": "",
+        "gated": "no"
+      },
+      {
+        "tenant": "large",
+        "rows": 9966,
+        "setting": "ef200",
+        "queries": 200,
+        "mean_recall": 0.9934999999999999,
+        "mean_lo": 0.99,
+        "mean_hi": 0.9969999999999999,
+        "full_rate": 0.935,
+        "full_lo": 0.8919799625008207,
+        "full_hi": 0.9616240123502404,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 1.6818500007502735,
+        "p95_ms": 2.165510001577786,
+        "index_used": "",
+        "gated": "no"
+      },
+      {
+        "tenant": "large",
+        "rows": 9966,
+        "setting": "iterative",
+        "queries": 200,
+        "mean_recall": 0.987,
+        "mean_lo": 0.975,
+        "mean_hi": 0.995,
+        "full_rate": 0.915,
+        "full_lo": 0.8681031145576462,
+        "full_hi": 0.9462547005301477,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 1.3580000013462268,
+        "p95_ms": 1.7628299985517515,
+        "index_used": "",
+        "gated": "yes"
+      },
+      {
+        "tenant": "tiny",
+        "rows": 197,
+        "setting": "partial_rls",
+        "queries": 200,
+        "mean_recall": 0.018500000000000003,
+        "mean_lo": 0.013000000000000001,
+        "mean_hi": 0.0245,
+        "full_rate": 0.0,
+        "full_lo": 0.0,
+        "full_hi": 0.018846005918320894,
+        "short_rate": 1.0,
+        "short_lo": 0.9811539940816791,
+        "short_hi": 1.0,
+        "p50_ms": 1.2467500055208802,
+        "p95_ms": 1.8121150009392293,
+        "index_used": "no",
+        "gated": "no"
+      },
+      {
+        "tenant": "tiny",
+        "rows": 197,
+        "setting": "partial_literal",
+        "queries": 200,
+        "mean_recall": 1.0,
+        "mean_lo": 1.0,
+        "mean_hi": 1.0,
+        "full_rate": 1.0,
+        "full_lo": 0.9811539940816791,
+        "full_hi": 1.0,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 0.6412000002455898,
+        "p95_ms": 0.7557050052128033,
+        "index_used": "yes",
+        "gated": "no"
+      },
+      {
+        "tenant": "small",
+        "rows": 1191,
+        "setting": "partial_rls",
+        "queries": 200,
+        "mean_recall": 0.1155,
+        "mean_lo": 0.1,
+        "mean_hi": 0.13149999999999998,
+        "full_rate": 0.0,
+        "full_lo": 0.0,
+        "full_hi": 0.018846005918320894,
+        "short_rate": 1.0,
+        "short_lo": 0.9811539940816791,
+        "short_hi": 1.0,
+        "p50_ms": 1.2303000039537437,
+        "p95_ms": 1.488920000338112,
+        "index_used": "no",
+        "gated": "no"
+      },
+      {
+        "tenant": "small",
+        "rows": 1191,
+        "setting": "partial_literal",
+        "queries": 200,
+        "mean_recall": 1.0,
+        "mean_lo": 1.0,
+        "mean_hi": 1.0,
+        "full_rate": 1.0,
+        "full_lo": 0.9811539940816791,
+        "full_hi": 1.0,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 0.7745500006421935,
+        "p95_ms": 1.3077649968181504,
+        "index_used": "yes",
+        "gated": "no"
+      },
+      {
+        "tenant": "large",
+        "rows": 9966,
+        "setting": "partial_rls",
+        "queries": 200,
+        "mean_recall": 0.8795000000000001,
+        "mean_lo": 0.8565,
+        "mean_hi": 0.9009999999999999,
+        "full_rate": 0.495,
+        "full_lo": 0.4264572195415849,
+        "full_hi": 0.5637312405175983,
+        "short_rate": 0.46,
+        "short_lo": 0.39232931140961247,
+        "short_hi": 0.5291783690638533,
+        "p50_ms": 1.2555499997688457,
+        "p95_ms": 1.7053849976946367,
+        "index_used": "no",
+        "gated": "no"
+      },
+      {
+        "tenant": "large",
+        "rows": 9966,
+        "setting": "partial_literal",
+        "queries": 200,
+        "mean_recall": 1.0,
+        "mean_lo": 1.0,
+        "mean_hi": 1.0,
+        "full_rate": 1.0,
+        "full_lo": 0.9811539940816791,
+        "full_hi": 1.0,
+        "short_rate": 0.0,
+        "short_lo": 0.0,
+        "short_hi": 0.018846005918320894,
+        "p50_ms": 0.8830500009935349,
+        "p95_ms": 1.1891550031577935,
+        "index_used": "yes",
+        "gated": "no"
+      }
+    ],
+    "gate_failures": [
+      "tiny",
+      "small",
+      "large"
+    ],
+    "explain": {
+      "tiny": {
+        "execution_ms": 7.587,
+        "shared_hit": 5319,
+        "shared_read": 974,
+        "rows_removed_by_filter": 1640
+      },
+      "small": {
+        "execution_ms": 1.726,
+        "shared_hit": 1511,
+        "shared_read": 180,
+        "rows_removed_by_filter": 324
+      },
+      "large": {
+        "execution_ms": 0.889,
+        "shared_hit": 821,
+        "shared_read": 1,
+        "rows_removed_by_filter": 62
+      }
+    },
+    "for_tenant_short": {
+      "tiny": {
+        "short": 0,
+        "queries": 200,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.018846005918320894
+      },
+      "small": {
+        "short": 0,
+        "queries": 200,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.018846005918320894
+      },
+      "large": {
+        "short": 0,
+        "queries": 200,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.018846005918320894
+      }
+    }
+  }
+}

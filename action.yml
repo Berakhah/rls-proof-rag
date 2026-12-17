@@ -1,0 +1,92 @@
+name: rls-proof
+description: Probe a Supabase + pgvector RAG schema for cross-tenant leaks, judged by returned row ids.
+inputs:
+  migrations:
+    description: Migrations folder, relative to the repository root. Must follow the RLS-Proof RAG schema contract.
+    default: supabase/migrations
+  probes:
+    description: Valid probes per path for the leak bound.
+    default: "300"
+  upload-sarif:
+    description: Upload the SARIF file to code scanning (skipped on pull requests from forks).
+    default: "true"
+  artifact-name:
+    description: Name of the uploaded report artifact.
+    default: rls-proof
+outputs:
+  exit-code:
+    description: The verifier's exit code (0 clean, 1 leak, 3 invalid probes, 4 crash).
+    value: ${{ steps.run.outputs.exit-code }}
+  sarif:
+    description: Path of the SARIF file.
+    value: ${{ steps.run.outputs.sarif }}
+runs:
+  using: composite
+  steps:
+    - name: Start a throwaway Postgres (local to the runner)
+      shell: bash
+      run: |
+        cid=$(docker run -d -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 \
+          pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061)
+        port=$(docker port "$cid" 5432/tcp | head -n1 | sed 's/.*://')
+        echo "RLSPROOF_PORT=$port" >> "$GITHUB_ENV"
+        echo "RLSPROOF_CID=$cid" >> "$GITHUB_ENV"
+        for _ in $(seq 60); do
+          if docker exec "$cid" pg_isready -h 127.0.0.1 -U postgres -q; then exit 0; fi
+          sleep 1
+        done
+        echo "::error::Postgres did not become ready"
+        exit 4
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.13.9"
+        enable-cache: false
+    - name: Install the verifier
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: uv sync --locked --no-dev
+    - name: Probe every retrieval path
+      id: run
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        RAG_DSN: host=127.0.0.1 port=${{ env.RLSPROOF_PORT }} user=postgres password=postgres dbname=postgres
+        RLSPROOF_PG_IMAGE: pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        MIGRATIONS: ${{ github.workspace }}/${{ inputs.migrations }}
+        PROBES: ${{ inputs.probes }}
+      run: |
+        set +e
+        uv run --no-sync python -m rlsproof.run --migrations "$MIGRATIONS" --probes-per-path "$PROBES" --out "$RUNNER_TEMP/rlsproof"
+        rc=$?
+        echo "exit-code=$rc" >> "$GITHUB_OUTPUT"
+        echo "sarif=$RUNNER_TEMP/rlsproof/migrations.sarif" >> "$GITHUB_OUTPUT"
+    - name: Job summary
+      if: always()
+      shell: bash
+      run: cat "$RUNNER_TEMP/rlsproof/migrations.md" >> "$GITHUB_STEP_SUMMARY" || echo "No report was written." >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/rlsproof
+        if-no-files-found: warn
+    - name: Note a skipped SARIF upload
+      if: always() && inputs.upload-sarif == 'true' && github.event.pull_request.head.repo.fork
+      shell: bash
+      run: echo "SARIF upload skipped - pull requests from forks cannot write code scanning results." >> "$GITHUB_STEP_SUMMARY"
+    - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      if: always() && inputs.upload-sarif == 'true' && !github.event.pull_request.head.repo.fork && steps.run.outputs.exit-code != '' && steps.run.outputs.exit-code != '4'
+      with:
+        sarif_file: ${{ steps.run.outputs.sarif }}
+        category: rls-proof
+    - name: Remove the throwaway Postgres
+      if: always()
+      shell: bash
+      env:
+        CID: ${{ env.RLSPROOF_CID }}
+      run: if [ -n "$CID" ]; then docker rm -f "$CID" >/dev/null; fi
+    - name: Exit with the verifier's code
+      shell: bash
+      env:
+        RC: ${{ steps.run.outputs.exit-code }}
+      run: exit "${RC:-4}"

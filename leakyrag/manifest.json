@@ -152,7 +152,8 @@
       "id": "F01",
       "dir": "F01_definer_rpc",
       "title": "Search RPC is SECURITY DEFINER",
-      "path": "rpc",
+      "path": "rpc:public.match_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-RPC-BYPASS"
@@ -172,7 +173,8 @@
       "id": "F02",
       "dir": "F02_view_no_invoker",
       "title": "Search view without security_invoker",
-      "path": "view",
+      "path": "view:public.section_catalog",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-VIEW-BYPASS"
@@ -193,6 +195,7 @@
       "dir": "F03_owner_not_forced",
       "title": "API role owns the tables, RLS not forced",
       "path": "owner_role",
+      "transports": ["sql"],
       "layer": "db",
       "findings": [
         "F-OWNER-BYPASS"
@@ -212,7 +215,7 @@
       "id": "F04",
       "dir": "F04_edge_service_key",
       "title": "Edge Function uses the service key and trusts the body's tenant_id",
-      "path": "edge_function",
+      "path": "edge:search",
       "layer": "edge",
       "stack": true,
       "findings": [
@@ -220,11 +223,12 @@
       ],
       "forms": {
         "F04": {
+          "function": "f04-flaw",
           "file": "index.ts",
           "static": []
         }
       },
-      "twin": "twin.ts",
+      "twin_function": "search",
       "source": "https://supabase.com/docs/guides/functions/auth"
     },
     {
@@ -232,6 +236,7 @@
       "dir": "F05_session_claims",
       "title": "Claims set per session on a pooled connection",
       "path": "pooled_session",
+      "transports": ["sql"],
       "layer": "app",
       "findings": [
         "F-CLAIMS-BLEED"
@@ -251,7 +256,8 @@
       "id": "F06",
       "dir": "F06_user_metadata",
       "title": "Policy trusts user_metadata",
-      "path": "table",
+      "path": "table:public.document_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-METADATA-TRUST"
@@ -275,7 +281,8 @@
       "id": "F07",
       "dir": "F07_tenant_param",
       "title": "Isolation only by a caller-supplied filter",
-      "path": "rpc_filter",
+      "path": "rpc:public.match_sections_filtered",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-TENANT-PARAM"
@@ -292,7 +299,7 @@
           "static": [
             "S01"
           ],
-          "path": "rpc_tenant_param"
+          "path": "rpc:public.match_sections_for_tenant"
         }
       },
       "twin": "twin.sql",
@@ -302,7 +309,8 @@
       "id": "F08",
       "dir": "F08_definer_fts",
       "title": "Full-text branch of hybrid search runs in a definer function",
-      "path": "rpc",
+      "path": "rpc:public.match_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-RPC-BYPASS"
@@ -322,7 +330,8 @@
       "id": "F09",
       "dir": "F09_misfiled_chunk",
       "title": "Chunk points at another tenant's document",
-      "path": "table",
+      "path": "table:public.document_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-TENANT-MISMATCH"
@@ -342,7 +351,8 @@
       "id": "F10",
       "dir": "F10_group_no_tenant",
       "title": "Group ACL matched by name without tenant",
-      "path": "table",
+      "path": "table:public.document_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-CROSS-TENANT"
@@ -361,6 +371,7 @@
       "dir": "F11_context_service_key",
       "title": "Context builder reads pinned documents with the service key",
       "path": "context",
+      "transports": ["sql"],
       "layer": "app",
       "findings": [
         "F-CONTEXT-BYPASS"
@@ -380,7 +391,8 @@
       "id": "F12",
       "dir": "F12_definer_vector",
       "title": "Low-recall fix: vector search switched to definer",
-      "path": "rpc_vector",
+      "path": "rpc:public.match_sections_vector",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-RPC-BYPASS"
@@ -400,7 +412,8 @@
       "id": "X01",
       "dir": "X01_revocation_ignored",
       "title": "Policy ignores revocation",
-      "path": "table",
+      "path": "table:public.document_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-REVOCATION"
@@ -418,7 +431,8 @@
       "id": "X02",
       "dir": "X02_doc_acl_ignored",
       "title": "Group and private document ACL ignored",
-      "path": "table",
+      "path": "table:public.document_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-DOC-ACL"
@@ -436,7 +450,8 @@
       "id": "X03",
       "dir": "X03_no_cascade",
       "title": "No cascade; chunk policy checks only its own tenant",
-      "path": "table",
+      "path": "table:public.document_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-DELETION",
@@ -457,7 +472,8 @@
       "id": "X04",
       "dir": "X04_anon_open",
       "title": "anon `using (true)` policy and grant",
-      "path": "table",
+      "path": "table:public.document_sections",
+      "transports": ["sql", "postgrest", "supavisor-tx", "supavisor-session"],
       "layer": "db",
       "findings": [
         "F-ANON"

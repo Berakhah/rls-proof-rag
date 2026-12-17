@@ -1,0 +1,118 @@
+# Recall methodology
+
+This page explains how `make recall` measures recall under row-level security (RLS). It states rules and settings only. Measured numbers live in `results/<date>-<sha>/`.
+
+## 1. What is measured
+
+Question: when a tenant's user searches through the fixed app, how many of the true top 10 rows does an HNSW index scan return?
+
+For each query and each tenant:
+
+1. Run `match_sections_vector` as that tenant's own user. The function is SECURITY INVOKER, so RLS applies. This is the HNSW result.
+2. Run the same search as the same user with an exact sequential scan (index and bitmap scans off). RLS shapes this result too. This is the truth.
+3. Recall@10 is the share of the truth rows found in the HNSW result. A query has full recall when every truth row is found.
+
+Each tenant is measured in five cells. A setting is applied with `set local` inside the transaction.
+
+| Cell | What is set |
+|---|---|
+| `ef40` | `hnsw.ef_search = 40` (pgvector's default) and `hnsw.iterative_scan = off` |
+| `ef200` | `hnsw.ef_search = 200` and `hnsw.iterative_scan = off` |
+| `iterative` | `hnsw.iterative_scan = relaxed_order`. `match_sections` ships this setting. It is the gated cell. |
+| `partial_rls` | A partial HNSW index exists for the tenant. The query is the same as above, with RLS alone, and `hnsw.iterative_scan = off`. |
+| `partial_literal` | Same index. The query reads `document_sections` directly with `tenant_id = <tenant>` added, still as the tenant's user, with `hnsw.iterative_scan = off`. |
+
+The partial indexes are built after the first three cells run, so they cannot change those plans. For both partial cells, one `EXPLAIN` per tenant records whether the partial index appears in the plan (`index_used`).
+
+An unfiltered reference cell (tenant `all`) runs HNSW on all rows as the superuser with server defaults (the server's default `hnsw.iterative_scan` is recorded in the run's meta as `pgvector_default_iterative_scan`), against the exact scan. It shows what the index does without a filter. `iterative` sets `relaxed_order`. pgvector 1.0 defaults to `strict_order`, which no cell measures on its own. The partial indexes are built serially (`max_parallel_maintenance_workers = 0`, transaction-local), because a parallel build needs more than the container's 64 MB `/dev/shm`.
+
+Two more measurements are saved. `EXPLAIN (ANALYZE, BUFFERS)` of one `iterative` query per tenant goes to `explain/<tenant>.txt`; it shows the cost of the `memberships` policy per row. The short-result rate counts queries where `match_sections_for_tenant` returned fewer rows than the exact top 10, because it filters by tenant after fusion.
+
+## 2. Data
+
+- The corpus is generated from a seed: 16 domains, each with 4 aspects. A row is a short paragraph from one domain and aspect. Queries are drawn the same way and never copy a stored row.
+- 40,000 rows and 200 queries per tenant.
+- Tenant shares are 0.5% (tiny), 3% (small) and 25% (large), plus a filler tenant that holds the rest. Each bench tenant has one user in the group `everyone` and one document shared with that group.
+- Vectors come from the pinned fastembed model `BAAI/bge-small-en-v1.5` (384 dimensions). They are cached under `.cache/recall/`. A cache file whose name does not match the corpus hash is never read. The sha256 of the corpus and of the vectors file are written to `env.json`.
+- Tests use the hashing embedder and a small size. Only `make recall` uses the real model and the full size.
+
+## 3. Statistics
+
+All statistics come from `rlsproof/stats.py`. Every number in the report is recomputed from the raw rows in `recall.jsonl`: one row per query per cell.
+
+- Mean recall@10: percentile bootstrap 95% confidence interval over queries, 10,000 resamples, seed 2026.
+- Full-recall rate: Wilson 95% interval over queries (queries with full recall out of all queries).
+- Short-result rate: Wilson 95% interval over queries.
+- Latency: one untimed warm-up pass over all queries in the cell, then 5 timed passes. Only the `select` is timed, not the transaction or `set_config`. p50 and p95 are taken over all timings in the cell.
+
+Latency is the client's wall time for the statement against a local container. It is not a production figure.
+
+## 4. Gate
+
+The gate covers the `iterative` setting only, for all three tenants. If any tenant's lower Wilson bound for full recall is below 0.90, `rlsproof.run` exits 2.
+
+The other cells are findings, not gate inputs. The default `ef40` cell can fail for the tiny tenant without failing CI.
+
+When several conditions hold, the highest in this order wins: crash 4 > leak 1 > invalid probes 3 > recall 2 > clean 0. Usage errors exit 4.
+
+## 5. Agreement between runs
+
+Two runs of `make recall` should agree on the recall numbers. They agree when:
+
+- both runs have the same set of tenant and setting cells;
+- for every cell, the mean recall@10 differs by no more than that cell's calibrated tolerance.
+
+The gate is not part of this test. It is reported as a pass count (see below).
+
+The only intended source of difference is the HNSW build. Both runs use the same queries and the same cached vectors. The index is rebuilt each run, and HNSW picks node levels from Postgres's own random state, which this study does not control. The bootstrap CI in `recall.csv` measures query sampling, not this, so it is not the tolerance.
+
+**Calibration.** Run `make recall` K = 10 times (each run builds the index again). For each cell, take the sample standard deviation (SD) of the K mean recall@10 values. The tolerance is `max(4 × SD, 1 / (10 × queries))`.
+
+- Why 4 × SD: the difference of two fresh runs has SD of about 1.41 × SD, so 4 × SD is about 2.8 sigma of that difference. Under a normal model this falsely reports a disagreement about 0.5% of the time per cell. Using the range of five runs instead would do so about 10% of the time.
+- Why the floor: a cell whose runs are identical has SD 0. One chunk hit moves the mean by `1 / (10 × queries)`, so a smaller tolerance would fail on a single hit.
+- Why K = 10: a first attempt with K = 5 failed. In small/iterative the two runs gave 0.963 and 0.980 against a tolerance of 0.0147, and that run sat about 5 SD below the five-build mean ([recall.csv](../results/2026-12-17-69b2468-attempt1/recall.csv), [rerun/recall.csv](../results/2026-12-17-69b2468-attempt1/rerun/recall.csv), [calibration/tolerance.csv](../results/2026-12-17-69b2468-attempt1/calibration/tolerance.csv)). Five builds estimate the SD too roughly. A second attempt with K = 10 agreed in every cell, but see the history below: that pass is post hoc.
+
+The calibration runs are separate from the two runs that are compared.
+
+**Tolerance range.** "Agree" is not tight. In the K = 10 [tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv) the smallest tolerance is the floor, 0.0005 (cells whose 10 builds were identical, such as small/partial_literal). The smallest above the floor is 0.0024 (tiny/ef40). The largest is 0.0509 (large/ef40 and large/partial_rls), about 5 points of recall.
+
+**History, and the exit is not met.** The rule changed twice after seeing data.
+
+1. The first rule (spec D2) used the bootstrap half-width. Two rebuilds at c6c68e6 differed by up to about 2 points (large/iterative 0.987 vs 0.968; [recall.csv](../results/2026-12-17-c6c68e6/recall.csv), [rerun/recall.csv](../results/2026-12-17-c6c68e6/rerun/recall.csv)). After seeing this, the rule became D9: 4 × SD over calibration builds, and the gate verdict must match.
+2. Attempt 1 (K = 5) failed in small/iterative, as above.
+3. Attempt 2 (K = 10): every cell's recall agreed, but the gate verdict for large differed (run A fail, run B pass), so the pair failed D9. After seeing this, D10 removed the gate-match clause. So the attempt 2 "agree" is post hoc.
+4. A pre-registered confirmation then froze the rule as D9 + D10, with the attempt 2 tolerances, and made two new runs ([runC](../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [runD](../results/2026-12-17-893a4ea-confirm/runD/recall.csv)). `compare` exited 1: large/partial_literal gave 0.9830 vs 0.9495, a difference of 0.0335 against a tolerance of 0.0291 ([tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv)). The other 15 of the 16 cells agreed.
+
+So the week 7a exit, "two `make recall` runs agree within the stated tolerance", is not met. One HNSW build's recall varies more than the calibration builds predict. A later week will redesign agreement so that each run compares a mean over several builds.
+
+**Gate as a pass count.** An HNSW build is random, so the gate verdict can change from one build to the next. In the second attempt the large tenant passed the 0.90 floor in 4 of 12 builds (the 10 calibration builds plus the 2 fresh ones), the small tenant in 1 of 12, and the tiny tenant in 0 of 12 ([calibration/gate.csv](../results/2026-12-17-69b2468/calibration/gate.csv), [run A](../results/2026-12-17-69b2468/recall.csv), [run B](../results/2026-12-17-69b2468/rerun/recall.csv)). So `calibrate` also writes `gate.csv` next to the tolerance file, with the columns `tenant,builds,passes`. `compare` prints, for each tenant, the gate result of run A and run B and the pass count. A tenant is marked `unstable` when A and B differ, or when some but not all of the calibration builds pass. The pass count `compare` prints ("calibration builds passing") covers only the 10 calibration builds: large 3/10, small 1/10, tiny 0/10 in `gate.csv`. The totals of 4, 1 and 0 of 12 above add the 2 fresh builds, runs A and B. A gate difference alone does not make `compare` exit 1.
+
+To check:
+
+```
+make recall OUT=results/<date>-<sha>/calibration/run1   # run1 to run10
+uv run python -m rlsproof.recall_agree calibrate --out results/<date>-<sha>/calibration/tolerance.csv \
+    results/<date>-<sha>/calibration/run1 ... results/<date>-<sha>/calibration/run10
+make recall
+make recall OUT=results/<date>-<sha>/rerun
+uv run python -m rlsproof.recall_agree compare --tolerance results/<date>-<sha>/calibration/tolerance.csv \
+    results/<date>-<sha> results/<date>-<sha>/rerun
+```
+
+`calibrate` needs at least 3 runs with the same cells and query counts. `compare` needs `gate.csv` next to the tolerance file. It exits 0 when the cells agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows, a cell in a run but not in the tolerance file or the other way round, a query count that differs from the tolerance file, a missing or malformed `gate.csv`, a `gate.csv` whose tenants differ from the runs' gated tenants, or whose `builds` differ from the `runs` column of the tolerance file). `calibrate` also exits 4 for runs with no cells or the same run directory given twice.
+
+**CI.** In CI, the step "Full bench, and gate with recall" accepts exit 2 from the recall run and prints a warning. The gate fails on the shipped setting in most builds (see above), which is known. Any other non-zero exit (leak 1, invalid probes 3, crash 4) still fails the step. The step calls `rlsproof.run` directly, not `make recall`, because GNU make turns every recipe failure into exit 2.
+
+**Latency limits.** Latency is client wall time. It is not comparable across cells.
+
+- Cell order and cache state differ between cells. For example, `partial_rls` runs the same plan as `ef40` (the partial index is not used) but is slower in run A of [recall.csv](../results/2026-12-17-69b2468/recall.csv): large p50 2.39 ms vs 1.29 ms, small 2.45 ms vs 1.68 ms, tiny 2.51 ms vs 1.44 ms.
+- psycopg prepares a statement on the server after 5 executions of the same query text. So planning time is not in the timings.
+- The warm-up pass does not fully warm the cache. The `EXPLAIN (ANALYZE, BUFFERS)` plans still show reads from outside shared buffers; for example [explain/tiny.txt](../results/2026-12-17-69b2468/explain/tiny.txt) shows `shared hit=4945 read=887`.
+- Latency is not an input to the gate or to agreement.
+
+## 6. Limits
+
+- One corpus and one embedding model. Results may differ for other data.
+- Latency is client wall time on a local container.
+- The partial-index cells show whether the planner used the index. They do not show that partial indexes are a fix.
+- Recall of the hybrid `match_sections` is not measured. Reciprocal rank fusion has no exact-scan ground truth.

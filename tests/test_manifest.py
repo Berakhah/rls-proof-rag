@@ -1,7 +1,11 @@
 """leakyrag/manifest.json: the seed data the oracle reads (CLAUDE.md §2.1)."""
 import json
 
+import pytest
+
+from app.db import connect, create_database
 from leakyrag import manifest as M
+from rlsproof.discover import discover
 from rlsproof.seed import Section, Truth, canary_token
 
 
@@ -43,10 +47,17 @@ def test_manifest_types():
         assert isinstance(d["canary"], str) and d["canary"] and isinstance(d["tenant"], int)
 
 
-from leakyrag.stack import EDGE_FINDING
-from rlsproof.run import PATH_FINDINGS, TABLE_FINDINGS
+from rlsproof.run import (
+    EDGE_FINDING,
+    RPC_BYPASS,
+    SYNTHETIC_FINDINGS,
+    TABLE_FINDINGS,
+    TENANT_PARAM,
+    VIEW_BYPASS,
+)
 
-KNOWN_FINDINGS = {v[0] for v in (*TABLE_FINDINGS.values(), *PATH_FINDINGS.values())} | {EDGE_FINDING}
+KNOWN_FINDINGS = ({v[0] for v in (*TABLE_FINDINGS.values(), *SYNTHETIC_FINDINGS.values(), RPC_BYPASS, TENANT_PARAM, VIEW_BYPASS)}
+                  | {EDGE_FINDING[0]})
 KNOWN_STATIC = {f"S{i:02d}" for i in range(1, 11)}
 
 
@@ -55,7 +66,8 @@ def test_every_flaw_is_complete():
     for f in M.flaws():
         d = M.FLAWS / f["dir"]
         assert d.name.startswith(f["id"] + "_") and (d / "README.md").exists(), d
-        assert (d / f["twin"]).exists() and all((d / s["file"]).exists() for s in f["forms"].values()), d
+        twin_ok = "twin_function" in f if f.get("stack") else (d / f["twin"]).exists()
+        assert twin_ok and all((d / s["file"]).exists() for s in f["forms"].values()), d
         assert f["layer"] in {"db", "app", "edge"} and f["source"].startswith("https://"), f["id"]
         assert set(f["findings"]) <= KNOWN_FINDINGS and f["findings"], f["id"]
         assert all(set(s["static"]) <= KNOWN_STATIC for s in f["forms"].values()), f["id"]
@@ -76,3 +88,23 @@ def test_the_misfiled_chunk_crosses_tenants():
     m = M.misfiled()
     assert docs[m.belongs_to].tenant == 1 and docs[m.stored_under].tenant == 2
     assert "everyone" in docs[m.stored_under].acl and m.canary not in {d.canary for d in docs.values()}
+
+
+CATALOG = [f for f, form in M.forms().items() if form.path.split(":")[0] in ("rpc", "view", "table")]
+
+
+@pytest.mark.parametrize("fid", CATALOG)
+def test_every_catalog_path_in_the_manifest_is_discovered(fid):
+    form = M.forms()[fid]
+    db = "rlsp_mf_" + fid.lower().replace("-", "_")
+    create_database(db, extra=[form.sql] if form.sql else [])
+    conn = connect(db)
+    try:
+        assert form.path in {p.name for p in discover(conn).paths}
+    finally:
+        conn.close()
+
+
+def test_every_form_lists_known_transports():
+    for form in M.forms().values():
+        assert form.transports and set(form.transports) <= {"sql", *M.STACK_TRANSPORTS}

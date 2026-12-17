@@ -1,0 +1,34 @@
+ok   F01
+ok   F01-twin
+ok   F02
+ok   F02-twin
+ok   F03
+ok   F03-twin
+ok   F05
+ok   F05-twin
+ok   F06
+ok   F06-helper
+ok   F06-twin
+ok   F07
+ok   F07-tenant
+ok   F07-twin
+ok   F08
+ok   F08-twin
+ok   F09
+ok   F09-twin
+ok   F10
+ok   F10-twin
+ok   F11
+ok   F11-twin
+ok   F12
+ok   F12-twin
+ok   X01
+ok   X01-twin
+ok   X02
+ok   X02-twin
+ok   X03
+ok   X03-twin
+ok   X04
+ok   X04-twin
+note F04 not run here: it needs the Supabase stack (make leakyrag-stack)
+selftest: 32/32 forms as the manifest says; reports in results/2026-12-17-73902bf

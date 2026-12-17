@@ -2,7 +2,7 @@
 PY     ?= uv run python
 TARGET ?= fixed
 SUPABASE ?= supabase
-PROBES ?= 3000
+PROBES ?= 300
 PG_IMAGE ?= pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 PLAN   := docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md
 
@@ -24,12 +24,15 @@ lint:
 test:
 	$(PY) -m pytest -q
 
-# Needs the Supabase stack: run `supabase db start` first. Kept out of `make test`, which needs only Postgres.
+# Needs the Supabase stack (`supabase db start`) and, for the replay check, `make db` and RAG_DSN.
+# Kept out of `make test`, which needs only Postgres.
+pgtap: export RLSPROOF_SUPABASE_DSN := $(or $(RLSPROOF_SUPABASE_DSN),host=127.0.0.1 port=54322 user=postgres password=postgres dbname=postgres)
 pgtap:
 	"$(SUPABASE)" test db
+	$(PY) -m pytest -q tests/test_replay_pgtap.py
 
 probe:
-	$(PY) -m rlsproof.run --variant $(TARGET) --leak-probes $(PROBES)
+	$(PY) -m rlsproof.run --variant $(TARGET) --probes-per-path $(PROBES)
 
 # env.json gets the digest of the image rlsp-pg really runs, not $(PG_IMAGE): an old container may
 # hold another one. CI sets the variable itself. With no container it is empty, recorded as null.
@@ -40,19 +43,24 @@ probe bench recall: export RLSPROOF_PG_IMAGE ?= $(shell docker image inspect -f 
 leakyrag-selftest:
 	$(PY) -m leakyrag.selftest
 
-# F04 and F05 on Supavisor: starts a scratch Supabase project, probes it, removes it.
+# F04, F05, and every stack form on PostgREST and Supavisor (both pool modes): starts a scratch
+# Supabase project, probes it, removes it. STACK_SET=smoke for F01, F02, F06, F07 plus the fixed `search` Edge
+# Function on the edge transport (the F04 flaw form runs only in STACK_SET=all); PROBES per path.
 leakyrag-stack: export SUPABASE := $(SUPABASE)
+leakyrag-stack: export STACK_SET ?= all
+leakyrag-stack: export PROBES := $(PROBES)
 leakyrag-stack:
 	$(PY) -m leakyrag.stack
 
 # The same, plus the randomised leak bound per form; reports go to results/<date>-<sha>/.
 bench:
-	$(PY) -m leakyrag.selftest --leak-probes $(PROBES)
+	$(PY) -m leakyrag.selftest --probes-per-path $(PROBES)
 
 # Keeps the leak probes on: recall writes the same fixed.md as probe, and a run with
-# --leak-probes 0 would replace the report that holds the leak bound.
+# --probes-per-path 0 would replace the report that holds the leak bound.
+# OUT=<dir> writes a second run elsewhere, for python -m rlsproof.recall_agree (calibrate, compare).
 recall:
-	$(PY) -m rlsproof.run --variant fixed --leak-probes $(PROBES) --recall
+	$(PY) -m rlsproof.run --variant fixed --probes-per-path $(PROBES) --recall $(if $(OUT),--out $(OUT))
 
 # Three pinned tools over every database-layer flaw and twin, on a scratch Supabase stack.
 baselines: export SUPABASE := $(SUPABASE)
