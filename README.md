@@ -136,6 +136,8 @@ A demo run: [docs/action-demo.md](docs/action-demo.md).
 - **A "0 leaks" result is a bound for one probe set**, with its own N per path. It is not proof.
 - **Recall:** one corpus and model; the recall gate fails on the shipped setting and `make recall` exits 2; latency is client wall time.
 - **Two embedders.** The app uses fastembed. The verifier, pytest and the Action use a hashing embedder, so they say nothing about real-model recall.
+- **The demo API picks the user from an `X-Demo-User` header.** A real deployment verifies a Supabase JWT ([details](docs/limits.md)).
+- **Answers are extractive by default**; an LLM is optional and does not change retrieval or the checks ([details](docs/limits.md)).
 - **Scope:** Postgres/pgvector retrieval paths only. No prompt injection, no other vector databases, one Edge Function (F04's).
 - **The Action needs the schema contract** (CLAUDE.md section 6) and exits 4 without it.
 - **pgTAP replay and SARIF are partial:** replay covers table, view and RPC paths over SQL only; SARIF locations come from a text search of your migrations.

@@ -15,18 +15,23 @@ A "0 leaks" result is a bound for one probe set. It is not proof that no leak ex
 
 - **Mostly plain Postgres with a Supabase shim.** `db/00_supabase_shim.sql` fakes the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The verifier calls SQL the way PostgREST would. It is not PostgREST itself.
 - **The fixed schema is also tested with pgTAP** on the Supabase CLI stack (`make pgtap`).
-- **A real Supabase stack runs only in `make leakyrag-stack`.** There, the five retrieval paths are probed over PostgREST and Supavisor, and F04 and F05 run too. Pooler setup: transaction mode, transaction mode, default_pool_size 0; session mode, session mode, default_pool_size 2 (both from [env.json](../results/2026-12-16-a6031fc/stack/env.json)). Larger pools were not tested.
+- **A real Supabase stack runs only in `make leakyrag-stack`.** There, the five retrieval paths are probed over PostgREST and Supavisor, and F04 and F05 run too. Pooler setup: transaction mode, default_pool_size 0; session mode, default_pool_size 2 (both from [env.json](../results/2026-12-16-a6031fc/stack/env.json)). Larger pools were not tested.
 - **Some paths run over direct SQL only.** These are `context`, `owner_role` and `pooled_session`. F03, F05 and F11 list `sql` as their only transport in `leakyrag/manifest.json`.
-- **The `server` identity's context probe checks `match_sections` row IDs only.** It does not read the assembled LLM context for that identity (see the CLAUDE.md week 7b note).
+- **The `server` identity's context probe checks `match_sections` row IDs only.** It does not read the assembled LLM context for that identity. See its row in [fixed.md](../results/2026-12-17-73902bf/fixed.md).
 - **pgvector version** in the stack run: [0.8.2](../results/2026-12-16-a6031fc/stack/env.json). Behavior of iterative scans depends on it.
 - **The demo API picks the user from an `X-Demo-User` header.** A real deployment verifies a Supabase JWT.
-- **Supabase's Security Advisor (Splinter)** is one of the baselines. See `docs/decision-wk5.md` for the comparison. The page does not claim more than that file.
+- **F05 leaks through Supavisor only with one server connection** (`default_pool_size` 0; a size of 1 allows a second backend). Larger pools were not tested. See [stack.md](../results/2026-12-16-a6031fc/stack/stack.md).
+- **The baselines missed real leaks.** Splinter, SupaShield and rlsgrid missed several of the 13 database-layer flaws, and some flaw forms were never run against them. The counts and the kind of each miss are in `docs/decision-wk5.md`; this page does not repeat them.
 
 ## Recall
 
 - **One corpus and one model.** The recall study uses the sample corpus and `BAAI/bge-small-en-v1.5`. Other corpora and models can behave differently.
-- **The recall gate fails on the shipped setting.** The gate needs the lower Wilson bound of full recall to be at least 0.90. In the calibration, the large tenant passed in [3](../results/2026-12-17-69b2468/calibration/gate.csv) of 10 builds, and the tiny tenant in [0](../results/2026-12-17-69b2468/calibration/gate.csv) of 10. The week 9 run shows the same: large [4](../results/2026-12-18-438d515-agree/gate.csv) of 23, tiny [0](../results/2026-12-18-438d515-agree/gate.csv) of 23. `make recall` exits 2.
+- **The recall gate fails on the shipped setting.** The gate needs the lower Wilson bound of full recall to be at least 0.90. In the calibration, the large tenant passed in [3](../results/2026-12-17-69b2468/calibration/gate.csv) of 10 builds, and the tiny tenant in [0](../results/2026-12-17-69b2468/calibration/gate.csv) of 10. Over the pool of 23 earlier builds, the gate gave: large [4](../results/2026-12-18-438d515-agree/gate.csv) of 23, tiny [0](../results/2026-12-18-438d515-agree/gate.csv) of 23. The week 9 pair of runs (runE, runF) had the same gate pass count per tenant, and no tenant passed in every build ([compare.txt](../results/2026-12-18-438d515-agree/compare.txt)). `make recall` exits 2.
 - **Agreement between runs.** The first test (one build per run) was NOT MET. See `docs/methodology.md` section 5. The pre-registered 5-build test was MET: [compare.txt](../results/2026-12-18-438d515-agree/compare.txt) says "agree", and the tolerances are in [tolerance.csv](../results/2026-12-18-438d515-agree/tolerance.csv). It is one pair of runs. It does not prove the means are stable.
+- **The gate covers only the `iterative` setting.** A pass says nothing about the default `ef40` cell (`docs/methodology.md` section 4).
+- **Recall of the hybrid `match_sections` is not measured.** Reciprocal rank fusion has no exact-scan ground truth (`docs/methodology.md` section 6).
+- **Partial-index cells show planner use only.** They do not show that partial indexes are a fix (`docs/methodology.md` section 6).
+- **The latency warm-up does not fully warm the cache.** The query plans still show reads from outside shared buffers (`docs/methodology.md` section 5).
 - **Latency is client wall time** against a local container. It is not a production figure and not comparable across cells (`docs/methodology.md` section 6).
 - **Two embedders.** The app uses fastembed with the real model. The verifier and pytest use a 384-dim hashing embedder, so they are deterministic and need no download. The security check does not depend on embedding quality, because canary tokens make sure a visible chunk is found.
 
