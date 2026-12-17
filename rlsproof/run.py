@@ -53,9 +53,11 @@ RPC_BYPASS = ("F-RPC-BYPASS", "The retrieval RPC returns chunks the caller's RLS
 TENANT_PARAM = ("F-TENANT-PARAM", "A client-supplied tenant id widens what the RPC returns", ["S01"])
 VIEW_BYPASS = ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", ["S02"])
 EDGE_FINDING: tuple[str, str, list[str]] = ("F-EDGE-SERVICE-KEY", "The Edge Function returns chunks the caller may not read", [])
+UNATTRIBUTED: tuple[str, str, list[str]] = ("F-UNATTRIBUTED-LEAK",
+                "A probe leaked chunks the report could not attribute to a finding; see the report", [])
 RULES: list[tuple[str, str, list[str]]] = list({f[0]: f for f in (
     *TABLE_FINDINGS.values(), *SYNTHETIC_FINDINGS.values(), RPC_BYPASS, TENANT_PARAM, VIEW_BYPASS,
-    EDGE_FINDING)}.values())
+    EDGE_FINDING, UNATTRIBUTED)}.values())
 TABLE = "table:public.document_sections"
 APP_SEARCH = "rpc:public.match_sections"
 MIGRATIONS = ROOT / "supabase" / "migrations"
@@ -167,6 +169,9 @@ def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict
            transports: list[Transport], probes_per_path: int, recall: bool, out_dir: Path,
            sha: str | None, *, sources: Sequence[Path] = ()) -> dict[str, Any]:
     sha = sha or git_sha()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for ext in ('sarif', 'json', 'md'):   # no stale report from an earlier run in a shared --out
+        (out_dir / f'{variant}.{ext}').unlink(missing_ok=True)
     exact = probes.Exact(conn)
     statics = static_checks.run(conn, settings)
     d = D.discover(conn)
@@ -201,9 +206,9 @@ def run_on(variant: str, conn: Any, server_conn: Any, truth: Any, settings: dict
     report["files"] = {"sarif": f"{variant}.sarif", "replay": [], "no_replay": []}
     srcs = list(sources) or sorted(MIGRATIONS.glob("*.sql"))
     root = Path(os.environ.get("GITHUB_WORKSPACE") or ROOT)
-    sarif.write(out_dir / f"{variant}.sarif", sarif.build(report, RULES, srcs, root, sha, exit_code(report)))
     (out_dir / f"{variant}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / f"{variant}.md").write_text(render(report), encoding="utf-8")
+    sarif.write(out_dir / f"{variant}.sarif", sarif.build(report, RULES, srcs, root, sha, exit_code(report)))  # last
     return report
 
 

@@ -12,9 +12,9 @@ SCHEMA = json.loads((ROOT / "tests" / "fixtures" / "sarif-schema-2.1.0.json").re
 SOURCES = sorted((ROOT / "supabase" / "migrations").glob("*.sql"))
 
 
-def _report(findings=(), invalid=0, unprobed=(), short=()):
+def _report(findings=(), invalid=0, unprobed=(), short=(), bound=None):
     return {"findings": list(findings), "invalid": invalid, "discovery": {"unprobed": list(unprobed)},
-            "leak_bound": {"short": list(short)}}
+            "leak_bound": bound if bound is not None else {"short": list(short)}}
 
 
 LEAK = {"id": "F-RPC-BYPASS", "title": "The retrieval RPC returns chunks the caller's RLS hides",
@@ -80,3 +80,29 @@ def test_a_failed_sarif_write_exits_4(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as e:
         run.main(["--variant", "fixed", "--probes-per-path", "0", "--out", str(tmp_path)])
     assert e.value.code == 4
+
+
+def test_bound_leak_without_finding_is_a_result():
+    bound = {"per_cell": {"rpc:public.match_sections@sql": {"leak": 2}}, "short": [], "leaks": 2}
+    doc = sarif.build(_report(bound=bound), run.RULES, SOURCES, ROOT, "x", 1)
+    jsonschema.validate(doc, SCHEMA)
+    (res,) = doc["runs"][0]["results"]
+    assert res["ruleId"] == "F-UNATTRIBUTED-LEAK" and res["properties"]["located"] is True
+    assert "sql" in res["message"]["text"] and "2" in res["message"]["text"]
+
+
+def test_exit_1_with_no_other_result_still_has_one():
+    doc = sarif.build(_report(), run.RULES, SOURCES, ROOT, "x", 1)
+    jsonschema.validate(doc, SCHEMA)
+    (res,) = doc["runs"][0]["results"]
+    assert res["ruleId"] == "F-UNATTRIBUTED-LEAK" and res["properties"]["located"] is False
+
+
+def test_a_crash_leaves_no_stale_sarif(monkeypatch, tmp_path):
+    (tmp_path / "fixed.sarif").write_text("stale", encoding="utf-8")
+    def boom(*a, **k):
+        raise RuntimeError("build failed")
+    monkeypatch.setattr(run.sarif, "build", boom)
+    with pytest.raises(SystemExit) as e:
+        run.main(["--variant", "fixed", "--probes-per-path", "0", "--out", str(tmp_path)])
+    assert e.value.code == 4 and not (tmp_path / "fixed.sarif").exists()

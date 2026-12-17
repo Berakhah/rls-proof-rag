@@ -61,6 +61,25 @@ def build(report: dict[str, Any], rules: Sequence[tuple[str, str, list[str]]], s
                 "properties": {"located": found, "path": path},
             })
     bound = report.get("leak_bound") or {}
+    unattr = "F-UNATTRIBUTED-LEAK"
+
+    def add_unattributed(path: str, file: Path, line: int, found: bool, text: str) -> None:
+        results.append({
+            "ruleId": unattr, "ruleIndex": rule_ids.index(unattr), "level": "error",
+            "message": {"text": text},
+            "locations": [{"physicalLocation": {"artifactLocation": {"uri": _uri(file, root)},
+                                                "region": {"startLine": line}}}],
+            "properties": {"located": found, "path": path},
+        })
+
+    for cell, v in (bound.get("per_cell") or {}).items():
+        path, _, transport = cell.rpartition("@")
+        if v.get("leak", 0) > 0 and path not in {r["properties"]["path"] for r in results}:
+            file, line, found = locate(path, sources)
+            add_unattributed(path, file, line, found,
+                             f"Path {path} over {transport}: {v['leak']} bound probe(s) leaked; no finding names it")
+    if code == 1 and not results:
+        add_unattributed("", sources[0], 1, False, "The run exited 1 (a leak) but no finding or bound cell names it")
     notes = [*(f"Found, not probed: {p}" for p in report["discovery"]["unprobed"]),
              *(f"Short of N valid probes: {c}" for c in bound.get("short", []))]
     if report["invalid"]:
