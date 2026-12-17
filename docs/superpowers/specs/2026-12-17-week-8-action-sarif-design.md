@@ -15,6 +15,15 @@ Repo plan row: week 8, exit "Action green on a fresh demo repo in ≤ 10 lines o
 - D5. pgTAP replay covers the `sql` transport only; other transports are listed, not dropped.
 - D6. No flaw SQL is committed outside `leakyrag/flaws/` (rule 5). The CI fixture that must leak is
   assembled at job time by copying `leakyrag/flaws/F01_definer_rpc/flaw.sql` into a temp folder.
+- D7. `db/01_verifier_owner.sql` stops naming our policies. It becomes a `do` block over
+  `pg_policies` on the four contract tables, so it works on any schema that meets the contract
+  and the `owner_role` probe (F-OWNER-BYPASS) still runs on callers' migrations. Added after
+  review: the old file named `memberships_own`, `tenants_member`, `documents_read` and
+  `sections_read`, so any other schema would have failed in the overlay with exit 4.
+- D8. The pgTAP replay tests run under `make pgtap` (Supabase stack), not in the plain `pgvector`
+  image: that image very likely has no pgTAP, and installing it with `apt-get` at run time
+  would be unpinned (rule 6). The plan keeps a one-command check (`create extension pgtap` in
+  the pinned image) only to confirm this.
 
 ## 1. Verifier input: `--migrations DIR`
 
@@ -28,15 +37,22 @@ python -m rlsproof.run --migrations DIR [--probes-per-path N] [--out DIR]
 
 Steps:
 1. Create a scratch database `rlsp_migrations` (existing `create_database`, rule 7 guard unchanged).
-2. Apply `db/00_supabase_shim.sql`, then every `DIR/*.sql` in filename order, then
-   `db/01_verifier_owner.sql`. A migration that errors → exit 4, file name in the message.
-3. **Contract check** (new `rlsproof/contract.py`, one function `check(conn) -> list[str]`):
+2. Apply `db/00_supabase_shim.sql`, then every `DIR/*.sql` in filename order. A migration that
+   errors → exit 4, file name in the message.
+3. **Contract check**, before the overlay (new `rlsproof/contract.py`, one function
+   `check(conn) -> list[str]`):
    tables `tenants`, `memberships(user_id, tenant_id, group_ids)`,
    `documents(id, tenant_id, owner_id, title, acl_groups)`,
    `document_sections(id, document_id, tenant_id, content, embedding, fts)` with `embedding`
    of type `vector(384)`, and function `match_sections(vector, text, integer)`. Any missing item
    → exit 4 listing all of them. Nothing is seeded into a non-matching schema.
-4. Seed, delete, discover, probe, bound: unchanged (`run_on`). Variant name: `migrations`.
+4. Apply `db/01_verifier_owner.sql` (generic, D7): give `rag_owner` the four tables, and add
+   `rag_owner` to each of their policies' roles unless the policy already applies to `public`.
+   An overlay error → exit 4, named as the overlay, not as a caller migration.
+5. Seed, delete, discover, probe, bound: unchanged (`run_on`). Variant name: `migrations`.
+
+The `fixed` variant and the flaw forms use the same generic overlay, so `make probe TARGET=fixed`
+and `make leakyrag-selftest` re-prove it; their order (overlay before the flaw SQL) is unchanged.
 
 The fixed app's own `supabase/migrations/` must pass this path with 0 leaks — that is the
 regression check that `--migrations` and `--variant fixed` agree.
@@ -86,9 +102,8 @@ Paths `pooled_session`, `context`, `owner_role`, `edge` get no replay; the repor
 "No pgTAP replay (needs pooler / app / HTTP)".
 
 Test: for F01 (rpc), F02 (view) and X04 (table), the emitted replay fails on the flaw form and
-passes on its twin (pytest runs the SQL with pgTAP installed in the scratch DB and reads `ok`/`not ok`).
-If pgTAP cannot be installed in the plain `pgvector` image, the test runs under `make pgtap`
-(Supabase stack) instead; the plan decides after a one-command check.
+passes on its twin. The test runs under `make pgtap` on the Supabase stack (D8) and reads
+`ok`/`not ok`; pytest only checks that the emitter writes the expected files and SQL.
 
 ### 2.3 Markdown
 
@@ -100,7 +115,8 @@ no-replay list. The per-path N / leaks / bound table is unchanged.
 ### 3.1 `action.yml`
 
 Inputs: `migrations` (default `supabase/migrations`), `probes` (default `300`),
-`upload-sarif` (default `true`). Steps:
+`upload-sarif` (default `true`). Outputs: `exit-code` (the verifier's code) and `sarif` (path of
+`migrations.sarif`), so a caller can tell a leak (1) from a crash (4). Steps:
 
 1. `docker run -d` the pgvector image pinned by digest (same digest as `ci.yml`), published on a
    free port; wait on `pg_isready` (timeout → exit 4).
@@ -108,16 +124,20 @@ Inputs: `migrations` (default `supabase/migrations`), `probes` (default `300`),
 3. `uv run python -m rlsproof.run --migrations "$GITHUB_WORKSPACE/<input>" --probes-per-path <probes> --out "$RUNNER_TEMP/rlsproof"`
    with `RAG_DSN` pointing at the container; record the exit code.
 4. `if: always()`: append `migrations.md` to `$GITHUB_STEP_SUMMARY`; upload the folder (incl.
-   `replay/`) with `actions/upload-artifact` pinned by SHA; if `upload-sarif`, upload with
-   `github/codeql-action/upload-sarif` pinned by SHA.
+   `replay/`) with `actions/upload-artifact` pinned by SHA; if `upload-sarif` and the run is not a
+   pull request from a fork (its token cannot write `security-events`), upload with
+   `github/codeql-action/upload-sarif` pinned by SHA. A skipped upload is noted in the step summary.
 5. Exit with the verifier's code.
 
 ### 3.2 CI job `action-selftest` (in `ci.yml`)
 
 - `uses: ./` with `migrations: supabase/migrations` → must exit 0.
 - Build `$RUNNER_TEMP/leaky/` = `supabase/migrations/*` + `leakyrag/flaws/F01_definer_rpc/flaw.sql`
-  (renamed to sort last); `uses: ./` with `upload-sarif: false`, `continue-on-error: true`;
-  then assert exit code 1 and `F-RPC-BYPASS` in the SARIF. Nothing flawed is committed (D6).
+  (renamed to sort last); `uses: ./` with an `id`, `upload-sarif: false`, `continue-on-error: true`;
+  then assert `steps.<id>.outputs.exit-code == 1` and `F-RPC-BYPASS` in the file at
+  `steps.<id>.outputs.sarif`. Nothing flawed is committed (D6).
+- Same, with the four policies of `supabase/migrations/` renamed by `sed` at job time → must exit 0.
+  Proves the generic overlay (D7) on a schema whose names differ from ours.
 
 ### 3.3 Demo repo (`examples/demo-repo/`)
 
@@ -130,7 +150,9 @@ Inputs: `migrations` (default `supabase/migrations`), `probes` (default `300`),
 
 ### 3.4 Docs
 
-- README: "Use it in CI" with the YAML; extend `## Limits` with: §6 contract required; hashing
+- README: "Use it in CI" with the YAML; extend `## Limits` with: §6 contract required; migrations
+  run on plain Postgres plus `db/00_supabase_shim.sql`, so objects the shim lacks (for example
+  `storage`, or `auth` tables beyond what the shim fakes) make the run exit 4; hashing
   embedder (probes do not measure real-model recall); no replay for pooler/app/edge paths; regex
   SARIF location; local throwaway database only (rule 7). Every number links to `results/`.
 - `SECURITY.md`: how to report; planted flaws are intentional and live only in `leakyrag/flaws/`;
@@ -138,9 +160,13 @@ Inputs: `migrations` (default `supabase/migrations`), `probes` (default `300`),
 
 ### 3.5 Traceability
 
-Refresh every row in `docs/audit/traceability.md` whose Phase is ≤ W7 and not marked done
-(phases `0`, `0.5`, `0 (amend RP)`, `W5`, `W7`, `W7, W9`; 26 rows at `b4043ee`): check against the repo, update state and
-evidence links. Close the two W8 rows at the end. Update the header's "How current" line.
+Refresh every row in `docs/audit/traceability.md` that is not marked done and whose Phase tags
+are all ≤ W7 (35 rows at `b4043ee`), plus the one row tagged `W7, W9`: 36 rows in all.
+Tags: `0` (9), `0.5` (6), `0 (amend RP)` (3), `W5` (3), `W7` (4), `W7, W9` (1), and one row each
+of `0, W7`, `0 stub, W5`, `0.5 (behavior commit)`, `0.5 (docs commit)`, `0.5 (env), W6–W7`,
+`W2`, `W2 (built)`, `W2, W7`, `W3–W4`, `W4, W7`. Rows that name a week after W7 (`0 → W9`,
+`0 stub, W9`, `0.5 → W9`, `0.5, W10`, `0.5, W8, W10`, `W8–W10`) are left for their later week.
+Check each row against the repo, update state and evidence links. Close the two W8 rows at the end. Update the header's "How current" line.
 Rows already marked done are not re-checked.
 
 ## Error handling
@@ -149,6 +175,7 @@ Rows already marked done are not re-checked.
 |---|---|
 | neither or both of `--variant` / `--migrations` | exit 4 (usage) |
 | migration SQL error | exit 4, file named |
+| overlay SQL error (after a passing contract check) | exit 4, named as the overlay |
 | contract mismatch | exit 4, every missing object named |
 | Postgres container not ready in time | exit 4 (action step) |
 | SARIF/replay write fails | exit 4 (a crash never looks like clean or leak) |
