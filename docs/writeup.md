@@ -20,7 +20,7 @@ A RAG app reads chunks in more ways than one. It reads them through the table, t
 - a pooled connection can keep the last user's claims;
 - the answer step can fetch documents again with the service key.
 
-None of these shows up when you test the table alone. And a test that reads the chatbot's answer only sees what the model chose to repeat. So this project judges by rows, not by text.
+Most of these do not show up when you test the table alone. And a test that reads the chatbot's answer only sees what the model chose to repeat. So this project judges by rows, not by text.
 
 ## 2. Where it leaks: 12 flaws, one per path
 
@@ -46,7 +46,7 @@ The table shows one leaking path per flaw from the latest run. "Leaked" counts v
 Read the counts in two groups:
 
 - **Definer and ownership flaws leak on every probe.** F01, F02, F03, F07, F08, F11 and F12 skip RLS for the whole path. So every probe on that path leaks.
-- **Policy and data flaws leak on some probes.** F06, F09 and F10 leak only for the identities and documents the bad rule touches. They also leak on several paths at once, because the bad rule sits in a policy that every path reads. The per-flaw reports list each path, for example [F10.md](../results/2026-12-17-b8a2fb2/F10.md).
+- **Policy and data flaws leak on some probes.** F06 and F10 leak only for the identities and documents the bad policy touches. F09 has the fixed policies; its cause is one misfiled row: a tenant A chunk stored under a tenant B document, because the foreign key leaves out `tenant_id`. Access follows the document, so every path that respects RLS shows that chunk to tenant B. All three leak on several paths at once, because the cause sits under every RLS path. The per-flaw reports list each path, for example [F10.md](../results/2026-12-17-b8a2fb2/F10.md).
 
 F05 is a timing flaw. It leaks only when the pool hands a used connection to a caller who sends no claims. Its count depends on the pool, so it is not a rate you can carry to your app. F04 runs only on a real Supabase stack ([F04.md](../results/2026-12-17-73902bf/stack/tx/F04.md)). Its fixed twin is this repo's own Edge Function.
 
@@ -62,7 +62,7 @@ Source: [grid.csv](../results/2026-12-16-e9fd7ff/baselines/grid.csv), one cell p
 
 Read this result with care. It is not "these tools are bad":
 
-- **Misses are counted across all three tools.** A flaw counts as missed only when no tool flags it for its mechanism.
+- **Misses are counted across all three tools.** A flaw counts as missed only when no tool flags it for its mechanism. A flaw with two forms (F06, F07) counts as caught only when both forms are caught.
 - **Most misses are "not tested", not "cannot detect".** A check for that behavior did not run on this schema. For example, SupaShield's behavior probes ran on [0](../results/2026-12-16-e9fd7ff/baselines/coverage.csv) items and skipped 80 on the fixed schema.
 - **rlsgrid was "inapplicable" on this schema.** It skipped every probe ([300](../results/2026-12-16-e9fd7ff/baselines/coverage.csv) skipped). That is not a miss.
 - **Splinter catches the definer cases.** Its cell for F01 is "[caught](../results/2026-12-16-e9fd7ff/baselines/grid.csv)". Its cell for F10, the group-name flaw, is "[none](../results/2026-12-16-e9fd7ff/baselines/grid.csv)". A linter reads the catalog. It cannot see that a policy compares the wrong column.
@@ -127,15 +127,15 @@ What these numbers do not say: they do not say the app cannot leak. They bound t
 
 ## 6. Recall: the cost of RLS on an HNSW index
 
-RLS has a cost you will feel before you see any leak. pgvector filters rows after the HNSW index scan, and an RLS policy is a filter. With default settings (`hnsw.ef_search = 40`), the index returns about 40 candidates. Then RLS removes the ones the caller may not read. A small tenant can end up with almost nothing.
+RLS has a cost you will feel before you see any leak. pgvector filters rows after the HNSW index scan, and an RLS policy is a filter. With `hnsw.ef_search = 40` and iterative scans off (pgvector's default before 1.0), the index returns about 40 candidates. Then RLS removes the ones the caller may not read. A small tenant can end up with almost nothing.
 
-The study uses 3 tenants of different sizes, the real embedding model and an exact scan as ground truth. For the tiny tenant at default settings, mean recall@10 was [1.9%](../results/2026-12-17-69b2468/recall.csv). That is the moment someone makes the search function `SECURITY DEFINER` to "fix" it, which is F12.
+The study uses 3 tenants of different sizes, the real embedding model and an exact scan as ground truth. It measures vector search only. `match_sections` is hybrid (vector plus full text), and hybrid recall is not measured. pgvector 1.0 turns iterative scans on by default (`strict_order`); no cell measures that setting alone. For the tiny tenant with `ef_search = 40` and iterative scans off, mean recall@10 was [1.9%](../results/2026-12-17-69b2468/recall.csv). That is the moment someone makes the search function `SECURITY DEFINER` to "fix" it, which is F12.
 
 ![Full recall per tenant and setting](charts/recall-full-rate.svg)
 
 Source: [recall.csv](../results/2026-12-17-69b2468/recall.csv), 200 queries per cell.
 
-The safe fix is iterative index scans (`hnsw.iterative_scan = relaxed_order`), set on `match_sections` itself. The scan keeps going until it has enough rows that pass the filter. In this run, the share of queries with full recall@10 under iterative scans was:
+The fix that keeps RLS is iterative index scans (`hnsw.iterative_scan = relaxed_order`), set on `match_sections` itself. The scan keeps going until it has enough rows that pass the filter. In this run, the share of queries with full recall@10 under iterative scans was:
 
 - tiny tenant: [66.0%](../results/2026-12-17-69b2468/recall.csv) (lower 95% Wilson bound 59.2%);
 - small tenant: [89.5%](../results/2026-12-17-69b2468/recall.csv);
@@ -161,14 +161,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: Berakhah/rls-proof-rag@1278219bd0ec8ede6da80c7b5c61e6dab6536b3a
+      - uses: Berakhah/rls-proof-rag@39068950b4edcb44ddaa015cfde5bb9c5b57346c
 ```
 
-The Action starts a throwaway Postgres on the runner and applies your migrations. It seeds canaries, discovers the retrieval paths and probes each one as every identity. It never connects to your Supabase project. Your schema must follow a small contract: the four tables and `match_sections(vector, text, integer)`. Otherwise the Action exits 4 and names what is missing.
+The Action starts a throwaway Postgres on the runner and applies your migrations. It seeds canaries, discovers the retrieval paths and probes each one as every identity. It never connects to your Supabase project. Your schema must follow a small contract: the four tables, `document_sections.embedding` as `vector(384)`, and `match_sections(vector, text, integer)`. `match_sections` and `document_sections` must also be reachable by the API roles. Otherwise the Action exits 4 and names what is missing.
 
 On the demo repo, `match_sections` had [0](../results/2026-12-17-3906895-demo/migrations.json) leaks in 300 probes; 95% upper bound 0.99% for this probe set. The other paths are in [migrations.md](../results/2026-12-17-3906895-demo/migrations.md). The run details are in [docs/action-demo.md](action-demo.md).
 
-A leak fails the job. It also puts a SARIF result in code scanning. For a table, view or RPC leak it writes a pgTAP test that replays it.
+A leak fails the job. It also puts a SARIF result in code scanning. On pull requests from forks the SARIF upload is skipped, because GitHub does not let them write code scanning results; the job summary says so. For a table, view or RPC leak it writes a pgTAP test that replays it.
 
 ## 8. Limits
 
