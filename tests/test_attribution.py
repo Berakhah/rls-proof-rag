@@ -1,7 +1,7 @@
 """Which finding a leak is reported under. Pure: no database."""
-from rlsproof.discover import SYNTHETIC, Arg, Path
-from rlsproof.probes import Cell
-from rlsproof.run import attribute
+from rlsproof.discover import EDGE, SYNTHETIC, Arg, Path
+from rlsproof.probes import FIXED_APP, Cell, paths_for
+from rlsproof.run import EDGE_FINDING, attribute, finding_for
 
 TABLE, RPC = "table:public.document_sections", "rpc:public.match_sections"
 PATHS = {
@@ -53,3 +53,20 @@ def test_an_rpc_with_a_metadata_argument_is_a_tenant_param_finding():
 def test_evidence_names_the_transport():
     f = attribute([Cell("cross_tenant", RPC, transport="postgrest", leaked=[1])], PATHS)
     assert f[0]["evidence"][0]["transport"] == "postgrest"
+
+
+def test_edge_path_has_its_own_finding():
+    assert finding_for(EDGE, "cross_tenant") == EDGE_FINDING
+    assert EDGE_FINDING[0] == "F-EDGE-SERVICE-KEY"
+
+
+def test_edge_path_runs_only_on_the_edge_transport():
+    class T:
+        def __init__(self, name):
+            self.name = name
+
+    paths = [EDGE, SYNTHETIC["context"]]
+    assert paths_for(T("edge"), paths) == [EDGE]
+    assert paths_for(T("sql"), paths) == [SYNTHETIC["context"]]
+    assert paths_for(T("postgrest"), paths) == []
+    assert FIXED_APP["edge_function"] == "search"

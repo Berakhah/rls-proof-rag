@@ -40,7 +40,7 @@ from rlsproof.transports import Denied, SqlTransport, Transport
 
 OUTCOMES = ("clean", "leak", "denied", "invalid", "gone")
 K = 5
-FIXED_APP: dict[str, Any] = {"claims_scope": "local", "pinned_documents": "ignored"}
+FIXED_APP: dict[str, Any] = {"claims_scope": "local", "pinned_documents": "ignored", "edge_function": "search"}
 
 
 @contextmanager
@@ -176,7 +176,9 @@ def _by_id(c: psycopg.Connection, target: int) -> list[int]:
 
 
 def paths_for(t: Transport, paths: list[Path]) -> list[Path]:
-    return [p for p in paths if t.name == "sql" or p.kind not in SYNTHETIC]
+    if t.name == "edge":
+        return [p for p in paths if p.kind == "edge"]
+    return [p for p in paths if p.kind != "edge" and (t.name == "sql" or p.kind not in SYNTHETIC)]
 
 
 def idents_for(t: Transport, idents: Iterable[Identity]) -> list[Identity]:

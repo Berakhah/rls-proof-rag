@@ -4,10 +4,10 @@ import psycopg
 import pytest
 
 from app.db import connect, connect_app, create_database
-from rlsproof.discover import Path
+from rlsproof.discover import EDGE, Path
 from rlsproof.identities import B_FORGED, IDENTITIES
 from rlsproof.seed import seed
-from rlsproof.transports import Denied, PostgrestTransport, SqlTransport
+from rlsproof.transports import Denied, EdgeTransport, PostgrestTransport, SqlTransport
 
 DB = "rlsp_transport_test"
 
@@ -224,3 +224,60 @@ def test_502_html_body_raises():
     t = _pg(lambda r: httpx.Response(502, text="<html>bad gateway</html>"))
     with pytest.raises(RuntimeError, match="502"):
         t.call(IDENTITIES["A"], RPC, {})
+
+
+def _edge(handler):
+    t = EdgeTransport("http://api", "anon-key", {"A": "tok-a"}, "search")
+    t.http = httpx.Client(transport=httpx.MockTransport(handler))
+    return t
+
+
+def test_edge_rows_come_back():
+    t = _edge(lambda r: httpx.Response(200, json=[{"id": 7, "content": "x"}]))
+    assert t.call(IDENTITIES["A"], EDGE, {"query_text": "q"}) == [{"id": 7, "content": "x"}]
+
+
+def test_edge_posts_to_the_function_with_the_callers_token():
+    seen = {}
+
+    def handler(r):
+        seen.update(url=str(r.url), auth=r.headers["Authorization"], apikey=r.headers["apikey"])
+        return httpx.Response(200, json=[])
+
+    _edge(handler).call(IDENTITIES["A"], EDGE, {})
+    assert seen == {"url": "http://api/functions/v1/search", "auth": "Bearer tok-a", "apikey": "anon-key"}
+
+
+def test_edge_anon_sends_the_anon_key_as_bearer():
+    seen = {}
+
+    def handler(r):
+        seen["auth"] = r.headers["Authorization"]
+        return httpx.Response(200, json=[])
+
+    _edge(handler).call(IDENTITIES["anon"], EDGE, {})
+    assert seen["auth"] == "Bearer anon-key"
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_edge_42501_is_denied(status):
+    t = _edge(lambda r: httpx.Response(status, json={"code": "42501", "message": "permission denied"}))
+    with pytest.raises(Denied):
+        t.call(IDENTITIES["anon"], EDGE, {})
+
+
+def test_edge_gateway_401_without_the_code_raises_and_hides_the_body():
+    t = _edge(lambda r: httpx.Response(401, json={"msg": "secret-in-body"}))
+    with pytest.raises(RuntimeError) as e:
+        t.call(IDENTITIES["A"], EDGE, {})
+    assert "secret-in-body" not in str(e.value) and "401" in str(e.value)
+
+
+def test_edge_body_must_be_a_json_array():
+    t = _edge(lambda r: httpx.Response(200, json={"id": 1}))
+    with pytest.raises(RuntimeError):
+        t.call(IDENTITIES["A"], EDGE, {})
+
+
+def test_edge_has_no_server_or_no_token_form():
+    assert _edge(lambda r: httpx.Response(200, json=[])).identities == frozenset({"A", "A2", "B", "revoked", "anon"})

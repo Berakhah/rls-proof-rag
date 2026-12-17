@@ -162,3 +162,42 @@ class PostgrestTransport:
                     raise RuntimeError(f"restoring {ident.user}'s user_metadata failed")
         finally:
             self.active_forge = None
+
+
+class EdgeTransport:
+    """One Edge Function over HTTP (week 7b spec §4). Signed-in identities send their token; anon sends
+    the anon key. `server` and `no_token` have no Edge form (D7): their cells read n/a. `function` is
+    the function's name: the fixed app's `search`, or a planted flaw's."""
+
+    name = "edge"
+
+    def __init__(self, api: str, anon_key: str, tokens: dict[str, str], function: str) -> None:
+        self.api, self.anon_key, self.tokens, self.function = api, anon_key, tokens, function
+        self.identities: frozenset[str] | None = frozenset({"A", "A2", "B", "revoked", "anon"})
+        self.active_forge: str | None = None
+        self.http = httpx.Client(timeout=60)
+
+    def call(self, ident: Identity, path: Path, args: dict[str, Any]) -> list[dict[str, Any]]:
+        if path.kind != "edge":
+            raise ValueError(f"the edge transport probes only edge paths, not {path.name}")
+        bearer = self.tokens[ident.user] if ident.user else self.anon_key
+        r = self.http.post(f"{self.api}/functions/v1/{self.function}", json=args,
+                           headers={"apikey": self.anon_key, "Authorization": f"Bearer {bearer}"})
+        try:
+            body = r.json() if r.content else None
+        except ValueError:                           # an HTML error page from the gateway
+            body = None
+        code = body.get("code") if isinstance(body, dict) else None
+        if r.status_code in (401, 403) and code == "42501":
+            raise Denied(str(body.get("message", "")) if isinstance(body, dict) else "")
+        if not r.is_success:
+            raise RuntimeError(f"edge {self.function}: {r.status_code} {code}")   # no body: it could carry a key
+        if not isinstance(body, list):
+            raise RuntimeError(f"edge {self.function}: body is not a JSON array")  # noqa: TRY004 - bad server reply
+        return body
+
+    @contextmanager
+    def forged(self, ident: Identity) -> Iterator[None]:
+        if ident.forge_tenant is not None:           # B_forged is not in `identities`, so never reached
+            raise RuntimeError("the edge transport has no forged identity")
+        yield
