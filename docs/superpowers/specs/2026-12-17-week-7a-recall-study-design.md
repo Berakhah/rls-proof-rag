@@ -26,7 +26,8 @@ Two runs of `make recall` must agree within a stated tolerance.
 | D6 | Exit precedence: crash 4 > leak 1 > invalid 3 > recall 2 > clean 0. Argparse usage errors move from 2 to 4 | Keeps today's order (leak above invalid) and gives exit 2 one meaning (week 3 known limit) |
 | D7 | 40,000 rows (tiny tenant about 200 rows), at least 200 queries per tenant | With fewer than about 100 tenant rows recall@10 says little; 200 queries is the CLAUDE.md §8 floor |
 | D8 | ef40, ef200 and the partial cells set hnsw.iterative_scan = off; the server default is recorded in meta | Found in the exit run: pgvector 1.0.0 defaults to iterative_scan = strict_order, so 'ef_search only' cells must turn it off explicitly |
-| D9 | Agreement tolerance per cell = max(4 × SD of mean recall@10 over 5 calibration runs, one chunk hit); replaces D2's bootstrap half-width | Exit run: two rebuilds differed by up to about 2 points, more than the bootstrap half-width, which measures query sampling, not the HNSW build. Chosen by the user. |
+| D9 | Agreement tolerance per cell = max(4 × SD of mean recall@10 over K = 10 calibration runs, one chunk hit); replaces D2's bootstrap half-width | Exit run: two rebuilds differed by up to about 2 points, more than the bootstrap half-width, which measures query sampling, not the HNSW build. Chosen by the user. K history: attempt 1 used K=5 and failed (small/iterative 0.963 vs 0.980 against tolerance 0.0147; that run sat about 5 SD below the 5-build mean); attempt 2 used K=10 and every cell agreed. |
+| D10 | Gate reported as pass count over the K calibration builds plus the 2 fresh builds; unstable when builds disagree; D9's gate-match clause superseded | In attempt 2 the gate flipped for large (4 of 12 builds passed; tiny and small failed in all 12). An HNSW build is random, so one verdict is not a property of the setting. Chosen by the user. |
 
 ## Data
 
@@ -117,12 +118,15 @@ Wilson bound for full recall below 0.90. Non-empty means exit 2, unless a higher
   bootstrap_seed, bootstrap_resamples}`. `SEEDS` gains `bootstrap`. `SCHEMA_VERSION` goes to 4.
 
 **Agreement.** `python -m rlsproof.recall_agree calibrate --out <tolerance.csv> <run> <run> <run> [...]`
-reads `recall.csv` from K >= 3 calibration runs (the exit uses 5). For each tenant × setting cell,
+reads `recall.csv` from K >= 3 calibration runs (the exit uses 10). For each tenant × setting cell,
 tolerance = max(4 × sample SD of mean recall@10 over the runs, 1 / (10 × queries)); the floor is one
-chunk hit. `compare --tolerance <tolerance.csv> <runA> <runB>` fails a cell when
-|mean A − mean B| > its tolerance, and fails the pair when the gate verdicts differ or when the
-cell sets differ. Exit 0 agree, 1 disagree (cells listed), 4 on unreadable input (a cell in a run but
-not in the tolerance file, or the reverse, and a query count that differs from the tolerance file, included).
+chunk hit. It also writes `gate.csv` (`tenant,builds,passes`) next to the tolerance file.
+`compare --tolerance <tolerance.csv> <runA> <runB>` fails a cell when |mean A − mean B| > its
+tolerance, and fails the pair when the cell sets differ. It does not fail on the gate: it prints each
+tenant's gate result for A and B, marked `unstable` when A and B differ or when `gate.csv` shows
+some but not all builds passing (D10). Exit 0 agree, 1 disagree (cells listed), 4 on unreadable input
+(a cell in a run but not in the tolerance file, or the reverse, a query count that differs from the
+tolerance file, and a missing `gate.csv` included).
 `docs/methodology.md` states the rule and why the only source of difference is the HNSW build
 (same queries, same cached vectors).
 
@@ -136,8 +140,8 @@ TDD; no test needs an LLM.
   hash); queries never equal a row text; cell math from hand-built rows (`full`, `short`, means);
   `recall_gate` on hand-built cells (lower bound below 0.90 fails, above passes; only `iterative`
   counts); `recall.csv` rebuilt from rows matches.
-- `tests/test_recall_agree.py`: agree; one cell outside tolerance; same means but different gate
-  verdict; missing cell; calibration on known inputs (SD, floor, fewer than 3 runs, differing cells);
+- `tests/test_recall_agree.py`: agree; one cell outside tolerance; a gate difference alone exits 0; gate.csv counts and unstable marking;
+  missing gate.csv; missing cell; calibration on known inputs (SD, floor, fewer than 3 runs, differing cells);
   tolerance CSV round trip.
 - `tests/test_run_exit.py`: precedence 4 > 1 > 3 > 2 > 0; an argparse error exits 4.
 - One DB test (small size, hashing embedder): the partial cells record `index_used`, and no
@@ -156,7 +160,7 @@ covered, CLAUDE.md §4, §5 and §12.
 ## Exit
 
 1. `make bench` produces committed results.
-2. Five calibration runs (`make recall OUT=results/<date>-<sha>/calibration/runN`), then `make recall` and
+2. Ten calibration runs (`make recall OUT=results/<date>-<sha>/calibration/runN`), then `make recall` and
    `make recall OUT=results/<date>-<sha>/rerun`; all results folders committed.
 3. `recall_agree calibrate` writes `calibration/tolerance.csv`, and
    `recall_agree compare --tolerance <tolerance.csv> <run1> <run2>` exits 0.

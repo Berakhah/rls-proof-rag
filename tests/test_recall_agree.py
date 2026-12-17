@@ -31,9 +31,29 @@ def test_difference_equal_to_tolerance_agrees():
     assert A.compare(a, b, {("tiny", R.GATED): (0.125, 200)}) == []
 
 
-def test_gate_verdict_differs():
+def test_gate_verdict_difference_is_not_a_cell_problem():
     b = [RUN[0], _c("tiny", "iterative", 0.97, full_lo=0.85)]
-    assert any("gate" in p for p in A.compare(RUN, b, TOL))
+    assert A.compare(RUN, b, TOL) == []
+
+
+def test_gate_counts_known_inputs():
+    runs = [[_c("tiny", R.GATED, 0.9, full_lo=lo), _c("big", R.GATED, 0.9, full_lo=0.95)]
+            for lo in (0.95, 0.85, 0.85)]
+    assert A.gate_counts(runs) == [{"tenant": "big", "builds": 3, "passes": 3},
+                                   {"tenant": "tiny", "builds": 3, "passes": 1}]
+
+
+def test_gate_lines_unstable_from_a_b_mismatch():
+    a, b = [_c("tiny", R.GATED, 0.9)], [_c("tiny", R.GATED, 0.9, full_lo=0.5)]
+    (line,) = A.gate_lines(a, b, {"tiny": (5, 5)})
+    assert "pass" in line and "fail" in line and line.endswith("unstable")
+
+
+def test_gate_lines_unstable_from_counts():
+    a = [_c("tiny", R.GATED, 0.9)]
+    assert A.gate_lines(a, a, {"tiny": (5, 2)})[0].endswith("unstable")
+    assert not A.gate_lines(a, a, {"tiny": (5, 5)})[0].endswith("unstable")
+    assert not A.gate_lines(a, a, {"tiny": (5, 0)})[0].endswith("unstable")
 
 
 def test_missing_cell():
@@ -122,10 +142,12 @@ def _main(*argv):
     return e.value.code
 
 
-def _tol_file(tmp_path, cells=RUN, tol=0.125):
+def _tol_file(tmp_path, cells=RUN, tol=0.125, gate=True):
     p = tmp_path / "tolerance.csv"
     A.write_tolerance(p, [{"tenant": c["tenant"], "setting": c["setting"], "runs": 5, "queries": 200,
                            "mean_of_means": c["mean_recall"], "sd": 0.0, "tolerance": tol} for c in cells])
+    if gate:
+        A.write_gate(tmp_path / "gate.csv", [{"tenant": "tiny", "builds": 5, "passes": 5}])
     return str(p)
 
 
@@ -185,13 +207,28 @@ def test_compare_cell_missing_from_tolerance_is_exit_4(tmp_path):
 
 
 def test_calibrate_main(tmp_path, capsys):
-    dirs = [_write(tmp_path, f"r{i}", [_c("tiny", "ef40", m)]) for i, m in enumerate((0.90, 0.92, 0.94))]
+    dirs = [_write(tmp_path, f"r{i}", [_c("tiny", "ef40", m), _c("tiny", R.GATED, 0.9)])
+            for i, m in enumerate((0.90, 0.92, 0.94))]
     out = tmp_path / "tol.csv"
     assert _main("calibrate", "--out", str(out), *dirs) == 0
     assert str(out) in capsys.readouterr().out
+    assert A.read_gate(tmp_path / "gate.csv") == {"tiny": (3, 3)}
     assert math.isclose(A.read_tolerance(out)[("tiny", "ef40")][0], 0.08)
     assert _main("calibrate", "--out", str(out), *dirs[:2]) == 4
     assert _main("calibrate", "--out", str(out), *dirs[:2], str(tmp_path / "missing")) == 4
+
+
+def test_gate_mismatch_alone_is_exit_0_and_prints_gate(tmp_path, capsys):
+    a = _write(tmp_path, "a", RUN)
+    b = _write(tmp_path, "b", [RUN[0], _c("tiny", "iterative", 0.97, full_lo=0.85)])
+    assert _main("compare", "--tolerance", _tol_file(tmp_path), a, b) == 0
+    out = capsys.readouterr().out
+    assert "gate tiny" in out and "unstable" in out
+
+
+def test_missing_gate_csv_is_exit_4(tmp_path):
+    a, b = _write(tmp_path, "a", RUN), _write(tmp_path, "b", RUN)
+    assert _main("compare", "--tolerance", _tol_file(tmp_path, gate=False), a, b) == 4
 
 
 def test_usage_error_is_exit_4():

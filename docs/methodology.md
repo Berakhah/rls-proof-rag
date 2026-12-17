@@ -57,34 +57,38 @@ When several conditions hold, the highest in this order wins: crash 4 > leak 1 >
 
 ## 5. Agreement between runs
 
-Two runs of `make recall` should agree. They agree when:
+Two runs of `make recall` should agree on the recall numbers. They agree when:
 
 - both runs have the same set of tenant and setting cells;
-- for every cell, the mean recall@10 differs by no more than that cell's calibrated tolerance;
-- the gate verdict is the same in both runs.
+- for every cell, the mean recall@10 differs by no more than that cell's calibrated tolerance.
+
+The gate is not part of this test. It is reported as a pass count (see below).
 
 The only intended source of difference is the HNSW build. Both runs use the same queries and the same cached vectors. The index is rebuilt each run, and HNSW picks node levels from Postgres's own random state, which this study does not control. The bootstrap CI in `recall.csv` measures query sampling, not this, so it is not the tolerance.
 
-**Calibration.** Run `make recall` five times. For each cell, take the sample standard deviation (SD) of the five mean recall@10 values. The tolerance is `max(4 × SD, 1 / (10 × queries))`.
+**Calibration.** Run `make recall` K = 10 times (each run builds the index again). For each cell, take the sample standard deviation (SD) of the K mean recall@10 values. The tolerance is `max(4 × SD, 1 / (10 × queries))`.
 
 - Why 4 × SD: the difference of two fresh runs has SD of about 1.41 × SD, so 4 × SD is about 2.8 sigma of that difference. Under a normal model this falsely reports a disagreement about 0.5% of the time per cell. Using the range of five runs instead would do so about 10% of the time.
-- Why the floor: a cell whose five runs are identical has SD 0. One chunk hit moves the mean by `1 / (10 × queries)`, so a smaller tolerance would fail on a single hit.
+- Why the floor: a cell whose runs are identical has SD 0. One chunk hit moves the mean by `1 / (10 × queries)`, so a smaller tolerance would fail on a single hit.
+- Why K = 10: a first attempt with K = 5 failed. In small/iterative the two runs gave 0.963 and 0.980 against a tolerance of 0.0147, and that run sat about 5 SD below the five-build mean. Five builds estimate the SD too roughly. A second attempt with K = 10 agreed in every cell.
 
-The five calibration runs are separate from the two runs that are compared.
+The calibration runs are separate from the two runs that are compared.
+
+**Gate as a pass count.** An HNSW build is random, so the gate verdict can change from one build to the next. In the second attempt the large tenant passed the 0.90 floor in 4 of 12 builds (the 10 calibration builds plus the 2 fresh ones) and failed in 8. So `calibrate` also writes `gate.csv` next to the tolerance file, with the columns `tenant,builds,passes`. `compare` prints, for each tenant, the gate result of run A and run B and the pass count. A tenant is marked `unstable` when A and B differ, or when some but not all of the calibration builds pass. A gate difference alone does not make `compare` exit 1.
 
 To check:
 
 ```
-make recall OUT=results/<date>-<sha>/calibration/run1   # run1 to run5
+make recall OUT=results/<date>-<sha>/calibration/run1   # run1 to run10
 uv run python -m rlsproof.recall_agree calibrate --out results/<date>-<sha>/calibration/tolerance.csv \
-    results/<date>-<sha>/calibration/run1 ... results/<date>-<sha>/calibration/run5
+    results/<date>-<sha>/calibration/run1 ... results/<date>-<sha>/calibration/run10
 make recall
 make recall OUT=results/<date>-<sha>/rerun
 uv run python -m rlsproof.recall_agree compare --tolerance results/<date>-<sha>/calibration/tolerance.csv \
     results/<date>-<sha> results/<date>-<sha>/rerun
 ```
 
-`calibrate` needs at least 3 runs with the same cells and query counts. `compare` exits 0 when the runs agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows, a cell in a run but not in the tolerance file or the other way round, a query count that differs from the tolerance file). `calibrate` also exits 4 for runs with no cells or the same run directory given twice.
+`calibrate` needs at least 3 runs with the same cells and query counts. `compare` needs `gate.csv` next to the tolerance file. It exits 0 when the cells agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows, a cell in a run but not in the tolerance file or the other way round, a query count that differs from the tolerance file, a missing `gate.csv`). `calibrate` also exits 4 for runs with no cells or the same run directory given twice.
 
 ## 6. Limits
 
