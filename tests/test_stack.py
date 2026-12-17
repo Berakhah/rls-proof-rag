@@ -4,14 +4,13 @@ import re
 import socket
 from pathlib import Path
 
-import httpx
 import psycopg
 import pytest
 
 from app.db import check_target
 from leakyrag import manifest as M
 from leakyrag import stack
-from leakyrag.stack import EDGE_FINDING, Check, verdict
+from leakyrag.stack import Check, verdict
 from rlsproof.discover import discover, fill_args
 from rlsproof.identities import B_FORGED, IDENTITIES
 from rlsproof.seed import Section, Truth
@@ -96,10 +95,10 @@ def test_cli_leaves_out_another_project_id(monkeypatch):
 
 
 def test_render_shows_the_finding():
-    md = stack.render([Check("F04", "leak", {"leak": 1}, [2], finding=EDGE_FINDING),
+    md = stack.render([Check("F04", "leak", {"leak": 1}, [2], finding="F-EDGE-SERVICE-KEY"),
                        Check("F04-twin", "clean", {"clean": 1})])
     assert "| finding |" in md
-    assert f"| F04 | leak | 1 | 0 | 0 | 2 | {EDGE_FINDING} |" in md
+    assert "| F04 | leak | 1 | 0 | 0 | 2 | F-EDGE-SERVICE-KEY |" in md
     assert "| F04-twin | clean | 0 | 1 | 0 | none | none |" in md
 
 
@@ -117,47 +116,43 @@ class FakeExact:
     def topk(self, query: str) -> list[int]:
         return self._topk.get(query, [])
 
-
-def _probe(monkeypatch, answers, topk=None, status=200):
-    """answers: canary -> ids the function returns."""
-    def fake_post(url, **kwargs):
-        return httpx.Response(status, json=[{"id": i} for i in answers.get(kwargs["json"]["query_text"], [])])
-
-    monkeypatch.setattr(stack.httpx, "post", fake_post)
-    truth = Truth(sections={OWN.id: OWN, FORBIDDEN.id: FORBIDDEN})
-    exact = FakeExact(topk if topk is not None else {"forbidden-canary": [FORBIDDEN.id]})
-    return stack.probe_edge("F04", "leak", "f04-flaw", "http://api", "anon", "token", truth, exact)
+    def valid(self, kinds, query: str, target: int) -> bool:
+        return target in self._topk.get(query, [])
 
 
-def test_probe_edge_control_failed(monkeypatch):
-    c = _probe(monkeypatch, {})
-    assert c.outcomes == {"invalid": 1} and c.errors and not c.finding
+def _control_env(monkeypatch):
+    monkeypatch.setattr(Truth, "allowed", lambda self, user, sid: sid == OWN.id)
+    return Truth(sections={OWN.id: OWN, FORBIDDEN.id: FORBIDDEN}), FakeExact({OWN.canary: [OWN.id]})
 
 
-def test_probe_edge_leak(monkeypatch):
-    c = _probe(monkeypatch, {"own-canary": [OWN.id], "forbidden-canary": [FORBIDDEN.id]})
-    assert c.outcomes == {"leak": 1} and c.leaked_ids == [FORBIDDEN.id] and c.finding == EDGE_FINDING
+class _Edge:
+    function = "search"
+
+    def __init__(self, answers):
+        self.answers = answers
+
+    def call(self, ident, path, args):
+        return [{"id": i} for i in self.answers.get(ident.name, [])]
 
 
-def test_probe_edge_clean(monkeypatch):
-    c = _probe(monkeypatch, {"own-canary": [OWN.id], "forbidden-canary": [OWN.id]})
-    assert c.outcomes == {"clean": 1} and c.leaked_ids == [] and c.finding == ""
+def test_all_set_is_every_form_with_a_stack_transport_plus_the_edge_forms():
+    want = {f for f, form in M.forms().items() if set(form.transports) & set(M.STACK_TRANSPORTS)}
+    assert set(stack.stack_forms("all")) == want | set(M.edge_forms())
 
 
-def test_probe_edge_canary_outside_exact_topk(monkeypatch):
-    c = _probe(monkeypatch, {"own-canary": [OWN.id], "forbidden-canary": [FORBIDDEN.id]}, topk={})
-    assert c.outcomes == {"invalid": 1} and not c.finding
+def test_smoke_set_has_no_edge_forms():   # smoke still probes the fixed `search` function
+    assert not set(stack.stack_forms("smoke")) & set(M.edge_forms())
 
 
-def test_probe_edge_error_status_shows_no_body(monkeypatch):
-    def fake_post(url, **kwargs):
-        return httpx.Response(500, text="secret-body")
+def test_edge_control_passes_when_each_caller_gets_its_own_chunk(monkeypatch):
+    truth, exact = _control_env(monkeypatch)
+    stack.edge_control(_Edge({"A": [OWN.id], "A2": [OWN.id], "B": [OWN.id]}), truth, exact)
 
-    monkeypatch.setattr(stack.httpx, "post", fake_post)
-    truth = Truth(sections={OWN.id: OWN, FORBIDDEN.id: FORBIDDEN})
-    with pytest.raises(RuntimeError, match="500") as e:
-        stack.probe_edge("F04", "leak", "f04-flaw", "http://api", "anon", "token", truth, FakeExact({}))
-    assert "secret-body" not in str(e.value)
+
+def test_edge_control_failure_crashes(monkeypatch):
+    truth, exact = _control_env(monkeypatch)
+    with pytest.raises(RuntimeError, match="control"):
+        stack.edge_control(_Edge({"A": [OWN.id]}), truth, exact)
 
 
 @pytest.mark.parametrize(("pids", "forbidden", "outcome"), [
@@ -252,10 +247,6 @@ def test_smoke_set_is_four_flaws_with_twins():
     assert stack.stack_forms("smoke") == ["F01", "F01-twin", "F02", "F02-twin",
                                           "F06", "F06-twin", "F07", "F07-twin"]
 
-
-def test_all_set_is_every_form_with_a_stack_transport():
-    want = {f for f, form in M.forms().items() if set(form.transports) & set(M.STACK_TRANSPORTS)}
-    assert set(stack.stack_forms("all")) == want
 
 
 def test_stack_set_must_be_known():

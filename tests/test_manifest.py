@@ -47,8 +47,8 @@ def test_manifest_types():
         assert isinstance(d["canary"], str) and d["canary"] and isinstance(d["tenant"], int)
 
 
-from leakyrag.stack import EDGE_FINDING
 from rlsproof.run import (
+    EDGE_FINDING,
     RPC_BYPASS,
     SYNTHETIC_FINDINGS,
     TABLE_FINDINGS,
@@ -57,7 +57,7 @@ from rlsproof.run import (
 )
 
 KNOWN_FINDINGS = ({v[0] for v in (*TABLE_FINDINGS.values(), *SYNTHETIC_FINDINGS.values(), RPC_BYPASS, TENANT_PARAM, VIEW_BYPASS)}
-                  | {EDGE_FINDING})
+                  | {EDGE_FINDING[0]})
 KNOWN_STATIC = {f"S{i:02d}" for i in range(1, 11)}
 
 

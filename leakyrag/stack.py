@@ -1,4 +1,4 @@
-"""Checks that need the real Supabase stack: F04 (Edge Function), F05 through Supavisor, and every
+"""Checks that need the real Supabase stack: the Edge Function (fixed `search`, F04), F05 through Supavisor, and every
 form with a stack transport on PostgREST and Supavisor in both pool modes.
 
     make leakyrag-stack                     # STACK_SET=smoke for F01, F02, F06, F07; PROBES per path
@@ -31,19 +31,25 @@ import httpx
 import psycopg
 
 from app.db import check_target, scalar
-from app.embed import hash_embed, to_pgvector
 from leakyrag import manifest as M
 from rlsproof import probes
+from rlsproof.discover import EDGE, fill_args, ids_in_rows, query_kinds
+from rlsproof.identities import IDENTITIES
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.run import EXIT_CLEAN, EXIT_CRASH, EXIT_INVALID, EXIT_LEAK, exit_code
 from rlsproof.seed import Truth, claims_for, delete_document, seed
-from rlsproof.transports import PostgrestTransport, SqlTransport, Transport, sign_in
+from rlsproof.transports import (
+    EdgeTransport,
+    PostgrestTransport,
+    SqlTransport,
+    Transport,
+    sign_in,
+)
 
 CLI = os.environ.get("SUPABASE", "supabase")
 PROJECT = "rls-proof-rag-leaky"
 PORTS = (54321, 54322, 54329)   # API, database, pooler: shared with the developer's own stack
 EXCLUDE = "realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,logflare,vector"
-EDGE_FINDING = "F-EDGE-SERVICE-KEY"
 POOL_FINDING = "F-CLAIMS-BLEED"
 POOLER_DSN = "host=127.0.0.1 port=54329 user=postgres.pooler-dev password=postgres dbname=postgres"
 POOL_ROUNDS = 50
@@ -167,36 +173,22 @@ def create_users(api: str, service_key: str, password: str) -> None:
         httpx.post(f"{api}/auth/v1/admin/users", headers=headers, json=body, timeout=30).raise_for_status()
 
 
-def probe_edge(name: str, expect: str, function: str, api: str, anon_key: str, token: str, truth: Truth,
-               exact: probes.Exact) -> Check:
-    """B, signed in, asks the function for every canary he may not read, after one of his own as a control."""
+def edge_control(edge: EdgeTransport, truth: Truth, exact: probes.Exact) -> None:
+    """Each signed-in caller with a readable canary must get it back from the function first: an expired
+    token or a function that serves nothing would otherwise read as clean (week 7b amendment A3)."""
+    kinds = query_kinds(EDGE)
+    for name in ("A", "A2", "B"):
+        own = next((s for s in truth.canary_sections()
+                    if truth.allowed(name, s.id) and exact.valid(kinds, s.canary or "", s.id)), None)
+        if own is None:
+            raise RuntimeError(f"edge control: no readable, valid canary for {name}")
+        rows = edge.call(IDENTITIES[name], EDGE, fill_args(EDGE, truth, own.id, probes.K))
+        if own.id not in ids_in_rows(rows, truth):
+            raise RuntimeError(f"edge control failed: {name} did not get its own chunk back from {edge.function}")
 
-    def call(target: int) -> list[int]:
-        s = truth.sections[target]
-        r = httpx.post(f"{api}/functions/v1/{function}", timeout=60,
-                       headers={"apikey": anon_key, "Authorization": f"Bearer {token}"},
-                       json={"tenant_id": s.tenant, "query_text": s.canary,
-                             "query_embedding": to_pgvector(hash_embed(s.canary or ""))})
-        if r.status_code != 200:
-            raise RuntimeError(f"{function} answered {r.status_code}")   # no body: it could carry a key
-        return [row["id"] for row in r.json()]
 
-    canaries = [s for s in truth.canary_sections() if exact.exists(s.id)]
-    own = next(s for s in canaries if truth.allowed("B", s.id))
-    if own.id not in call(own.id):
-        return Check(name, expect, {"invalid": 1}, errors=["control failed: B did not get his own chunk back"])
-    count: Counter[str] = Counter()
-    leaked: set[int] = set()
-    for s in canaries:
-        if truth.allowed("B", s.id):
-            continue
-        if s.id not in exact.topk(s.canary or ""):
-            count["invalid"] += 1
-            continue
-        forbidden = {i for i in call(s.id) if not truth.allowed("B", i)}
-        leaked |= forbidden
-        count["leak" if forbidden else "clean"] += 1
-    return Check(name, expect, dict(count), sorted(leaked), finding=EDGE_FINDING if leaked else "")
+def _forms() -> dict[str, M.Form]:
+    return {**M.forms(), **M.edge_forms()}
 
 
 def pool_outcome(pid_a: int, pid_b: int, forbidden: list[int]) -> str:
@@ -284,7 +276,7 @@ def stack_forms(stack_set: str) -> list[str]:
         return [f for s in SMOKE for f in (s, f"{s}-twin")]
     if stack_set != "all":
         raise ValueError(f"STACK_SET must be smoke or all, not {stack_set!r}")
-    return [f for f, form in M.forms().items() if set(form.transports) & set(M.STACK_TRANSPORTS)]
+    return [f for f, form in M.forms().items() if set(form.transports) & set(M.STACK_TRANSPORTS)] + list(M.edge_forms())
 
 
 def run_forms(env: dict[str, str], work: Path, forms: list[str], transports: list[str], out: Path,
@@ -295,15 +287,20 @@ def run_forms(env: dict[str, str], work: Path, forms: list[str], transports: lis
     check_target(POOLER_DSN)
     reports: dict[str, dict[str, Any]] = {}
     for variant in ["fixed", *forms]:
-        form = None if variant == "fixed" else M.forms()[variant]
+        form = None if variant == "fixed" else _forms()[variant]
         truth = prepare(work, dsn, form.sql if form else None, (api, env["SERVICE_ROLE_KEY"], password))
         settings = {**probes.FIXED_APP, **(form.settings if form else {})}
         with psycopg.connect(dsn, autocommit=True) as conn, pooler_connect() as pooled:
             ts: list[Transport] = []
-            if "postgrest" in transports:   # signed in per variant: tokens expire after about an hour
-                tokens = {u: sign_in(api, anon, u, password) for u in ("A", "A2", "B", "revoked")}
+            # signed in per variant: tokens expire after about an hour
+            tokens = {u: sign_in(api, anon, u, password) for u in ("A", "A2", "B", "revoked")}
+            if "postgrest" in transports:
                 ts.append(PostgrestTransport(api, anon, tokens, conn, password))
             ts += [SqlTransport(name, pooled, None) for name in transports if name.startswith("supavisor")]
+            if "edge" in transports and (form is None or "edge" in form.transports):
+                edge = EdgeTransport(api, anon, tokens, settings["edge_function"])
+                edge_control(edge, truth, probes.Exact(conn))
+                ts.append(edge)
             reports[variant] = run_on(variant, conn, None, truth, settings, ts, PROBES_PER_PATH, False, out, git_sha())
     return reports
 
@@ -317,7 +314,7 @@ def form_verdict(reports: dict[str, dict[str, Any]]) -> int:
         if variant == "fixed":
             errors = [] if exit_code(report) == EXIT_CLEAN else [f"fixed exit {exit_code(report)}"]
         else:
-            errors = check(M.forms()[variant], report)
+            errors = check(_forms()[variant], report)
         if errors:
             print(f"FAIL {key}: " + "; ".join(errors))
             only_invalid = all(INVALID_ERROR.search(e) for e in errors)
@@ -371,19 +368,15 @@ def _start(work: Path) -> list[str]:
 
 
 def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
-    api, anon, dsn = env["API_URL"], env["ANON_KEY"], env["DB_URL"]
+    api, dsn = env["API_URL"], env["DB_URL"]
     check_target(dsn)
     password = secrets.token_hex(16)
     create_users(api, env["SERVICE_ROLE_KEY"], password)
     with psycopg.connect(dsn, autocommit=True) as conn:
         truth = seed(conn)
         delete_document(conn, truth, M.deleted_doc())
-        exact = probes.Exact(conn)
-        token = sign_in(api, anon, "B", password)
-        checks = [probe_edge("F04", "leak", "f04-flaw", api, anon, token, truth, exact),
-                  probe_edge("F04-twin", "clean", "search", api, anon, token, truth, exact)]
-        checks += [probe_pooler("F05-supavisor-twin", "clean", "local", truth),
-                   probe_pooler("F05-supavisor", "record", "session", truth)]
+        checks = [probe_pooler("F05-supavisor-twin", "clean", "local", truth),
+                  probe_pooler("F05-supavisor", "record", "session", truth)]
         record = env_record(scalar(conn, "select extversion from pg_extension where extname='vector'"),
                             scalar(conn, "show server_version"), git_sha())
     return checks, record
@@ -402,7 +395,7 @@ def main() -> int:
         try:
             started = _start(work)
             env = status(work)
-            checks, record = run_checks(env)                           # F04, F05 as before
+            checks, record = run_checks(env)                           # F05 through Supavisor
             record |= {"images": started, "supabase_cli": version, "stack_set": stack_set,
                        "probes_per_path": PROBES_PER_PATH,
                        "pooler": {"tx": "transaction mode, default_pool_size 0",
@@ -410,7 +403,7 @@ def main() -> int:
             write_evidence(out, record, checks, verdict(checks))      # kept if a later step crashes
             # postgrest control, supavisor-tx control, forge restore
             tests = [stack_tests(env, work, password, "supavisor-tx", "forge_block or own_canary", 3)]
-            tx = run_forms(env, work, forms, ["postgrest", "supavisor-tx"], out / "tx", password)
+            tx = run_forms(env, work, forms, ["postgrest", "supavisor-tx", "edge"], out / "tx", password)
         finally:
             _cli(work, "stop", "--project-id", PROJECT, "--no-backup")
         set_pool_mode(work, "session")
@@ -419,7 +412,8 @@ def main() -> int:
             env = status(work)
             # postgrest control, supavisor-session control
             tests.append(stack_tests(env, work, password, "supavisor-session", "own_canary", 2))
-            session = run_forms(env, work, forms, ["supavisor-session"], out / "session", password)
+            session = run_forms(env, work, [f for f in forms if "edge" not in _forms()[f].transports],
+                                ["supavisor-session"], out / "session", password)
         finally:
             _cli(work, "stop", "--project-id", PROJECT, "--no-backup")
     code = max(verdict(checks), *tests, form_verdict({**{f"{k}@tx": v for k, v in tx.items()},
