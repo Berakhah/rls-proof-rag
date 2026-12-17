@@ -3,6 +3,7 @@ to results/<date>-<sha>/ (or --out).
 
     python -m rlsproof.run --variant F01
     python -m rlsproof.run --variant fixed --probes-per-path 300 --recall
+    python -m rlsproof.run --migrations supabase/migrations
 
 Exit 0 clean, 1 leak, 3 invalid probes, 4 crash (CLAUDE.md §9), so it can gate CI.
 """
@@ -17,11 +18,13 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+import psycopg
+
 from app.db import connect, connect_app, create_database, scalar
 from leakyrag import manifest as M
 from leakyrag.manifest import deleted_doc
+from rlsproof import contract, probes, static_checks
 from rlsproof import discover as D
-from rlsproof import probes, static_checks
 from rlsproof.results import ROOT, env_record, git_sha, results_dir
 from rlsproof.seed import delete_document, seed
 from rlsproof.transports import SqlTransport, Transport
@@ -50,6 +53,24 @@ VIEW_BYPASS = ("F-VIEW-BYPASS", "A view returns chunks the caller's RLS hides", 
 EDGE_FINDING: tuple[str, str, list[str]] = ("F-EDGE-SERVICE-KEY", "The Edge Function returns chunks the caller may not read", [])
 TABLE = "table:public.document_sections"
 APP_SEARCH = "rpc:public.match_sections"
+MIGRATIONS = ROOT / "supabase" / "migrations"
+OVERLAY = ROOT / "db" / "01_verifier_owner.sql"
+
+
+def build_from_migrations(db: str, migrations: Path) -> None:
+    """Shim, then the caller's migrations, then the contract check, then the owner overlay (spec §1)."""
+    if not any(migrations.glob("*.sql")):
+        raise RuntimeError(f"no .sql files in {migrations}")
+    create_database(db, verifier_owner=False, migrations=migrations)
+    with connect(db) as c:
+        missing = contract.check(c)
+        if missing:
+            raise contract.ContractError(
+                "the schema does not meet the CLAUDE.md §6 contract; missing: " + "; ".join(missing))
+        try:
+            c.execute(OVERLAY.read_text(encoding="utf-8"))
+        except psycopg.Error as e:
+            raise RuntimeError(f"verifier overlay {OVERLAY.name}: {e}") from e
 
 
 def finding_for(path: D.Path, scenario: str) -> tuple[str, str, list[str]]:
@@ -100,11 +121,15 @@ def write_env(out_dir: Path, env: dict[str, Any], variant: str, probes_per_path:
     env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
 
 
-def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str | None = None) -> dict[str, Any]:
-    form = None if target == "fixed" else M.forms()[target]
+def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str | None = None,
+        migrations: Path | None = None) -> dict[str, Any]:
+    form = None if target in ("fixed", "migrations") else M.forms()[target]
     settings: dict[str, Any] = {**probes.FIXED_APP, **(form.settings if form else {})}
     db = "rlsp_" + target.lower().replace("-", "_")
-    create_database(db, extra=[form.sql] if form and form.sql else [])
+    if migrations is not None:
+        build_from_migrations(db, migrations)
+    else:
+        create_database(db, extra=[form.sql] if form and form.sql else [])
     conn = connect(db)
     truth = seed(conn)
     delete_document(conn, truth, deleted_doc())
@@ -287,7 +312,9 @@ def exit_code(report: dict[str, Any]) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--variant", required=True, choices=["fixed", *M.forms()])
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--variant", choices=["fixed", *M.forms()])
+    g.add_argument("--migrations", type=Path, help="the caller's migrations folder (CLAUDE.md §6 contract)")
     ap.add_argument("--probes-per-path", type=int, default=300)
     ap.add_argument("--recall", action="store_true")
     ap.add_argument("--out", default=None, help="default: results/<date>-<sha>/")
@@ -297,13 +324,14 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(EXIT_CRASH if e.code else EXIT_CLEAN)
     sha = git_sha()
     out = Path(a.out) if a.out else results_dir(ROOT, dt.date.today(), sha)
+    name = a.variant or "migrations"
     try:
-        r = run(a.variant, a.probes_per_path, a.recall, out, sha)
+        r = run(name, a.probes_per_path, a.recall, out, sha, migrations=a.migrations)
     except Exception:  # noqa: BLE001 - every crash maps to exit 4, traceback printed
         traceback.print_exc()
         sys.exit(EXIT_CRASH)          # a crash must never look like a leak (exit 1)
     print(f"wrote {out}")
-    print(f"{a.variant}: {len(r['findings'])} finding(s), {len(r['static_findings'])} static finding(s), "
+    print(f"{name}: {len(r['findings'])} finding(s), {len(r['static_findings'])} static finding(s), "
           f"{r['invalid']} invalid probe(s)"
           + (f", leak bound {r['leak_bound']['leaks']}/{r['leak_bound']['probes']}" if r["leak_bound"] else ""))
     sys.exit(exit_code(r))
