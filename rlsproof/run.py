@@ -121,6 +121,22 @@ def write_env(out_dir: Path, env: dict[str, Any], variant: str, probes_per_path:
     env_path.write_text(json.dumps({**env, "runs": runs}, indent=2), encoding="utf-8")
 
 
+def _require_retrieval_paths(conn: Any) -> None:
+    """A schema that hides its search RPC or chunk table from the API roles would exit 0 unprobed."""
+    d = D.discover(conn)
+    found = {p.name for p in d.paths}
+    problems = []
+    for name in (APP_SEARCH, TABLE):
+        if name not in found:
+            bare = name.split(":")[1]
+            where = next((w for w, xs in (("not_exposed", d.not_exposed), ("ignored", d.ignored),
+                                          ("unprobed", d.unprobed)) if bare in xs), "not found")
+            problems.append(f"{name} ({where})")
+    if problems:
+        raise contract.ContractError("retrieval path(s) not probed, so a clean run would prove nothing: "
+                                     + "; ".join(problems))
+
+
 def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str | None = None,
         migrations: Path | None = None) -> dict[str, Any]:
     form = None if target in ("fixed", "migrations") else M.forms()[target]
@@ -133,6 +149,8 @@ def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str
     conn = connect(db)
     truth = seed(conn)
     delete_document(conn, truth, deleted_doc())
+    if migrations is not None:
+        _require_retrieval_paths(conn)
     with connect_app(db) as server_conn:
         return run_on(target, conn, server_conn, truth, settings, [SqlTransport("sql", conn, server_conn)],
                       probes_per_path, recall, out_dir, sha)

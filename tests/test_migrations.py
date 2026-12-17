@@ -73,3 +73,13 @@ def test_f01_added_as_a_migration_leaks(tmp_path):
     shutil.copy(F01, mig / "99999999999999_f01.sql")   # copied at test time: no flaw SQL is committed here (D6)
     r = run.run("migrations", 0, False, tmp_path / "out", migrations=mig)
     assert "F-RPC-BYPASS" in {f["id"] for f in r["findings"]} and run.exit_code(r) == 1
+
+
+def test_a_hidden_retrieval_rpc_exits_4(tmp_path, capsys):
+    mig = _copy_fixed(tmp_path / "m")
+    (mig / "99999999999999_hide.sql").write_text(
+        "revoke execute on function public.match_sections(extensions.vector, text, int) "
+        "from anon, authenticated, public;\n")
+    with pytest.raises(SystemExit) as e:
+        run.main(["--migrations", str(mig), "--probes-per-path", "0", "--out", str(tmp_path / "out")])
+    assert e.value.code == 4 and "rpc:public.match_sections" in capsys.readouterr().err
