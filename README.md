@@ -132,23 +132,21 @@ A demo run: [docs/action-demo.md](docs/action-demo.md).
 
 ## Limits (read these)
 
-- **Mostly plain Postgres with a Supabase shim.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. The fixed schema is also tested with pgTAP on the Supabase CLI stack (`make pgtap`). On a real Supabase stack (`make leakyrag-stack`), the five retrieval paths are probed over PostgREST ([report](results/2026-12-16-a6031fc/stack/tx/fixed.md)), Supavisor transaction mode ([same report](results/2026-12-16-a6031fc/stack/tx/fixed.md)) and Supavisor session mode ([report](results/2026-12-16-a6031fc/stack/session/fixed.md)), and F04 and F05 run there too ([stack.md](results/2026-12-16-a6031fc/stack/stack.md)). The synthetic paths (`context`, `owner_role`, `pooled_session`) are probed over direct SQL only, and F03, F05 and F11 list `sql` as their only transport in `leakyrag/manifest.json`. Supavisor transaction mode ran with `default_pool_size` 0 (one server connection) and session mode with `default_pool_size` 2 ([env.json](results/2026-12-16-a6031fc/stack/env.json)); larger pools were not tested.
-- **Two embedders.** The app embeds with fastembed 0.10.0 `BAAI/bge-small-en-v1.5` (384 dims; file sha256 pinned in `app/embed.py`, cached in `.cache/fastembed`). The verifier and pytest use a 384-dim hashing embedder, so they are deterministic and need no model download (`embedder` in [env.json](results/2026-12-15-c164719/env.json)). The security oracle doesn't depend on embedding quality; the canary tokens make sure a visible chunk is found.
-- **Answers are extractive by default** (they quote the best sentences and cite them). Set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible server) to generate answers with an LLM. Retrieval and the security checks don't change.
-- **Scope:** Postgres/pgvector retrieval paths only. No prompt injection and no other vector databases. The only Edge Function probed is F04's.
-- The demo API picks the user from an `X-Demo-User` header. A real deployment verifies a Supabase JWT.
-- Supabase's own Security Advisor may flag some of the static issues (S01–S03). Not compared yet.
-- **The Action needs the schema contract.** Your migrations must define `tenants`, `memberships`, `documents` and `document_sections` with `embedding vector(384)`, and `match_sections(vector, text, integer)` (CLAUDE.md §6). Otherwise it exits 4 and names every missing object. It also exits 4 if `match_sections` or `document_sections` is not reachable by the API roles. They run on plain Postgres plus `db/00_supabase_shim.sql`, so objects the shim does not fake (for example `storage`, or `auth` tables beyond `auth.users`) also make it exit 4.
-- **The Action's probes use the hashing embedder**, so they say nothing about recall with a real model. Recall is `make recall`.
-- **pgTAP replay covers table, view and RPC paths over SQL only.** Pooler, answer-context, owner-role, Edge Function and `server`-identity leaks are listed in the report under "No pgTAP replay". A replay that hits a refused read prints `rlsproof: read refused (...)` and counts as clean, the same as the verifier's "denied" outcome.
-- **SARIF locations come from a text search** of your migrations for the last `create [or replace] function|view|table` line. An object defined across several lines points at the first migration, line 1, with `located: false`.
-- **The Action connects only to the Postgres it starts on the runner** (127.0.0.1). It never connects to your project.
-- **A pull request author can game it.** The probes use fixed identities whose ids are public in `leakyrag/manifest.json`, and they cover only the paths discovery finds. A hostile migration can behave well only for those identities, or add a path in a schema the verifier does not scan. The action catches honest regressions. It is not a gate against a malicious contributor. Require human review (for example CODEOWNERS) of migration changes.
+- **Mostly plain Postgres with a Supabase shim.** The real Supabase stack (PostgREST, Supavisor, Edge Function) runs only in `make leakyrag-stack`; some paths are probed over direct SQL only.
+- **A "0 leaks" result is a bound for one probe set**, with its own N per path. It is not proof.
+- **Recall:** one corpus and model; the recall gate fails on the shipped setting and `make recall` exits 2; latency is client wall time.
+- **Two embedders.** The app uses fastembed. The verifier, pytest and the Action use a hashing embedder, so they say nothing about real-model recall.
+- **Scope:** Postgres/pgvector retrieval paths only. No prompt injection, no other vector databases, one Edge Function (F04's).
+- **The Action needs the schema contract** (CLAUDE.md section 6) and exits 4 without it.
+- **pgTAP replay and SARIF are partial:** replay covers table, view and RPC paths over SQL only; SARIF locations come from a text search of your migrations.
+- **A pull request author can game it.** The probe identities are public, so a hostile migration can pass. Require human review (for example CODEOWNERS) of migration changes.
 - **Your migrations run as the Postgres superuser** inside the throwaway container on the runner. On GitHub-hosted runners that container is discarded. On self-hosted runners, use ephemeral runners, block container access to cloud metadata, and do not run the action on pull requests from forks.
 - **Set `timeout-minutes` on the job.** A composite action cannot set its own, and a slow migration can hold the runner.
 - **Use `persist-credentials: false` on `actions/checkout`.** The action does not need the token.
 - **The report artifact names your schema objects.** On a public repository anyone can download it.
-- **One use per job.** Use `artifact-name` to give each use its own name. The SARIF category is fixed at `rls-proof`, so a second use in the same job fails the SARIF upload.
+- **One use per job.** Use `artifact-name` to give each use its own name; the SARIF category is fixed.
+
+Details and sources: [docs/limits.md](docs/limits.md)
 
 ## Related work
 
