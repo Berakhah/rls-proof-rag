@@ -60,20 +60,31 @@ When several conditions hold, the highest in this order wins: crash 4 > leak 1 >
 Two runs of `make recall` should agree. They agree when:
 
 - both runs have the same set of tenant and setting cells;
-- for every cell, the mean recall@10 differs by no more than that cell's tolerance, which is half the width of the bootstrap 95% CI in run A;
+- for every cell, the mean recall@10 differs by no more than that cell's calibrated tolerance;
 - the gate verdict is the same in both runs.
 
-The only intended source of difference is the HNSW build. Both runs use the same queries and the same cached vectors. The index is rebuilt each run, and HNSW picks node levels from Postgres's own random state, which this study does not control. The tolerance measures that spread.
+The only intended source of difference is the HNSW build. Both runs use the same queries and the same cached vectors. The index is rebuilt each run, and HNSW picks node levels from Postgres's own random state, which this study does not control. The bootstrap CI in `recall.csv` measures query sampling, not this, so it is not the tolerance.
+
+**Calibration.** Run `make recall` five times. For each cell, take the sample standard deviation (SD) of the five mean recall@10 values. The tolerance is `max(4 × SD, 1 / (10 × queries))`.
+
+- Why 4 × SD: the difference of two fresh runs has SD of about 1.41 × SD, so 4 × SD is about 2.8 sigma of that difference. Under a normal model this falsely reports a disagreement about 0.5% of the time per cell. Using the range of five runs instead would do so about 10% of the time.
+- Why the floor: a cell whose five runs are identical has SD 0. One chunk hit moves the mean by `1 / (10 × queries)`, so a smaller tolerance would fail on a single hit.
+
+The five calibration runs are separate from the two runs that are compared.
 
 To check:
 
 ```
+make recall OUT=results/<date>-<sha>/calibration/run1   # run1 to run5
+uv run python -m rlsproof.recall_agree calibrate --out results/<date>-<sha>/calibration/tolerance.csv \
+    results/<date>-<sha>/calibration/run1 ... results/<date>-<sha>/calibration/run5
 make recall
 make recall OUT=results/<date>-<sha>/rerun
-uv run python -m rlsproof.recall_agree results/<date>-<sha> results/<date>-<sha>/rerun
+uv run python -m rlsproof.recall_agree compare --tolerance results/<date>-<sha>/calibration/tolerance.csv \
+    results/<date>-<sha> results/<date>-<sha>/rerun
 ```
 
-`recall_agree` exits 0 when the runs agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows).
+`calibrate` needs at least 3 runs with the same cells and query counts. `compare` exits 0 when the runs agree, 1 when they disagree (the cells are listed), and 4 on unreadable input (NaN values, duplicate cells, malformed rows, a cell missing from the tolerance file).
 
 ## 6. Limits
 

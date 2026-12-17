@@ -19,13 +19,14 @@ Two runs of `make recall` must agree within a stated tolerance.
 | ID | Decision | Why |
 |----|----------|-----|
 | D1 | Split week 7: 7a recall study first, 7b Edge Function + answer-context probes after | Chosen by the user. The two share no code and have separate exits; 7a is the roadmap exit gate |
-| D2 | Two runs agree when every cell's mean recall@10 differs by no more than that cell's tolerance (half-width of its bootstrap 95% CI in run A) and the gate verdict is the same. The index is rebuilt each run | Chosen by the user. The HNSW build draws levels from Postgres's own random state, which `setseed()` likely does not control; a tolerance measures real run-to-run spread |
+| D2 | (Superseded by D9.) Two runs agree when every cell's mean recall@10 differs by no more than that cell's tolerance (half-width of its bootstrap 95% CI in run A) and the gate verdict is the same. The index is rebuilt each run | Chosen by the user. The HNSW build draws levels from Postgres's own random state, which `setseed()` likely does not control; a tolerance measures real run-to-run spread |
 | D3 | Real model: a seeded generated text corpus embedded with the pinned fastembed `bge-small-en-v1.5`, vectors cached to a file whose sha256 goes in `env.json` | Chosen by the user. CLAUDE.md §8: v0.1 synthetic-vector numbers do not meet the cells |
 | D4 | The fourth setting is a partial HNSW index per bench tenant, in the bench database only, queried with RLS alone and with RLS plus a literal tenant predicate; EXPLAIN records whether it was used | Chosen by the user. Leaves the fixed migrations alone; answers the roadmap question whether the partial index can use the tenant |
 | D5 | The recall gate covers only the shipped setting (`hnsw.iterative_scan = relaxed_order`), all three tenants | Chosen by the user. The default `ef_search=40` cell is expected to fail for the tiny tenant; that is a finding, not a CI failure |
 | D6 | Exit precedence: crash 4 > leak 1 > invalid 3 > recall 2 > clean 0. Argparse usage errors move from 2 to 4 | Keeps today's order (leak above invalid) and gives exit 2 one meaning (week 3 known limit) |
 | D7 | 40,000 rows (tiny tenant about 200 rows), at least 200 queries per tenant | With fewer than about 100 tenant rows recall@10 says little; 200 queries is the CLAUDE.md §8 floor |
 | D8 | ef40, ef200 and the partial cells set hnsw.iterative_scan = off; the server default is recorded in meta | Found in the exit run: pgvector 1.0.0 defaults to iterative_scan = strict_order, so 'ef_search only' cells must turn it off explicitly |
+| D9 | Agreement tolerance per cell = max(4 × SD of mean recall@10 over 5 calibration runs, one chunk hit); replaces D2's bootstrap half-width | Exit run: two rebuilds differed by up to about 2 points, more than the bootstrap half-width, which measures query sampling, not the HNSW build. Chosen by the user. |
 
 ## Data
 
@@ -115,10 +116,13 @@ Wilson bound for full recall below 0.90. Non-empty means exit 2, unless a higher
 - `env.json`: gains `recall: {corpus_seed, corpus_sha256, vectors_sha256, rows, queries_per_tenant,
   bootstrap_seed, bootstrap_resamples}`. `SEEDS` gains `bootstrap`. `SCHEMA_VERSION` goes to 4.
 
-**Agreement.** `python -m rlsproof.recall_agree <runA> <runB>` reads both `recall.csv` files.
-For each tenant × setting cell, tolerance = (CI high − CI low) / 2 from run A. It fails a cell
-when |mean A − mean B| > tolerance, and fails the pair when the gate verdicts differ or when the
-cell sets differ. Exit 0 agree, 1 disagree (cells listed), 4 on unreadable input.
+**Agreement.** `python -m rlsproof.recall_agree calibrate --out <tolerance.csv> <run> <run> <run> [...]`
+reads `recall.csv` from K >= 3 calibration runs (the exit uses 5). For each tenant × setting cell,
+tolerance = max(4 × sample SD of mean recall@10 over the runs, 1 / (10 × queries)); the floor is one
+chunk hit. `compare --tolerance <tolerance.csv> <runA> <runB>` fails a cell when
+|mean A − mean B| > its tolerance, and fails the pair when the gate verdicts differ or when the
+cell sets differ. Exit 0 agree, 1 disagree (cells listed), 4 on unreadable input (a cell missing
+from the tolerance file included).
 `docs/methodology.md` states the rule and why the only source of difference is the HNSW build
 (same queries, same cached vectors).
 
@@ -133,7 +137,8 @@ TDD; no test needs an LLM.
   `recall_gate` on hand-built cells (lower bound below 0.90 fails, above passes; only `iterative`
   counts); `recall.csv` rebuilt from rows matches.
 - `tests/test_recall_agree.py`: agree; one cell outside tolerance; same means but different gate
-  verdict; missing cell.
+  verdict; missing cell; calibration on known inputs (SD, floor, fewer than 3 runs, differing cells);
+  tolerance CSV round trip.
 - `tests/test_run_exit.py`: precedence 4 > 1 > 3 > 2 > 0; an argparse error exits 4.
 - One DB test (small size, hashing embedder): the partial cells record `index_used`, and no
   returned id belongs to another tenant.
@@ -151,8 +156,10 @@ covered, CLAUDE.md §4, §5 and §12.
 ## Exit
 
 1. `make bench` produces committed results.
-2. `make recall` run twice; both results folders committed.
-3. `python -m rlsproof.recall_agree <run1> <run2>` exits 0.
+2. Five calibration runs (`make recall OUT=results/<date>-<sha>/calibration/runN`), then `make recall` and
+   `make recall OUT=results/<date>-<sha>/rerun`; all results folders committed.
+3. `recall_agree calibrate` writes `calibration/tolerance.csv`, and
+   `recall_agree compare --tolerance <tolerance.csv> <run1> <run2>` exits 0.
 4. `make test` and `make lint` pass.
 
 Reviewers (CLAUDE.md §11, recall row): `ecc:python-reviewer`, `ecc:performance-optimizer`, plus
