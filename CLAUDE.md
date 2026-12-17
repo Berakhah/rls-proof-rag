@@ -241,8 +241,8 @@ the nearest one; don't silently drop the step.
 Update this line at the start of each phase, together with the §5 "Now" column:
 `PHASE: 7 — Edge Function + answer-context probes; recall study. Exit: make bench and make recall produce committed results; two make recall runs agree within the stated tolerance.`
 
-Design: write the week 7 plan in `docs/superpowers/plans/` first.
-Next: week 7; see the roadmap week 7 row.
+Week 7a (recall study) done: `results/2026-12-17-69b2468/` (10 calibration builds, `calibration/tolerance.csv` and `gate.csv`; two fresh runs agree under spec D9/D10). Attempt 1 (5 builds) failed agreement and is kept in `results/2026-12-17-69b2468-attempt1/`. The recall gate fails on the shipped setting for every tenant in most builds and is unstable for large and small (see `docs/methodology.md` §5); `make recall` exits 2.
+Next: week 7b, Edge Function + answer-context probes; write its plan in `docs/superpowers/plans/` first.
 
 Kill point (week 5): if baselines miss <= 2 of the 13 database-layer flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).
