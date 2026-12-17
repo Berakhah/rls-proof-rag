@@ -150,7 +150,9 @@ def _clear_reports(out_dir: Path, variant: str) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for ext in ("sarif", "json", "md"):
         (out_dir / f"{variant}.{ext}").unlink(missing_ok=True)
-    shutil.rmtree(out_dir / "replay" / variant, ignore_errors=True)
+    stale = out_dir / "replay" / variant
+    if stale.exists():
+        shutil.rmtree(stale)     # a failed delete must raise, not leave stale files beside a fresh report
 
 
 def run(target: str, probes_per_path: int, recall: bool, out_dir: Path, sha: str | None = None,

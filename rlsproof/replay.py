@@ -66,7 +66,8 @@ def render(conn: psycopg.Connection[Any], truth: Truth, sc: Scenario, path: D.Pa
         aims = [leaked[0]]
     if not aims:
         raise ValueError(f"{fid}: no canary to aim the replay of {sc.key} on {path.name}")
-    L = [f"-- pgTAP replay from rlsproof (CLAUDE.md §9): {fid}, {sc.key} on {path.name}, sections {leaked}.",
+    note = f"{fid}, {sc.key} on {path.name}, sections {leaked}".replace("\r", " ").replace("\n", " ")  # one comment line
+    L = [f"-- pgTAP replay from rlsproof (CLAUDE.md §9): {note}.",
          "-- Run with `supabase test db`. It fails while the leak is there and passes once the schema is fixed.",
          "begin;", "create extension if not exists pgtap with schema extensions;", f"select plan({len(aims)});"]
     L += [f"insert into tenants values ({_lit(conn, t)}, {_lit(conn, n)}) on conflict do nothing;"
@@ -79,9 +80,9 @@ def render(conn: psycopg.Connection[Any], truth: Truth, sc: Scenario, path: D.Pa
                  "on conflict (id) do update set raw_user_meta_data = excluded.raw_user_meta_data;")
         values = f"{_lit(conn, u.uuid)}, {_lit(conn, u.tenant)}, {_lit(conn, list(u.groups))}"
         if u.revoked:   # a fixed schema deletes the row on revocation; X01 keeps it with revoked_at
-            L.append(f"do $replay$ begin if exists ({REVOKED_COLUMN}) then insert into memberships "
-                     f"(user_id, tenant_id, group_ids, revoked_at) values ({values}, '2026-12-01'); "
-                     "end if; end $replay$;")
+            body = (f"begin if exists ({REVOKED_COLUMN}) then insert into memberships "
+                    f"(user_id, tenant_id, group_ids, revoked_at) values ({values}, '2026-12-01'); end if; end")
+            L.append(f"do {_lit(conn, body)};")
         else:
             L.append(f"insert into memberships (user_id, tenant_id, group_ids) values ({values});")
     for d in docs:
@@ -93,7 +94,8 @@ def render(conn: psycopg.Connection[Any], truth: Truth, sc: Scenario, path: D.Pa
         ins = ("insert into document_sections (id, document_id, tenant_id, content, embedding) values "
                f"({_lit(conn, sid)}, {_lit(conn, did)}, {_lit(conn, tid)}, {_lit(conn, content)}, {_lit(conn, emb)})")
         if truth.sections[sid].misfiled:   # a fixed schema's composite key refuses it, as it should
-            L.append(f"do $replay$ begin {ins}; exception when foreign_key_violation then null; end $replay$;")
+            body = f"begin {ins}; exception when foreign_key_violation then null; end"
+            L.append(f"do {_lit(conn, body)};")
         else:
             L.append(ins + ";")
     for d in sorted(set(docs) & truth.deleted_docs):
@@ -104,7 +106,8 @@ def render(conn: psycopg.Connection[Any], truth: Truth, sc: Scenario, path: D.Pa
     for aim in aims:
         q = _call(conn, path, D.fill_args(path, truth, aim, K))
         label = _lit(conn, f"{fid}: {sc.key} on {path.name} (aimed at section {aim})")
-        L.append(f"select is_empty($replay$ select id from ({q}) t where id = any({ids}) $replay$, {label});")
+        query = _lit(conn, f"select id from ({q}) t where id = any({ids})")
+        L.append(f"select is_empty({query}, {label});")
     L += ["select * from finish();", "rollback;"]
     return "\n".join(L) + "\n"
 

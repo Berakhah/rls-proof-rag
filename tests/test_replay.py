@@ -44,3 +44,35 @@ def test_rerun_clears_stale_replay(tmp_path):
     (stale / "F-OLD-1.sql").write_text("select 1;\n")
     run.run("fixed", 0, False, tmp_path)
     assert not stale.exists()
+
+
+def test_f01_replay_has_no_dollar_quote(tmp_path):
+    files, _ = _files(run.run("F01", 0, False, tmp_path), tmp_path)
+    assert files and not any("$replay$" in t for t in files.values())
+
+
+def test_hostile_name_stays_quoted(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from rlsproof import replay
+    from rlsproof.probes import scenarios
+    real, out = replay.emit, {}
+
+    def spy(out_dir, report, truth, paths, conn, finding):
+        cell = next(c for c in report["probe_matrix"] if c["leaked"] and paths[c["path"]].kind == "rpc"
+                    and c["transport"] == "sql")
+        sc = next(s for s in scenarios(truth) if s.key == cell["scenario"])
+        bad = "x\nselect 'pwn'; $replay$ ;--"
+        p = replace(paths[cell["path"]], name=bad, obj=bad)
+        out["text"] = replay.render(conn, truth, sc, p, cell, "F-X\nselect 1;")
+        return real(out_dir, report, truth, paths, conn, finding)
+
+    monkeypatch.setattr(replay, "emit", spy)
+    run.run("F01", 0, False, tmp_path)
+    lines = out["text"].split("\n")
+    head = lines[:lines.index("begin;")]
+    assert head and all(x.startswith("--") for x in head)
+    import re
+    body = "\n".join(lines[len(head):])
+    assert "$replay$" not in re.sub(r"'(?:[^']|'')*'", "''", body)   # only inside a string literal, if at all
+    assert not any(x.startswith("select 'pwn'") for x in lines)
