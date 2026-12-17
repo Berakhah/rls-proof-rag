@@ -41,3 +41,10 @@ def test_the_answer_step_reads_no_documents_itself():
     assert ".execute(" not in (APP / "answer.py").read_text(encoding="utf-8")
     for name in ("answer.py", "retrieve.py"):
         assert "service_role" not in (APP / name).read_text(encoding="utf-8").lower(), name
+
+
+def test_fixed_edge_functions_never_use_the_service_key():
+    files = list((ROOT / "supabase" / "functions").rglob("*.ts"))
+    assert files, "supabase/functions/search is missing"
+    for f in files:
+        assert "service_role" not in f.read_text(encoding="utf-8").lower(), f

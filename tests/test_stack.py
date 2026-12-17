@@ -42,8 +42,8 @@ def test_scratch_project_is_separate_from_the_real_one(tmp_path):
     # 0, not 1: Supavisor's pool is one warm connection plus default_pool_size overflow (docs/repro.md)
     assert re.search(r'"default_pool_size": 0,', config)
     assert (tmp_path / "supabase" / "functions" / "f04-flaw" / "index.ts").exists()
-    assert (tmp_path / "supabase" / "functions" / "f04-twin" / "index.ts").exists()
-    assert not (stack.ROOT / "supabase" / "functions").exists()   # no flawed code in the fixed project
+    assert (tmp_path / "supabase" / "functions" / "search" / "index.ts").exists()
+    assert not (stack.ROOT / "supabase" / "functions" / "f04-flaw").exists()   # no flawed code in the fixed project
 
 
 def test_refuses_to_start_next_to_another_stack(monkeypatch):
@@ -53,6 +53,21 @@ def test_refuses_to_start_next_to_another_stack(monkeypatch):
         monkeypatch.setattr(stack, "PORTS", (s.getsockname()[1],))
         with pytest.raises(RuntimeError, match="already in use.*--project-id rls-proof-rag-leaky --no-backup"):
             stack.require_free_ports()
+
+
+def test_f04_edge_forms():
+    forms = M.edge_forms()
+    assert set(forms) == {"F04", "F04-twin"}
+    assert forms["F04"].settings == {"edge_function": "f04-flaw"} and forms["F04"].findings == {"F-EDGE-SERVICE-KEY"}
+    assert forms["F04-twin"].settings == {"edge_function": "search"} and forms["F04-twin"].twin
+    assert all(f.transports == ("edge",) and f.path == "edge:search" and f.sql is None for f in forms.values())
+
+
+def test_scratch_project_serves_search_and_the_flaw(tmp_path):
+    stack.scratch_project(tmp_path)
+    functions = tmp_path / "supabase" / "functions"
+    assert sorted(p.name for p in functions.iterdir()) == ["f04-flaw", "search"]
+    assert "SERVICE_ROLE" in (functions / "f04-flaw" / "index.ts").read_text(encoding="utf-8")
 
 
 def test_stack_flaws_are_not_plain_postgres_forms():

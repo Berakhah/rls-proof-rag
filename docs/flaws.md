@@ -45,7 +45,7 @@ forms and 16 twins. F06 and F07 have two forms each. No flaw was dropped.
 | F01 | F-RPC-BYPASS | S01 | `twin.sql`: no findings |
 | F02 | F-VIEW-BYPASS | S02 | `twin.sql`: no findings |
 | F03 | F-OWNER-BYPASS | S03 | `twin.sql`: no findings |
-| F04 | F-EDGE-SERVICE-KEY | none | `twin.ts`: no findings (stack only) |
+| F04 | F-EDGE-SERVICE-KEY | none | `supabase/functions/search` (the fixed function): no findings (stack only) |
 | F05 | F-CLAIMS-BLEED | S08 | `twin.settings.json`: no findings |
 | F06 | F-METADATA-TRUST | S05 | `twin.sql`: no findings |
 | F06-helper | F-METADATA-TRUST | none | `twin.sql`: no findings |

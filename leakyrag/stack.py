@@ -99,12 +99,11 @@ def scratch_project(dest: Path) -> None:
     # client shares it and a request that races the previous checkin waits instead of opening another (docs/repro.md)
     text = _replace_once(r'("default_pool_size": )\d+', r"\g<1>0", text)
     config.write_text(text, encoding="utf-8")
-    for f in M.stack_flaws():
-        fid = f["id"]
-        for name, file in ((f"{fid.lower()}-flaw", f["forms"][fid]["file"]), (f"{fid.lower()}-twin", f["twin"])):
-            target = dest / "supabase" / "functions" / name
+    for f in M.stack_flaws():   # the fixed `search` function comes with the supabase/ copy above
+        for spec in f["forms"].values():
+            target = dest / "supabase" / "functions" / spec["function"]
             target.mkdir(parents=True)
-            shutil.copyfile(M.FLAWS / f["dir"] / file, target / "index.ts")
+            shutil.copyfile(M.FLAWS / f["dir"] / spec["file"], target / "index.ts")
 
 
 def set_pool_mode(work: Path, mode: str) -> None:
@@ -382,7 +381,7 @@ def run_checks(env: dict[str, str]) -> tuple[list[Check], dict[str, Any]]:
         exact = probes.Exact(conn)
         token = sign_in(api, anon, "B", password)
         checks = [probe_edge("F04", "leak", "f04-flaw", api, anon, token, truth, exact),
-                  probe_edge("F04-twin", "clean", "f04-twin", api, anon, token, truth, exact)]
+                  probe_edge("F04-twin", "clean", "search", api, anon, token, truth, exact)]
         checks += [probe_pooler("F05-supavisor-twin", "clean", "local", truth),
                    probe_pooler("F05-supavisor", "record", "session", truth)]
         record = env_record(scalar(conn, "select extversion from pg_extension where extname='vector'"),

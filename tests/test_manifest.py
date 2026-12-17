@@ -66,7 +66,8 @@ def test_every_flaw_is_complete():
     for f in M.flaws():
         d = M.FLAWS / f["dir"]
         assert d.name.startswith(f["id"] + "_") and (d / "README.md").exists(), d
-        assert (d / f["twin"]).exists() and all((d / s["file"]).exists() for s in f["forms"].values()), d
+        twin_ok = "twin_function" in f if f.get("stack") else (d / f["twin"]).exists()
+        assert twin_ok and all((d / s["file"]).exists() for s in f["forms"].values()), d
         assert f["layer"] in {"db", "app", "edge"} and f["source"].startswith("https://"), f["id"]
         assert set(f["findings"]) <= KNOWN_FINDINGS and f["findings"], f["id"]
         assert all(set(s["static"]) <= KNOWN_STATIC for s in f["forms"].values()), f["id"]
