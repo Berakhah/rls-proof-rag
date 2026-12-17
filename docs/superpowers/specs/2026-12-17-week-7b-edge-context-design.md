@@ -165,6 +165,18 @@ The spec and the plan are written while the week 7a calibration runs, docs only,
 `feat/week-7b-edge-context` (worktree `rls-proof-rag-wk7b`, from `dfb0b86`). Code starts after
 7a merges; the branch is rebased onto it first.
 
+## Amendments at plan time
+
+Found while reading the code for the plan (`docs/superpowers/plans/2026-12-17-week-7b-edge-context.md`).
+Where these differ from the sections above, these win.
+
+| ID | Amendment | Reason |
+|----|-----------|--------|
+| A1 | F11 keeps `settings.json` and `twin.settings.json`; `"pinned_documents"` picks the builder (`"ignored"` = the app, `"service_role"` = `flaw.py`). Only the flawed code moves, from `rlsproof/probes.py` into `flaw.py`. A builder returns `(section ids, text)`, not text only | The setting already drives static check S10 and the layout test. The flawed branch lived in `rlsproof`, against CLAUDE.md §2.5; now it does not |
+| A2 | F04 stays a stack-only flaw (`"stack": true`) and keeps `index.ts`. `M.edge_forms()` builds F04 and F04-twin with an `edge_function` setting (`f04-flaw` / `search`); the twin is the fixed `search` function. `FIXED_APP` gets `"edge_function": "search"` | The same settings mechanism as F05 and F11; the plain self-test needs no change |
+| A3 | A failed Edge control raises `RuntimeError` (exit 4), not invalid probes | Less code, and a broken function can never read as clean or be skipped |
+| A4 | The Edge path is one fixed `Path("edge:search", "edge")` whose arguments are `tenant_id`, `query_text`, `query_embedding`; it runs only on the `edge` transport. The exit check is `edge:search` on `edge` not short (N = `PROBES` per path and transport, as for every path), not N per identity | Argument filling, the validity check, judging and the leak bound then work unchanged |
+
 ## Out of scope
 
 - An LLM in any probe or test.
