@@ -30,6 +30,7 @@ runs:
           pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061)
         port=$(docker port "$cid" 5432/tcp | head -n1 | sed 's/.*://')
         echo "RLSPROOF_PORT=$port" >> "$GITHUB_ENV"
+        echo "RLSPROOF_CID=$cid" >> "$GITHUB_ENV"
         for _ in $(seq 60); do
           if docker exec "$cid" pg_isready -U postgres -q; then exit 0; fi
           sleep 1
@@ -37,6 +38,9 @@ runs:
         echo "::error::Postgres did not become ready"
         exit 4
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.13.9"
+        enable-cache: false
     - name: Install the verifier
       shell: bash
       working-directory: ${{ github.action_path }}
@@ -75,6 +79,12 @@ runs:
       with:
         sarif_file: ${{ steps.run.outputs.sarif }}
         category: rls-proof
+    - name: Remove the throwaway Postgres
+      if: always()
+      shell: bash
+      env:
+        CID: ${{ env.RLSPROOF_CID }}
+      run: if [ -n "$CID" ]; then docker rm -f "$CID" >/dev/null; fi
     - name: Exit with the verifier's code
       shell: bash
       env:
