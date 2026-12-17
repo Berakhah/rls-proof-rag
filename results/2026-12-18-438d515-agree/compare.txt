@@ -1,0 +1,4 @@
+gate large: A passes 1/5 builds, B passes 1/5 builds
+gate small: A passes 1/5 builds, B passes 1/5 builds
+gate tiny: A passes 0/5 builds, B passes 0/5 builds
+agree
