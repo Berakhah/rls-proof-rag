@@ -41,7 +41,7 @@ forms and 16 twins. F06 and F07 have two forms each. No flaw was dropped.
   0 leaks, N = 300 ([fixed.md](../results/2026-12-17-73902bf/fixed.md)). F11 leaks ([F11.md](../results/2026-12-17-73902bf/F11.md)).
 - **F04** is checked on a real Supabase stack (`make leakyrag-stack`) through the `edge` transport, as the
   anonymous caller and the signed-in identities. The fixed function `supabase/functions/search` is its twin:
-  0 leaks in N = 300 ([fixed.md](../results/2026-12-17-73902bf/stack/tx/fixed.md)); F04 leaks ([F04.md](../results/2026-12-17-73902bf/stack/tx/F04.md)).
+  0 leaks in N = 300 ([fixed.md](../results/2026-12-17-73902bf/stack/tx/fixed.md)); F04 leaks ([F04.md](../results/2026-12-17-73902bf/stack/tx/F04.md)). The flaw form is the function `f04-flaw`; the twin is the fixed `search` function. `server` and `no_token` have no Edge form (n/a).
 
 ## Self-test expectation per form (from `leakyrag/manifest.json`)
 
