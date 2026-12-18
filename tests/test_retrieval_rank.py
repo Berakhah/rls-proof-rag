@@ -63,6 +63,17 @@ def test_vector_results_come_back_in_distance_order(filtered, sql):
         assert got == sorted(got, key=lambda i: (dist[i], i))
 
 
+@pytest.mark.parametrize("asked", [100_000, 2_147_483_647, None])   # limit null means no limit
+@pytest.mark.parametrize("sql,cap", [
+    ("select id from match_sections(%s::vector, 'zzzz', %s::int)", 200),
+    ("select id from match_sections_vector(%s::vector, %s::int)", 200),
+    ("select id from match_sections_for_tenant(12, %s::vector, 'zzzz', %s::int)", 50)])
+def test_a_caller_cannot_ask_for_unlimited_results(filtered, sql, cap, asked):
+    conn, queries = filtered                                 # tenant 12 can see 500 rows
+    with as_caller(conn, R._claims(12)) as c:
+        assert len(c.execute(sql, (queries[0], asked)).fetchall()) == cap
+
+
 @pytest.fixture(scope="module")
 def filtered():
     """2,000 random vectors; tenant 12 holds 25% of them, so one search takes several scan batches."""

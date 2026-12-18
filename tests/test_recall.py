@@ -163,7 +163,7 @@ def test_explained_body_is_the_shipped_function_body():
     import re
 
     from app.db import ROOT
-    sql = (ROOT / "supabase" / "migrations" / "20261218000000_recall.sql").read_text(encoding="utf-8")
+    sql = (ROOT / "supabase" / "migrations" / "20261218100000_result_cap.sql").read_text(encoding="utf-8")
     body = sql.split("function public.match_sections_vector(", 1)[1].split("$$")[1]
-    body = body.replace("query_embedding", "%s::vector").replace("match_count * 4", "40").replace("match_count", "10")
+    body = body.replace("query_embedding", "%s::vector").replace("least(match_count, 200) * 4", "40").replace("least(match_count, 200)", "10")
     assert re.sub(r"\s+", " ", body).strip() == R.BODY_SQL

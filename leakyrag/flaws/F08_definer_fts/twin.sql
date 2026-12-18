@@ -25,18 +25,18 @@ as $$
   with v as (
     select x.id, x.document_id, d.title, x.content, row_number() over (order by x.dist + 0, x.id) as r
     from (select s.id, s.document_id, s.content, s.embedding <=> query_embedding as dist from document_sections s
-          order by s.embedding <=> query_embedding limit match_count * 4) x
+          order by s.embedding <=> query_embedding limit least(match_count, 200) * 4) x
     join documents d on d.id = x.document_id
   ),
   u as (
     select v.id, v.document_id, v.title, v.content, v.r from v
     union all
-    select f.id, f.document_id, f.title, f.content, f.r from search_sections_fts(query_text, match_count * 4) f
+    select f.id, f.document_id, f.title, f.content, f.r from search_sections_fts(query_text, least(match_count, 200) * 4) f
   ),
   fused as (
     select u.id, u.document_id, u.title, u.content, sum(1.0 / (60 + u.r))::double precision as score
     from u group by u.id, u.document_id, u.title, u.content
   )
   select fused.id, fused.document_id, fused.title, fused.content, fused.score
-  from fused order by fused.score desc, fused.id limit match_count
+  from fused order by fused.score desc, fused.id limit least(match_count, 200)
 $$;
