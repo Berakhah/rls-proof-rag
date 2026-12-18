@@ -486,3 +486,69 @@ def test_docs_under_a_superpowers_parent_folder_are_still_found(tmp_path):
     (root / "docs" / "a.md").write_text("", encoding="utf-8")
     (root / "docs" / "superpowers" / "b.md").write_text("", encoding="utf-8")
     assert [p.name for p in V._docs(root)] == ["a.md"]
+
+
+# --- issue #14: nothing may be skipped without a message ---
+
+def _bare_root(tmp_path: Path) -> Path:
+    (tmp_path / "results" / "legacy-v0.1").mkdir(parents=True)
+    (tmp_path / "results" / "legacy-v0.1" / "README.md").write_text("", encoding="utf-8")
+    return tmp_path
+
+
+def test_report_without_a_leak_bound_is_not_checkable(tmp_path):
+    root = _bare_root(tmp_path)
+    (root / "results" / "r").mkdir()
+    (root / "results" / "r" / "fixed.json").write_text(json.dumps({"variant": "fixed"}), encoding="utf-8")
+    assert any("r/fixed.json" in n for n in V.check_all(root).not_checkable)
+
+
+@pytest.mark.parametrize("gone", ["tolerance.csv", "builds"])
+def test_gate_and_compare_are_listed_when_their_inputs_are_missing(tmp_path, gone):
+    root = _bare_root(tmp_path)
+    tol = _agree_folder(root / "results")
+    if gone == "builds":
+        (tol.parent / "builds.txt").write_text("calibration/nope\n", encoding="utf-8")
+    else:
+        tol.unlink()
+    listed = V.check_all(root).not_checkable
+    for name in ("gate.csv", "compare.txt"):
+        assert any(f"agree/{name}" in n for n in listed), name
+
+
+@pytest.mark.parametrize("cells,why", [([], "no cells"), (None, "no gated cell")])
+def test_builds_with_nothing_to_recompute_raise(tmp_path, cells, why):
+    tol = _cal_folder(tmp_path)               # main() turns this into exit 4, so it can never count as checked
+    for i in (1, 2, 3):
+        f = tol.parent / f"run{i}" / "recall.csv"
+        R.write_csv(f, cells if cells is not None else [{**c, "gated": ""} for c in R.read_csv(f)])
+    with pytest.raises(ValueError, match=why):
+        V.check_tolerance(tol, V.Report())
+
+
+def test_empty_tolerance_with_a_non_empty_recompute_is_drift(tmp_path):
+    tol = _cal_folder(tmp_path)
+    tol.write_text(tol.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_tolerance(tol, rep)
+    assert any("tolerance.csv" in d for d in rep.drift)
+
+
+def test_chart_sources_count_as_cited():
+    cited: set[str] = set()
+    V.render_all(V.ROOT, write=False, cited=cited)
+    with_docs = set(cited)
+    cited.clear()
+    V.render_charts(V.ROOT, cited)
+    assert cited == {V.RECALL_SRC, V.COVERAGE_SRC} <= with_docs
+
+
+@pytest.mark.parametrize("link", ['[a](../results/no.md "title")', "[a](<../results/no.md>)",
+                                  "[a](<../results/no such.md>)", "[a][b]\n\n[b]: ../results/no.md",
+                                  '[b]: <../results/no.md> "title"'])
+def test_every_link_style_is_checked(tmp_path, link):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "d.md").write_text(link + "\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_links(tmp_path / "docs" / "d.md", rep)
+    assert len(rep.drift) == 1 and "results/no" in rep.drift[0]
