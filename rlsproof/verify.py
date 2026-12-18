@@ -62,10 +62,12 @@ def _keyed(name: str, rows: list[dict[str, Any]], key: Any, rep: Report) -> dict
 def check_recall(folder: Path, rep: Report) -> None:
     """recall.csv against summarize(recall.jsonl). rows and index_used are run metadata, read from the csv."""
     csv_path = folder / "recall.csv"
+    raw = folder / "recall.jsonl"
     if not csv_path.exists():
+        if raw.exists():
+            rep.not_checkable.append(f"{_rel(raw)}: no recall.csv")
         return
     name = _rel(csv_path)
-    raw = folder / "recall.jsonl"
     if not raw.exists():
         rep.not_checkable.append(f"{name}: no recall.jsonl")
         return
@@ -341,7 +343,8 @@ def check_docs(root: Path, rep: Report) -> set[str]:
 
 
 def _docs(root: Path) -> list[Path]:
-    docs = [root / "README.md", root / "SECURITY.md"]
+    docs = [root / "README.md", root / "SECURITY.md", root / "CLAUDE.md"]
+    docs += sorted((root / "leakyrag").rglob("*.md"))
     docs += [p for p in sorted((root / "docs").rglob("*.md"))
              if "superpowers" not in p.relative_to(root).parts and not p.name.endswith(".src.md")]
     return [d for d in docs if d.exists()]
@@ -349,7 +352,7 @@ def _docs(root: Path) -> list[Path]:
 
 def _is_report(j: Path) -> bool:
     data = json.loads(j.read_text(encoding="utf-8"))
-    return isinstance(data, dict) and "variant" in data
+    return isinstance(data, dict) and ("variant" in data or "leak_bound" in data)
 
 
 def check_all(root: Path = ROOT) -> Report:

@@ -202,7 +202,7 @@ def _root(tmp_path: Path) -> Path:
     (tmp_path / "results" / "r" / "recall.csv").write_text(
         "tenant,setting,full_rate\nlarge,iterative,0.935\nlarge,ef40,0.5\nsmall,ef40,0.5\n", encoding="utf-8")
     (tmp_path / "results" / "r" / "fixed.json").write_text(
-        json.dumps({"leak_bound": {"probes_per_path": 300, "per_cell": [{"n": 7}]}}), encoding="utf-8")
+        json.dumps({"bound": {"per_cell": [{"n": 7}]}}), encoding="utf-8")
     (tmp_path / "docs").mkdir()
     return tmp_path
 
@@ -216,7 +216,7 @@ def test_csv_placeholder_renders_value_and_relative_link(tmp_path):
 
 def test_json_placeholder_and_nolink(tmp_path):
     root = _root(tmp_path)
-    out = V.render_text("{{results/r/fixed.json | leak_bound.per_cell.0.n | | d !nolink}}", root / "docs" / "w.md", root)
+    out = V.render_text("{{results/r/fixed.json | bound.per_cell.0.n | | d !nolink}}", root / "docs" / "w.md", root)
     assert out == "7"
 
 
@@ -552,3 +552,24 @@ def test_every_link_style_is_checked(tmp_path, link):
     rep = V.Report()
     V.check_links(tmp_path / "docs" / "d.md", rep)
     assert len(rep.drift) == 1 and "results/no" in rep.drift[0]
+
+
+def test_report_that_lost_its_variant_is_still_checked(tmp_path):
+    j = _bound_folder(tmp_path)
+    data = json.loads(j.read_text(encoding="utf-8"))
+    del data["variant"]
+    j.write_text(json.dumps(data), encoding="utf-8")
+    assert V._is_report(j)
+
+
+def test_raw_recall_rows_without_recall_csv_are_not_checkable(tmp_path):
+    f = _recall_folder(tmp_path)
+    (f / "recall.csv").unlink()
+    rep = V.Report()
+    V.check_recall(f, rep)
+    assert rep.checked == [] and "no recall.csv" in rep.not_checkable[0]
+
+
+def test_links_in_claude_md_and_flaw_readmes_are_checked():
+    docs = {p.relative_to(V.ROOT).as_posix() for p in V._docs(V.ROOT)}
+    assert {"CLAUDE.md", "leakyrag/flaws/F04_edge_service_key/README.md"} <= docs
