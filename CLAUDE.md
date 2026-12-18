@@ -98,7 +98,7 @@ with the local password `postgres`), not as the superuser; only ingest and admin
 | `make pgtap` | pgTAP on the local Supabase stack; run `supabase db start` first | week 1 |
 | `make probe TARGET=fixed` | rlsproof against the fixed app; exit 0 = clean; N is per path and transport (`PROBES`, default 300) | Phase 0 |
 | `make bench` | every flaw form and twin, plus the leak bound per path and transport (`PROBES`, default 300) -> `results/` | week 3 (built) |
-| `make recall` | recall study: 3 tenants × 5 cells × 200 queries, real model -> results/ (recall.csv, recall.jsonl, explain/); exit 2 if the shipped setting's full-recall lower bound < 0.90; OUT=<dir> for a second run | week 7a (built) |
+| `make recall` | recall study: 3 tenants × 6 cells × 200 queries, real model -> results/ (recall.csv, recall.jsonl, explain/); exit 2 if the shipped setting's full-recall lower bound < 0.90; OUT=<dir> for a second run | week 7a (built) |
 | `make e2e` | ingest sample corpus, ask 20 questions, check citations | week 2 (built) |
 | `make leakyrag-selftest` | every kept flaw leaks; every twin is clean | week 3 (built) |
 | `make leakyrag-stack` | flaw forms on PostgREST and Supavisor (both pool modes), plus F04 and F05, on a scratch Supabase stack; `STACK_SET=smoke\|all` (smoke writes `stack-smoke/`) | week 6 (built) |
@@ -114,7 +114,7 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (discover, identities, probes, results, recall, recall_corpus, recall_agree, run, seed, static_checks, stats, transports, contract, replay, sarif, verify, charts) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
-| Fixed schema | `supabase/{config.jsonc,migrations/,tests/,functions/search/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
+| Fixed schema | `supabase/{config.jsonc,migrations/,tests/,functions/search/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`, `20261218000000_recall.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
 | Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py`; F11's `flaw.py`; F04's twin is `supabase/functions/search` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | `baselines/` (`run.py`, `run_splinter.py`, `run_rlsgrid.py`, `run_supashield.py`, `grid.py`, `common.py`, `pins.json`, `mapping.json`, `rlsgrid.toml`, `policy.yaml`, `overlay.sql`, `requirements-rlsgrid.txt`, `node/`); decision in `docs/decision-wk5.md` | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
@@ -141,7 +141,8 @@ its document, for every role.
 
 Retrieval contract: `match_sections(query_embedding vector(384), query_text text, match_count int default 5)`,
 SECURITY INVOKER, hybrid HNSW + full-text with reciprocal rank fusion, declared with
-`SET hnsw.iterative_scan = relaxed_order`. Returns chunk IDs, scores, content.
+`SET hnsw.iterative_scan = relaxed_order`. Returns chunk IDs, scores, content. `relaxed_order` rows arrive slightly out of
+order and the planner does not know it: re-sort with `order by dist + 0`, never `order by dist` (docs/repro.md).
 
 ## 7. LeakyRAG flaws
 
@@ -177,7 +178,7 @@ link), add it to `manifest.json`, make `selftest.py` prove leak/no-leak, then re
 - Proportions (full-recall rate): Wilson 95% interval.
 - Mean recall@10: bootstrap 95% CI, 10,000 resamples, fixed seed.
 - Recall cells: tenant sizes 0.5%, 3%, 25% x settings {default, ef_search=200,
-  iterative relaxed_order, partition/partial index}; >= 200 queries per cell; latency p50/p95
+  iterative relaxed_order, shipped (the gated cell: `match_sections_vector` as it is), partition/partial index}; >= 200 queries per cell; latency p50/p95
   from 5 warm runs.
 - CI recall gate: fail if any tenant's lower Wilson bound for full recall < 0.90.
 
@@ -249,3 +250,4 @@ Week 8 (GitHub Action, SARIF, pgTAP replay): bench in `results/2026-12-17-b8a2fb
 Kill point (week 5): if baselines miss <= 2 of the 13 database-layer flaws, stop the verifier build, publish LeakyRAG
 as a benchmark, and move to deletion/revocation probes (Option 2).
 Week 9 (verify-results, limits, write-up, charts, recall agreement): `make verify-results` built; exit 0 clean, 1 drift, 4 unreadable. Last run: checked 537, drift 0, not checkable 130 (126 older per_path reports, and 4 cited by docs but not recomputed: `a6031fc/stack/env.json`, `e9fd7ff/baselines/coverage.csv`, `e9fd7ff/baselines/grid.csv`, `73902bf/env.json`). New: `rlsproof/verify.py`, `rlsproof/charts.py`, [docs/limits.md](docs/limits.md), [docs/writeup.md](docs/writeup.md) (both rendered from `*.src.md`), [recall chart](docs/charts/recall-full-rate.svg), [baseline chart](docs/charts/baseline-coverage.svg), CI job `verify-results`. CI run [50245702840](https://github.com/Berakhah/rls-proof-rag/actions/runs/50245702840) on `111c5a0` (PR #13): all 7 jobs green (stack `STACK_SET=smoke`, 50 probes). Recall agreement redesigned as a pre-registered 5-build rule (rule in `33c50d4`, wording in `1148d67`, both pushed before the builds); runE and runF at `1148d67`: MET ([compare.txt](results/2026-12-18-438d515-agree/compare.txt)). The recall gate still fails on the shipped setting ([gate.csv](results/2026-12-17-69b2468/calibration/gate.csv)); `make recall` exits 2. At `1141d2f` with the local DB: `make test` exit 0 (550 passed, 7 skipped); `make probe TARGET=fixed` exit 0 (0 findings, 0 invalid probes, leak bound 0/3319, [fixed.md](results/2026-12-18-1141d2f/fixed.md)).
+Recall gate fix (2026-12-18, issue #10): migration `20261218000000_recall.sql` (`ef_construction = 200`, 4x candidates in `match_sections_vector`, full re-sort). The gated cell is now `shipped`. Pre-registered in `48250cb`; every tenant passed in 10 of 10 fresh builds ([gate.csv](results/2026-12-18-48250cb-recall/gate.csv)). `make recall` exits 0 and CI fails on exit 2. This replaces the "gate still fails" notes above.

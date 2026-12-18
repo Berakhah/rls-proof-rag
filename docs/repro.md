@@ -412,3 +412,9 @@ psycopg.OperationalError: ... port 54329 failed: FATAL:  (EMAXCONNSESSION) max c
 - F-b: assumption holds. PostgREST accepted `to_pgvector(...)` as a string for `query_embedding`, status 200, 5 rows.
 - F-c: assumption holds. `PUT /auth/v1/user` set `raw_user_meta_data.tenant_id` and a new sign-in's token carries `user_metadata.tenant_id`.
 - F-d: assumption holds. `current_setting('pgrst.db_schemas', true)` is null on the CLI stack; `discover` falls back to `public`.
+
+## `relaxed_order` and the incremental sort (2026-12-18, Postgres 17, pgvector 1.0.0)
+
+With `hnsw.iterative_scan = relaxed_order`, an HNSW scan returns rows slightly out of distance order. The planner still treats the output as sorted. So `order by dist, id` over that scan becomes an `Incremental Sort`, which fully sorts only its first batch of rows and then trusts the incoming order. Small results hide the problem: `match_sections` with 5 results (20 candidates) was sorted correctly, and with 40 results it was not.
+
+`order by dist + 0, id` does not match the index order, so Postgres does a full sort. The test is `test_vector_results_come_back_in_distance_order` in `tests/test_retrieval_rank.py`. It fails when the `+ 0` is removed.

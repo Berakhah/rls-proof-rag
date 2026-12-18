@@ -129,23 +129,34 @@ What these numbers do not say: they do not say the app cannot leak. They bound t
 
 RLS has a cost you will feel before you see any leak. pgvector filters rows after the HNSW index scan, and an RLS policy is a filter. With `hnsw.ef_search = 40` and iterative scans off (pgvector's default before 1.0), the index returns about 40 candidates. Then RLS removes the ones the caller may not read. A small tenant can end up with almost nothing.
 
-The study uses 3 tenants of different sizes, the real embedding model and an exact scan as ground truth. It measures vector search only. `match_sections` is hybrid (vector plus full text), and hybrid recall is not measured. pgvector 1.0 turns iterative scans on by default (`strict_order`); no cell measures that setting alone. For the tiny tenant with `ef_search = 40` and iterative scans off, mean recall@10 was [1.9%](../results/2026-12-17-69b2468/recall.csv). That is the moment someone makes the search function `SECURITY DEFINER` to "fix" it, which is F12.
+The study uses 3 tenants of different sizes, the real embedding model and an exact scan as ground truth. It measures vector search only. `match_sections` is hybrid (vector plus full text), and hybrid recall is not measured. pgvector 1.0 turns iterative scans on by default (`strict_order`); no cell measures that setting alone. For the tiny tenant with `ef_search = 40` and iterative scans off, mean recall@10 was [1.9%](../results/2026-12-18-48250cb-recall/solo/recall.csv). That is the moment someone makes the search function `SECURITY DEFINER` to "fix" it, which is F12.
 
 ![Full recall per tenant and setting](charts/recall-full-rate.svg)
 
-Source: [recall.csv](../results/2026-12-17-69b2468/recall.csv), 200 queries per cell.
+Source: [recall.csv](../results/2026-12-18-48250cb-recall/solo/recall.csv), 200 queries per cell.
 
-The fix that keeps RLS is iterative index scans (`hnsw.iterative_scan = relaxed_order`), set on `match_sections` itself. The scan keeps going until it has enough rows that pass the filter. In this run, the share of queries with full recall@10 under iterative scans was:
+The first step that keeps RLS is iterative index scans (`hnsw.iterative_scan = relaxed_order`), set on the search function itself. The scan keeps going until it has enough rows that pass the filter. That helps a lot, but it was not enough. The repo's recall gate asks that the lower Wilson bound of full recall be at least 0.90 for every tenant. With iterative scans alone, the tiny tenant passed in [0](../results/2026-12-17-69b2468/calibration/gate.csv) of 10 index builds and the large tenant in [3](../results/2026-12-17-69b2468/calibration/gate.csv) of 10.
 
-- tiny tenant: [66.0%](../results/2026-12-17-69b2468/recall.csv) (lower 95% Wilson bound 59.2%);
-- small tenant: [89.5%](../results/2026-12-17-69b2468/recall.csv);
-- large tenant: [89.5%](../results/2026-12-17-69b2468/recall.csv).
+There were two causes. Raising `hnsw.ef_search` alone did not fix them in our exploratory builds (those are not in `results/`):
 
-Much better, but not enough. The repo's recall gate asks that the lower Wilson bound of full recall be at least 0.90 for every tenant. **The gate fails on the shipped setting, and `make recall` exits 2.** The HNSW build is random, so the verdict changes from build to build. In the calibration, the large tenant passed in [3](../results/2026-12-17-69b2468/calibration/gate.csv) of 10 builds, and the tiny tenant in [0](../results/2026-12-17-69b2468/calibration/gate.csv) of 10. Over the larger pool of earlier builds, the tiny tenant passed in [0](../results/2026-12-18-438d515-agree/gate.csv) of 23.
+- **The scan stops too early.** It ends when it has 10 rows the caller may read. Better rows can come later, because `relaxed_order` returns rows slightly out of order. The fix is to fetch 4 times as many candidates, sort them by distance and keep the best 10.
+- **The index graph was not good enough.** We rebuilt it with `ef_construction = 200` (the default is 64).
 
-Does the study repeat? With one build per run, two runs did not agree within the tolerance set in advance ([runC](../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [runD](../results/2026-12-17-893a4ea-confirm/runD/recall.csv), [tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv)). That result stands: see [docs/methodology.md](methodology.md) section 5. We then pre-registered a new rule: a run is the mean of 5 builds. Two fresh 5-build runs met it; [compare.txt](../results/2026-12-18-438d515-agree/compare.txt) says "agree". That is one pair of runs. It does not prove the means are stable.
+There is a trap in the sort. Postgres believes that the index returns rows in order, so `order by distance` may sort only part of the list. `order by distance + 0` forces a full sort.
 
-What to take from this: if your tenants are small next to the whole table, measure recall per tenant, as each tenant's user. Turn on iterative scans. And never trade RLS for recall.
+We wrote down the pass rule, then made 10 fresh builds. Every tenant passed in all of them: tiny [10](../results/2026-12-18-48250cb-recall/gate.csv), small [10](../results/2026-12-18-48250cb-recall/gate.csv) and large [10](../results/2026-12-18-48250cb-recall/gate.csv) of 10. In one more build that ran alone, the share of queries with full recall@10 was:
+
+| Tenant | Iterative scans alone | Shipped search | p50, iterative alone | p50, shipped |
+|---|---|---|---|---|
+| tiny | [91.5%](../results/2026-12-18-48250cb-recall/solo/recall.csv) | [100.0%](../results/2026-12-18-48250cb-recall/solo/recall.csv) | 12.0 ms | 57.9 ms |
+| small | [98.5%](../results/2026-12-18-48250cb-recall/solo/recall.csv) | [100.0%](../results/2026-12-18-48250cb-recall/solo/recall.csv) | 2.8 ms | 8.5 ms |
+| large | [99.5%](../results/2026-12-18-48250cb-recall/solo/recall.csv) | [100.0%](../results/2026-12-18-48250cb-recall/solo/recall.csv) | 1.2 ms | 2.2 ms |
+
+Both columns use the rebuilt index, so the left one is already better than it was before the fix. The price is time. The smaller the tenant, the more of the index the scan must read to find its rows.
+
+Does the study repeat? We tested this before the fix. With one build per run, two runs did not agree within the tolerance set in advance ([runC](../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [runD](../results/2026-12-17-893a4ea-confirm/runD/recall.csv), [tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv)). That result stands: see [docs/methodology.md](methodology.md) section 5. We then pre-registered a new rule: a run is the mean of 5 builds. Two fresh 5-build runs met it; [compare.txt](../results/2026-12-18-438d515-agree/compare.txt) says "agree". That is one pair of runs. It does not prove the means are stable.
+
+What to take from this: if your tenants are small next to the whole table, measure recall per tenant, as each tenant's user. Turn on iterative scans, fetch more candidates than you need and sort them again. And never trade RLS for recall.
 
 ## 7. Check your own app
 

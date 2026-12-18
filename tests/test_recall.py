@@ -156,3 +156,14 @@ def test_run_on_a_small_bench(tmp_path):
     for row in rows:
         if row["tenant"] != "all":           # RLS: a tenant never gets another tenant's row
             assert {label_of.get(owner[i]) for i in row["got"]} <= {row["tenant"]}
+
+
+def test_explained_body_is_the_shipped_function_body():
+    """BODY_SQL is a hand copy (EXPLAIN cannot see inside the function); it must not drift from the migration."""
+    import re
+
+    from app.db import ROOT
+    sql = (ROOT / "supabase" / "migrations" / "20261218000000_recall.sql").read_text(encoding="utf-8")
+    body = sql.split("function public.match_sections_vector(", 1)[1].split("$$")[1]
+    body = body.replace("query_embedding", "%s::vector").replace("match_count * 4", "40").replace("match_count", "10")
+    assert re.sub(r"\s+", " ", body).strip() == R.BODY_SQL

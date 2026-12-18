@@ -282,7 +282,7 @@ def render_text(src: str, out_path: Path, root: Path, cited: set[str] | None = N
     return out
 
 
-RECALL_SRC = "results/2026-12-17-69b2468/recall.csv"
+RECALL_SRC = "results/2026-12-18-48250cb-recall/solo/recall.csv"
 COVERAGE_SRC = "results/2026-12-16-e9fd7ff/baselines/grid.csv"
 
 

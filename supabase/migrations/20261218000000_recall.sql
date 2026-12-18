@@ -1,8 +1,9 @@
 -- Recall under RLS (docs/methodology.md section 4). RLS filters after the HNSW scan, so a search can
 -- miss rows the caller may see. Permissions do not change here: same policies, grants and SECURITY INVOKER.
 
--- A larger candidate list at build time gives a better graph (the default is 64). The rebuild blocks
--- writes to document_sections until it finishes.
+-- A larger candidate list at build time gives a better graph (the default is 64). This blocks reads and
+-- writes on document_sections until the migration commits; on a large live table, build the new index
+-- with CREATE INDEX CONCURRENTLY first and swap it in.
 drop index public.document_sections_embedding_hnsw;
 create index document_sections_embedding_hnsw on public.document_sections
   using hnsw (embedding extensions.vector_cosine_ops) with (ef_construction = 200);

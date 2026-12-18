@@ -136,7 +136,7 @@ A demo run: [docs/action-demo.md](docs/action-demo.md).
 
 - **Mostly plain Postgres with a Supabase shim.** The real Supabase stack (PostgREST, Supavisor, Edge Function) runs only in `make leakyrag-stack`; some paths are probed over direct SQL only.
 - **A "0 leaks" result is a bound for one probe set**, with its own N per path. It is not proof.
-- **Recall:** one corpus and model; the recall gate fails on the shipped setting and `make recall` exits 2; latency is client wall time.
+- **Recall:** one corpus and model; the recall gate passes since 2026-12-18 ([gate.csv](results/2026-12-18-48250cb-recall/gate.csv)), but searches for small tenants got slower, and tenants below 0.5% of the table are not tested; latency is client wall time.
 - **Two embedders.** The app uses fastembed. The verifier, pytest and the Action use a hashing embedder, so they say nothing about real-model recall.
 - **The demo API picks the user from an `X-Demo-User` header.** A real deployment verifies a Supabase JWT ([details](docs/limits.md)).
 - **Answers are extractive by default**; an LLM is optional and does not change retrieval or the checks ([details](docs/limits.md)).
