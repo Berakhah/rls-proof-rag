@@ -1,10 +1,10 @@
-"""Week 7a recall study: filtered HNSW recall under RLS, five cells per tenant on real text.
+"""Recall study: filtered HNSW recall under RLS, six cells per tenant on real text.
 
 pgvector applies filters (including RLS) *after* the HNSW index scan, so a small tenant can get
 fewer or worse results. For three tenants (0.5%, 3%, 25% of rows) this measures recall@10 of
-{ef_search 40, ef_search 200, iterative relaxed_order, two partial-index forms} against an exact
+{ef_search 40, ef_search 200, iterative relaxed_order, the shipped function, two partial-index forms} against an exact
 (sequential-scan) query run as the same user, with Wilson and bootstrap 95% intervals, p50/p95
-latency, raw per-query rows and EXPLAIN output. Only the shipped setting (iterative) is gated.
+latency, raw per-query rows and EXPLAIN output. Only the shipped function is gated.
 """
 from __future__ import annotations
 
@@ -37,11 +37,11 @@ SETTINGS: dict[str, dict[str, Any]] = {
     # ef_search cells turn iterative scans off: pgvector 1.0 defaults to strict_order.
     "ef40": {"hnsw.ef_search": 40, "hnsw.iterative_scan": "off"},    # pgvector's default ef_search
     "ef200": {"hnsw.ef_search": 200, "hnsw.iterative_scan": "off"},  # audit C6: 200, not 400
-    "iterative": {"hnsw.iterative_scan": "relaxed_order"},  # what match_sections ships
+    "iterative": {"hnsw.iterative_scan": "relaxed_order"},
 }
 PARTIAL_SETTINGS: dict[str, Any] = {"hnsw.iterative_scan": "off"}
 PARTIAL = ("partial_rls", "partial_literal")
-GATED = "iterative"
+GATED = "shipped"     # match_sections_vector as it is, with no setting from the study
 FOR_TENANT = "for_tenant"     # match_sections_for_tenant short results; not a recall cell
 GATE_FLOOR = 0.90
 CSV_FIELDS = ["tenant", "rows", "setting", "queries", "mean_recall", "mean_lo", "mean_hi",
@@ -61,7 +61,8 @@ def query_row(tenant: str, setting: str, query_id: int, got: list[int], truth: l
 
 
 def summarize(rows: list[dict[str, Any]], tenant_rows: dict[str, int],
-              index_used: dict[tuple[str, str], bool], seed: int, resamples: int = 10_000) -> list[dict[str, Any]]:
+              index_used: dict[tuple[str, str], bool], seed: int, resamples: int = 10_000,
+              gated: str = GATED) -> list[dict[str, Any]]:
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for r in rows:
         if r["setting"] != FOR_TENANT:
@@ -82,7 +83,7 @@ def summarize(rows: list[dict[str, Any]], tenant_rows: dict[str, int],
             "short_rate": short / n, "short_lo": slo, "short_hi": shi,
             "p50_ms": float(np.percentile(lat, 50)), "p95_ms": float(np.percentile(lat, 95)),
             "index_used": ("yes" if index_used[(tenant, setting)] else "no") if setting in PARTIAL else "",
-            "gated": "yes" if setting == GATED else "no",
+            "gated": "yes" if setting == gated else "no",
         })
     return cells
 
@@ -141,9 +142,12 @@ BENCH_TENANTS = {10: ("tiny", 0.005), 11: ("small", 0.03), 12: ("large", 0.25)}
 FILLER_TENANT = 13
 EXACT = {"enable_indexscan": "off", "enable_bitmapscan": "off"}
 VECTOR_SQL = "select id from match_sections_vector(%s::vector, 10)"
+# The plain search, for the cells that compare settings: the function's own SET would override theirs.
+PLAIN_SQL = "select s.id from document_sections s order by s.embedding <=> %s::vector limit 10"
 # match_sections_vector's body. A function with a SET clause is never inlined, so EXPLAIN of the
 # function shows only a Function Scan; EXPLAIN its body, run as the same user, instead.
-BODY_SQL = "select s.id from document_sections s order by s.embedding <=> %s::vector limit 10"
+BODY_SQL = ("select x.id from (select s.id, s.embedding <=> %s::vector as dist from document_sections s "
+            "order by s.embedding <=> %s::vector limit 40) x order by x.dist + 0, x.id limit 10")
 UNFILTERED_SQL = "select id from document_sections order by embedding <=> %s::vector limit 10"
 FOR_TENANT_SQL = "select id from match_sections_for_tenant(%s, %s::vector, %s, 10)"
 RESAMPLES = 10_000
@@ -248,8 +252,9 @@ def run(out_dir: Path, dbname: str = "rlsp_bench", n_rows: int = 40_000, n_queri
         for t, (label, _) in BENCH_TENANTS.items():
             truth[t] = [_one(conn, t, VECTOR_SQL, p, EXACT)[0] for p in one]   # exact, as the same user
             for setting, st in SETTINGS.items():
-                add(label, setting, _cell(conn, t, VECTOR_SQL, one, st, passes), truth[t])
-            plan = "\n".join(_one(conn, t, "explain (analyze, buffers) " + BODY_SQL, one[0], SETTINGS[GATED])[0])
+                add(label, setting, _cell(conn, t, PLAIN_SQL, one, st, passes), truth[t])
+            add(label, GATED, _cell(conn, t, VECTOR_SQL, one, {}, passes), truth[t])
+            plan = "\n".join(_one(conn, t, "explain (analyze, buffers) " + BODY_SQL, one[0] * 2, SETTINGS["iterative"])[0])
             (out_dir / "explain" / f"{label}.txt").write_text(plan + "\n", encoding="utf-8")
             explain[label] = explain_summary(plan)
             for i, (v, text) in enumerate(zip(qs, corpus.queries)):
@@ -264,7 +269,7 @@ def run(out_dir: Path, dbname: str = "rlsp_bench", n_rows: int = 40_000, n_queri
                              f"using hnsw (embedding extensions.vector_cosine_ops) where tenant_id = {t}")
         conn.execute("analyze document_sections")
         for t, (label, _) in BENCH_TENANTS.items():
-            for setting, sql, explained in (("partial_rls", VECTOR_SQL, BODY_SQL),
+            for setting, sql, explained in (("partial_rls", PLAIN_SQL, PLAIN_SQL),
                                             ("partial_literal", _literal_sql(t), _literal_sql(t))):
                 add(label, setting, _cell(conn, t, sql, one, PARTIAL_SETTINGS, passes), truth[t])
                 plan = "\n".join(_one(conn, t, "explain " + explained, one[0], PARTIAL_SETTINGS)[0])
@@ -278,7 +283,7 @@ def run(out_dir: Path, dbname: str = "rlsp_bench", n_rows: int = 40_000, n_queri
             "embedder": os.environ.get("RAG_EMBEDDER", "fastembed"), "rows": n_rows,
             "queries_per_tenant": n_queries, "timed_passes": passes,
             "bootstrap_seed": SEEDS["bootstrap"], "bootstrap_resamples": RESAMPLES,
-            "pgvector_default_iterative_scan": default_iter}
+            "pgvector_default_iterative_scan": default_iter, "gated_setting": GATED}
     _require_gated_cells(cells)
     return {"pgvector": version, "meta": meta, "cells": cells, "gate_failures": recall_gate(cells),
             "explain": explain, "for_tenant_short": short_rates(rows)}

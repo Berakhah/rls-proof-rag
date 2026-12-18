@@ -82,7 +82,8 @@ def check_recall(folder: Path, rep: Report) -> None:
     tenant_rows = {t: int(c["rows"]) for (t, _), c in committed.items()}
     index_used = {k: c["index_used"] == "yes" for k, c in committed.items()}
     fresh = {(c["tenant"], c["setting"]): c for c in
-             summarize(rows, tenant_rows, index_used, int(env["bootstrap_seed"]), int(env["bootstrap_resamples"]))}
+             summarize(rows, tenant_rows, index_used, int(env["bootstrap_seed"]), int(env["bootstrap_resamples"]),
+                       gated=env.get("gated_setting", "iterative"))}   # runs before 2026-12-18 gated iterative
     for t, s in sorted(fresh.keys() ^ committed.keys()):
         rep.drift.append(f"{name}: {t}/{s} in only one of recall.csv and recall.jsonl")
     for t, s in sorted(fresh.keys() & committed.keys()):

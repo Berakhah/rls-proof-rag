@@ -47,9 +47,9 @@ def test_query_row_flags():
 
 
 def test_summarize_cell_math():
-    rows = _rows("tiny", "iterative", [True] * 3 + [False]) + _rows("tiny", R.FOR_TENANT, [False])
+    rows = _rows("tiny", "shipped", [True] * 3 + [False]) + _rows("tiny", R.FOR_TENANT, [False])
     (c,) = R.summarize(rows, {"tiny": 200}, {}, seed=1, resamples=200)
-    assert (c["tenant"], c["setting"], c["rows"], c["queries"]) == ("tiny", "iterative", 200, 4)
+    assert (c["tenant"], c["setting"], c["rows"], c["queries"]) == ("tiny", "shipped", 200, 4)
     assert c["mean_recall"] == pytest.approx((3 * 1.0 + 0.5) / 4)
     assert c["full_rate"] == 0.75 and c["short_rate"] == 0.25
     assert c["mean_lo"] <= c["mean_recall"] <= c["mean_hi"]
@@ -68,9 +68,9 @@ def _cell(tenant, setting, full_lo, mean=0.9, lo=0.88, hi=0.92):
 
 
 def test_gate_only_counts_the_shipped_setting():
-    cells = [_cell("tiny", "ef40", 0.10), _cell("tiny", "iterative", 0.91), _cell("large", "iterative", 0.95)]
+    cells = [_cell("tiny", "ef40", 0.10), _cell("tiny", "iterative", 0.10), _cell("tiny", "shipped", 0.91), _cell("large", "shipped", 0.95)]
     assert R.recall_gate(cells) == []
-    cells.append(_cell("small", "iterative", 0.89))
+    cells.append(_cell("small", "shipped", 0.89))
     assert R.recall_gate(cells) == ["small"]
 
 
@@ -131,7 +131,7 @@ def test_run_on_a_small_bench(tmp_path):
     from app.db import connect
     out = tmp_path / "out"
     r = R.run(out, dbname="rlsp_bench_test", n_rows=2000, n_queries=5, passes=1, cache_dir=tmp_path / "cache")
-    settings = {"ef40", "ef200", "iterative", "partial_rls", "partial_literal"}
+    settings = {"ef40", "ef200", "iterative", "shipped", "partial_rls", "partial_literal"}
     assert r["meta"]["pgvector_default_iterative_scan"]
     for label in ("tiny", "small", "large"):
         assert {c["setting"] for c in r["cells"] if c["tenant"] == label} == settings
@@ -150,7 +150,8 @@ def test_run_on_a_small_bench(tmp_path):
     assert all(r["truth"] for r in bench)
     nonempty = {(r["tenant"], r["setting"]) for r in bench if r["got"]}
     # With iterative scans off the tiny tenant may legitimately get nothing (that is the finding).
-    assert nonempty >= {(t, s) for t in ("tiny", "small", "large") for s in ("iterative", R.FOR_TENANT)}
+    assert nonempty >= {(t, s) for t in ("tiny", "small", "large") for s in ("iterative", "shipped", R.FOR_TENANT)}
+    assert r["meta"]["gated_setting"] == "shipped"
     assert nonempty >= {(t, s) for t in ("small", "large") for s in settings}
     for row in rows:
         if row["tenant"] != "all":           # RLS: a tenant never gets another tenant's row

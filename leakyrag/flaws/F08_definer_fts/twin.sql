@@ -23,7 +23,7 @@ set search_path = public, extensions
 set hnsw.iterative_scan = relaxed_order
 as $$
   with v as (
-    select x.id, x.document_id, d.title, x.content, row_number() over (order by x.dist, x.id) as r
+    select x.id, x.document_id, d.title, x.content, row_number() over (order by x.dist + 0, x.id) as r
     from (select s.id, s.document_id, s.content, s.embedding <=> query_embedding as dist from document_sections s
           order by s.embedding <=> query_embedding limit match_count * 4) x
     join documents d on d.id = x.document_id

@@ -330,9 +330,9 @@ def render(r: dict[str, Any]) -> str:
                      f"| {_pct(c['short_rate'])} ({_pct(c['short_lo'])} – {_pct(c['short_hi'])}) "
                      f"| {c['p50_ms']:.2f} | {c['p95_ms']:.2f} | {c['index_used'] or '—'} | {c['gated']} |")
         gf = rc["gate_failures"]
-        L += ["", "Recall gate (setting iterative, lower Wilson bound for full recall at least 90%): "
+        L += ["", "Recall gate (setting shipped, lower Wilson bound for full recall at least 90%): "
               + ("pass." if not gf else f"FAIL for {', '.join(gf)} (exit 2).")]
-        L += ["", "Policy cost, EXPLAIN (ANALYZE, BUFFERS) of the first query, setting iterative (full plans in explain/):", "",
+        L += ["", "Policy cost, EXPLAIN (ANALYZE, BUFFERS) of the first query, shipped search (full plans in explain/):", "",
               "| tenant | execution ms | shared hit | shared read | rows removed by filter |", "|---|---|---|---|---|"]
         for label, e in rc["explain"].items():
             L.append(f"| {label} | {e['execution_ms']:.2f} | {e['shared_hit']} | {e['shared_read']} | {e['rows_removed_by_filter']} |")

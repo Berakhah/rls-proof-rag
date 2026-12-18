@@ -19,7 +19,8 @@ def _recall_folder(tmp_path: Path) -> Path:
     (tmp_path / "recall.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     (tmp_path / "env.json").write_text(json.dumps(
         {"recall": {"bootstrap_seed": 2026, "bootstrap_resamples": 200}}), encoding="utf-8")
-    cells = R.summarize(rows, {"tiny": 197}, {("tiny", "ef40"): False, ("tiny", "iterative"): False}, 2026, 200)
+    cells = R.summarize(rows, {"tiny": 197}, {("tiny", "ef40"): False, ("tiny", "iterative"): False}, 2026, 200,
+                        gated="iterative")   # env.json has no gated_setting: a run from before it was recorded
     R.write_csv(tmp_path / "recall.csv", cells)
     return tmp_path
 
@@ -28,6 +29,16 @@ def test_recall_csv_matching_its_raw_rows_passes(tmp_path):
     rep = V.Report()
     V.check_recall(_recall_folder(tmp_path), rep)
     assert rep.drift == [] and rep.not_checkable == [] and len(rep.checked) == 1
+
+
+def test_gated_setting_is_read_from_env(tmp_path):
+    f = _recall_folder(tmp_path)
+    env = json.loads((f / "env.json").read_text(encoding="utf-8"))
+    env["recall"]["gated_setting"] = "ef40"
+    (f / "env.json").write_text(json.dumps(env), encoding="utf-8")
+    rep = V.Report()
+    V.check_recall(f, rep)
+    assert [d.split(": ", 1)[1].split(" '")[0] for d in rep.drift] == ["tiny/ef40 gated", "tiny/iterative gated"]
 
 
 def test_one_changed_cell_is_drift_and_names_the_cell(tmp_path):
