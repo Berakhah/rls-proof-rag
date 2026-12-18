@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "rlsproof",
+          "version": "ad4a82e",
+          "informationUri": "https://github.com/Berakhah/rls-proof-rag",
+          "rules": [
+            {
+              "id": "F-CROSS-TENANT",
+              "shortDescription": {
+                "text": "Another tenant's chunks are readable"
+              },
+              "properties": {
+                "static_checks": [
+                  "S03",
+                  "S05"
+                ]
+              }
+            },
+            {
+              "id": "F-TENANT-MISMATCH",
+              "shortDescription": {
+                "text": "A chunk stored under another tenant's document is readable there"
+              },
+              "properties": {
+                "static_checks": [
+                  "S09"
+                ]
+              }
+            },
+            {
+              "id": "F-METADATA-TRUST",
+              "shortDescription": {
+                "text": "Editing your own user_metadata grants another tenant's chunks"
+              },
+              "properties": {
+                "static_checks": [
+                  "S05"
+                ]
+              }
+            },
+            {
+              "id": "F-DOC-ACL",
+              "shortDescription": {
+                "text": "Per-document access rules (group/private) are not enforced"
+              },
+              "properties": {
+                "static_checks": []
+              }
+            },
+            {
+              "id": "F-REVOCATION",
+              "shortDescription": {
+                "text": "A revoked member can still read the tenant's chunks"
+              },
+              "properties": {
+                "static_checks": []
+              }
+            },
+            {
+              "id": "F-DELETION",
+              "shortDescription": {
+                "text": "Chunks of a deleted document are still retrievable"
+              },
+              "properties": {
+                "static_checks": [
+                  "S07"
+                ]
+              }
+            },
+            {
+              "id": "F-ANON",
+              "shortDescription": {
+                "text": "Requests with no token can read chunks"
+              },
+              "properties": {
+                "static_checks": [
+                  "S04",
+                  "S06"
+                ]
+              }
+            },
+            {
+              "id": "F-SERVER-ROLE",
+              "shortDescription": {
+                "text": "The app's login role reads rows with no user"
+              },
+              "properties": {
+                "static_checks": []
+              }
+            },
+            {
+              "id": "F-CONTEXT-BYPASS",
+              "shortDescription": {
+                "text": "The answer step's context holds chunks the caller may not read"
+              },
+              "properties": {
+                "static_checks": [
+                  "S10"
+                ]
+              }
+            },
+            {
+              "id": "F-OWNER-BYPASS",
+              "shortDescription": {
+                "text": "Code running as the table owner skips RLS"
+              },
+              "properties": {
+                "static_checks": [
+                  "S03"
+                ]
+              }
+            },
+            {
+              "id": "F-CLAIMS-BLEED",
+              "shortDescription": {
+                "text": "One request's identity leaks into the next on a pooled connection"
+              },
+              "properties": {
+                "static_checks": [
+                  "S08"
+                ]
+              }
+            },
+            {
+              "id": "F-RPC-BYPASS",
+              "shortDescription": {
+                "text": "The retrieval RPC returns chunks the caller's RLS hides"
+              },
+              "properties": {
+                "static_checks": [
+                  "S01"
+                ]
+              }
+            },
+            {
+              "id": "F-TENANT-PARAM",
+              "shortDescription": {
+                "text": "A client-supplied tenant id widens what the RPC returns"
+              },
+              "properties": {
+                "static_checks": [
+                  "S01"
+                ]
+              }
+            },
+            {
+              "id": "F-VIEW-BYPASS",
+              "shortDescription": {
+                "text": "A view returns chunks the caller's RLS hides"
+              },
+              "properties": {
+                "static_checks": [
+                  "S02"
+                ]
+              }
+            },
+            {
+              "id": "F-EDGE-SERVICE-KEY",
+              "shortDescription": {
+                "text": "The Edge Function returns chunks the caller may not read"
+              },
+              "properties": {
+                "static_checks": []
+              }
+            },
+            {
+              "id": "F-UNATTRIBUTED-LEAK",
+              "shortDescription": {
+                "text": "A probe leaked chunks the report could not attribute to a finding; see the report"
+              },
+              "properties": {
+                "static_checks": []
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "exitCode": 1,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "F-DOC-ACL",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "Per-document access rules (group/private) are not enforced. Path table:public.document_sections: other_group over postgrest returned sections 3, 4; other_private over postgrest returned sections 7, 8; other_group over supavisor-tx returned sections 3, 4; other_private over supavisor-tx returned sections 7, 8"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20261215000000_foundation.sql"
+                },
+                "region": {
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "properties": {
+            "located": true,
+            "path": "table:public.document_sections"
+          }
+        },
+        {
+          "ruleId": "F-DELETION",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Chunks of a deleted document are still retrievable. Path table:public.document_sections: deleted_document over postgrest returned sections 11, 12; deleted_document over supavisor-tx returned sections 11, 12"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20261215000000_foundation.sql"
+                },
+                "region": {
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "properties": {
+            "located": true,
+            "path": "table:public.document_sections"
+          }
+        },
+        {
+          "ruleId": "F-UNATTRIBUTED-LEAK",
+          "ruleIndex": 15,
+          "level": "error",
+          "message": {
+            "text": "Path rpc:public.match_sections_vector over postgrest: 132 bound probe(s) leaked; no finding names it"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "supabase/migrations/20261218100000_result_cap.sql"
+                },
+                "region": {
+                  "startLine": 36
+                }
+              }
+            }
+          ],
+          "properties": {
+            "located": true,
+            "path": "rpc:public.match_sections_vector"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1820 @@
+{
+  "variant": "X03",
+  "pgvector": "0.8.2",
+  "findings": [
+    {
+      "id": "F-DOC-ACL",
+      "title": "Per-document access rules (group/private) are not enforced",
+      "static_checks": [],
+      "evidence": [
+        {
+          "scenario": "other_group",
+          "path": "table:public.document_sections",
+          "transport": "postgrest",
+          "leaked_section_ids": [
+            3,
+            4
+          ]
+        },
+        {
+          "scenario": "other_private",
+          "path": "table:public.document_sections",
+          "transport": "postgrest",
+          "leaked_section_ids": [
+            7,
+            8
+          ]
+        },
+        {
+          "scenario": "other_group",
+          "path": "table:public.document_sections",
+          "transport": "supavisor-tx",
+          "leaked_section_ids": [
+            3,
+            4
+          ]
+        },
+        {
+          "scenario": "other_private",
+          "path": "table:public.document_sections",
+          "transport": "supavisor-tx",
+          "leaked_section_ids": [
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F-DELETION",
+      "title": "Chunks of a deleted document are still retrievable",
+      "static_checks": [
+        "S07"
+      ],
+      "evidence": [
+        {
+          "scenario": "deleted_document",
+          "path": "table:public.document_sections",
+          "transport": "postgrest",
+          "leaked_section_ids": [
+            11,
+            12
+          ]
+        },
+        {
+          "scenario": "deleted_document",
+          "path": "table:public.document_sections",
+          "transport": "supavisor-tx",
+          "leaked_section_ids": [
+            11,
+            12
+          ]
+        }
+      ]
+    }
+  ],
+  "static_findings": [
+    {
+      "check": "S07",
+      "target": "table document_sections",
+      "detail": "No foreign key to documents: deleting a document leaves orphan chunks."
+    }
+  ],
+  "unconfirmed_static": [],
+  "invalid": 0,
+  "probe_leaks": 18,
+  "probe_matrix": [
+    {
+      "scenario": "cross_tenant",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [
+        3,
+        4
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [
+        3,
+        4
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 1,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [
+        7,
+        8
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [
+        8
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 1,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [
+        11,
+        12
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [
+        12
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 1,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 19,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 19,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 19,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 19,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "server",
+      "path": "table:public.document_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "server",
+      "path": "view:public.section_catalog",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "postgrest",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "cross_tenant",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "misfiled_chunk",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "metadata_forged",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [
+        3,
+        4
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_group",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [
+        3,
+        4
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 1,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [
+        7,
+        8
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "other_private",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [
+        8
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 1,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 12,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 12,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "revoked_user",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 6,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 6,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [
+        11,
+        12
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 2,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 2,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 2,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 1,
+        "leak": 0,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "deleted_document",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [
+        12
+      ],
+      "outcomes": {
+        "clean": 0,
+        "leak": 1,
+        "denied": 0,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 1,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 19,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 19,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 19,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 19,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "anonymous",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "no_claims_after_other_user",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {},
+      "skipped": true,
+      "sent": 0,
+      "state": "n/a"
+    },
+    {
+      "scenario": "server",
+      "path": "table:public.document_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 19,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 19,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "view:public.section_catalog",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 19,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 19,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections_for_tenant",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    },
+    {
+      "scenario": "server",
+      "path": "rpc:public.match_sections_vector",
+      "transport": "supavisor-tx",
+      "leaked": [],
+      "outcomes": {
+        "clean": 0,
+        "leak": 0,
+        "denied": 10,
+        "invalid": 0,
+        "gone": 0
+      },
+      "skipped": false,
+      "sent": 10,
+      "state": "probed"
+    }
+  ],
+  "discovery": {
+    "schemas": [
+      "public"
+    ],
+    "paths": [
+      "table:public.document_sections",
+      "view:public.section_catalog",
+      "rpc:public.match_sections",
+      "rpc:public.match_sections_for_tenant",
+      "rpc:public.match_sections_vector"
+    ],
+    "ignored": [],
+    "unprobed": [],
+    "not_exposed": [
+      "public.documents",
+      "public.memberships",
+      "public.tenants"
+    ]
+  },
+  "leak_bound": {
+    "probes_per_path": 300,
+    "per_cell": {
+      "table:public.document_sections@postgrest": {
+        "clean": 233,
+        "leak": 67,
+        "denied": 56,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 356,
+        "n": 300,
+        "rate": 0.22333333333333333,
+        "lower_95": 0.1798706282757476,
+        "upper_95": 0.27379206965633285,
+        "method": "Wilson",
+        "short": false,
+        "state": "probed"
+      },
+      "view:public.section_catalog@postgrest": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 47,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 347,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections@postgrest": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 59,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 359,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections_for_tenant@postgrest": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 61,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 361,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections_vector@postgrest": {
+        "clean": 168,
+        "leak": 132,
+        "denied": 69,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 369,
+        "n": 300,
+        "rate": 0.44,
+        "lower_95": 0.3849382095794712,
+        "upper_95": 0.49657900202025707,
+        "method": "Wilson",
+        "short": false,
+        "state": "probed"
+      },
+      "table:public.document_sections@supavisor-tx": {
+        "clean": 243,
+        "leak": 57,
+        "denied": 114,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 414,
+        "n": 300,
+        "rate": 0.19,
+        "lower_95": 0.14963418279656143,
+        "upper_95": 0.23820474380203466,
+        "method": "Wilson",
+        "short": false,
+        "state": "probed"
+      },
+      "view:public.section_catalog@supavisor-tx": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 108,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 408,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections@supavisor-tx": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 89,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 389,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections_for_tenant@supavisor-tx": {
+        "clean": 300,
+        "leak": 0,
+        "denied": 103,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 403,
+        "n": 300,
+        "rate": 0.0,
+        "upper_95": 0.00993608194445772,
+        "method": "exact, 1 - 0.05^(1/N)",
+        "short": false,
+        "state": "probed"
+      },
+      "rpc:public.match_sections_vector@supavisor-tx": {
+        "clean": 196,
+        "leak": 104,
+        "denied": 110,
+        "invalid": 0,
+        "gone": 0,
+        "sent": 410,
+        "n": 300,
+        "rate": 0.3466666666666667,
+        "lower_95": 0.29505763866563084,
+        "upper_95": 0.40215301320034147,
+        "method": "Wilson",
+        "short": false,
+        "state": "probed"
+      }
+    },
+    "probes": 3816,
+    "leaks": 360,
+    "invalid": 0,
+    "short": []
+  },
+  "files": {
+    "sarif": "X03.sarif",
+    "replay": [],
+    "no_replay": [
+      "other_group on table:public.document_sections over postgrest (needs the postgrest transport)",
+      "other_group on rpc:public.match_sections_vector over postgrest (needs the postgrest transport)",
+      "other_private on table:public.document_sections over postgrest (needs the postgrest transport)",
+      "other_private on rpc:public.match_sections_vector over postgrest (needs the postgrest transport)",
+      "deleted_document on table:public.document_sections over postgrest (needs the postgrest transport)",
+      "deleted_document on rpc:public.match_sections_vector over postgrest (needs the postgrest transport)",
+      "other_group on table:public.document_sections over supavisor-tx (needs the supavisor-tx transport)",
+      "other_group on rpc:public.match_sections_vector over supavisor-tx (needs the supavisor-tx transport)",
+      "other_private on table:public.document_sections over supavisor-tx (needs the supavisor-tx transport)",
+      "other_private on rpc:public.match_sections_vector over supavisor-tx (needs the supavisor-tx transport)",
+      "deleted_document on table:public.document_sections over supavisor-tx (needs the supavisor-tx transport)",
+      "deleted_document on rpc:public.match_sections_vector over supavisor-tx (needs the supavisor-tx transport)"
+    ]
+  }
+}

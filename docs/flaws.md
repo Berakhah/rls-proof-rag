@@ -38,10 +38,10 @@ forms and 16 twins. F06 and F07 have two forms each. No flaw was dropped.
   the flawed service-key builder is `leakyrag/flaws/F11_context_service_key/flaw.py`. The `server` identity is
   weaker: its context probe runs `match_sections` directly on the app's login connection and checks returned
   row ids only, so it does not run the answer step or scan assembled text. The fixed app's `context` row:
-  0 leaks, N = 300 ([fixed.md](../results/2026-12-17-73902bf/fixed.md)). F11 leaks ([F11.md](../results/2026-12-17-73902bf/F11.md)).
+  0 leaks, N = 300 ([fixed.md](../results/2026-12-18-ad4a82e/fixed.md)). F11 leaks ([F11.md](../results/2026-12-18-ad4a82e/F11.md)).
 - **F04** is checked on a real Supabase stack (`make leakyrag-stack`) through the `edge` transport, as the
   anonymous caller and the signed-in identities. The fixed function `supabase/functions/search` is its twin:
-  0 leaks in N = 300 ([fixed.md](../results/2026-12-17-73902bf/stack/tx/fixed.md)); F04 leaks ([F04.md](../results/2026-12-17-73902bf/stack/tx/F04.md)). The flaw form is the function `f04-flaw`; the twin is the fixed `search` function. `server` and `no_token` have no Edge form (n/a).
+  0 leaks in N = 300 ([fixed.md](../results/2026-12-18-ad4a82e/stack/tx/fixed.md)); F04 leaks ([F04.md](../results/2026-12-18-ad4a82e/stack/tx/F04.md)). The flaw form is the function `f04-flaw`; the twin is the fixed `search` function. `server` and `no_token` have no Edge form (n/a).
 
 ## Self-test expectation per form (from `leakyrag/manifest.json`)
 

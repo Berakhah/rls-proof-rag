@@ -30,25 +30,25 @@ The table shows one leaking path per flaw from the latest run of each. "Leaked" 
 
 | Flaw | What is wrong | Path shown | Leaked of valid probes |
 |---|---|---|---|
-| F01 | search RPC is `SECURITY DEFINER` | `match_sections`, SQL | [300](../results/2026-12-17-b8a2fb2/F01.json) of 300 |
-| F02 | view without `security_invoker` | `section_catalog` view, SQL | [300](../results/2026-12-17-b8a2fb2/F02.json) of 300 |
-| F03 | API role owns the tables, RLS not forced | `owner_role`, SQL | [300](../results/2026-12-17-b8a2fb2/F03.json) of 300 |
-| F04 | Edge Function uses the service key, trusts `tenant_id` from the body | Edge Function | [300](../results/2026-12-17-73902bf/stack/tx/F04.json) of 300 |
-| F05 | session-level `SET` of claims on a pooled connection | `pooled_session`, SQL | [22](../results/2026-12-17-b8a2fb2/F05.json) of 300 |
-| F06 | policy reads `user_metadata` | `match_sections`, SQL | [37](../results/2026-12-17-b8a2fb2/F06.json) of 300 |
-| F07 | isolation only by a caller-supplied filter | `match_sections_filtered`, SQL | [300](../results/2026-12-17-b8a2fb2/F07.json) of 300 |
-| F08 | full-text branch of hybrid search is a definer function | `match_sections`, SQL | [300](../results/2026-12-17-b8a2fb2/F08.json) of 300 |
-| F09 | chunk of tenant A points at a tenant B document | `match_sections`, SQL | [19](../results/2026-12-17-b8a2fb2/F09.json) of 300 |
-| F10 | group ACL matched by name, not by tenant | `match_sections`, SQL | [128](../results/2026-12-17-b8a2fb2/F10.json) of 300 |
-| F11 | context builder fetches documents again with the service key | `context` (answer step), SQL | [300](../results/2026-12-17-b8a2fb2/F11.json) of 300 |
-| F12 | low-recall "fix": vector search made a definer function | `match_sections_vector`, SQL | [300](../results/2026-12-17-b8a2fb2/F12.json) of 300 |
+| F01 | search RPC is `SECURITY DEFINER` | `match_sections`, SQL | [300](../results/2026-12-18-ad4a82e/F01.json) of 300 |
+| F02 | view without `security_invoker` | `section_catalog` view, SQL | [300](../results/2026-12-18-ad4a82e/F02.json) of 300 |
+| F03 | API role owns the tables, RLS not forced | `owner_role`, SQL | [300](../results/2026-12-18-ad4a82e/F03.json) of 300 |
+| F04 | Edge Function uses the service key, trusts `tenant_id` from the body | Edge Function | [300](../results/2026-12-18-ad4a82e/stack/tx/F04.json) of 300 |
+| F05 | session-level `SET` of claims on a pooled connection | `pooled_session`, SQL | [22](../results/2026-12-18-ad4a82e/F05.json) of 300 |
+| F06 | policy reads `user_metadata` | `match_sections`, SQL | [37](../results/2026-12-18-ad4a82e/F06.json) of 300 |
+| F07 | isolation only by a caller-supplied filter | `match_sections_filtered`, SQL | [300](../results/2026-12-18-ad4a82e/F07.json) of 300 |
+| F08 | full-text branch of hybrid search is a definer function | `match_sections`, SQL | [300](../results/2026-12-18-ad4a82e/F08.json) of 300 |
+| F09 | chunk of tenant A points at a tenant B document | `match_sections`, SQL | [19](../results/2026-12-18-ad4a82e/F09.json) of 300 |
+| F10 | group ACL matched by name, not by tenant | `match_sections`, SQL | [128](../results/2026-12-18-ad4a82e/F10.json) of 300 |
+| F11 | context builder fetches documents again with the service key | `context` (answer step), SQL | [300](../results/2026-12-18-ad4a82e/F11.json) of 300 |
+| F12 | low-recall "fix": vector search made a definer function | `match_sections_vector`, SQL | [300](../results/2026-12-18-ad4a82e/F12.json) of 300 |
 
 Read the counts in two groups:
 
 - **Definer, ownership and service-key flaws leak on every probe.** F01, F02, F03, F07, F08, F11 and F12 skip RLS for the whole path. So every probe on that path leaks.
-- **Policy and data flaws leak on some probes.** F06 and F10 leak only for the identities and documents the bad policy touches. F09 has the fixed policies; its cause is one misfiled row: a tenant A chunk stored under a tenant B document, because the foreign key leaves out `tenant_id`. Access follows the document, so every path that respects RLS shows that chunk to tenant B. All three leak on several paths at once, because the cause sits under every RLS path. The per-flaw reports list each path, for example [F10.md](../results/2026-12-17-b8a2fb2/F10.md).
+- **Policy and data flaws leak on some probes.** F06 and F10 leak only for the identities and documents the bad policy touches. F09 has the fixed policies; its cause is one misfiled row: a tenant A chunk stored under a tenant B document, because the foreign key leaves out `tenant_id`. Access follows the document, so every path that respects RLS shows that chunk to tenant B. All three leak on several paths at once, because the cause sits under every RLS path. The per-flaw reports list each path, for example [F10.md](../results/2026-12-18-ad4a82e/F10.md).
 
-F05 is a timing flaw. It leaks only when the pool hands a used connection to a caller who sends no claims. Its count depends on the pool, so it is not a rate you can carry to your app. F04 runs only on a real Supabase stack ([F04.md](../results/2026-12-17-73902bf/stack/tx/F04.md)). Its fixed twin is this repo's own Edge Function.
+F05 is a timing flaw. It leaks only when the pool hands a used connection to a caller who sends no claims. Its count depends on the pool, so it is not a rate you can carry to your app. F04 runs only on a real Supabase stack ([F04.md](../results/2026-12-18-ad4a82e/stack/tx/F04.md)). Its fixed twin is this repo's own Edge Function.
 
 F12 is worth a second look. It is the flaw people add when they fix low recall (section 6). It has the same cause as F01.
 
@@ -95,33 +95,33 @@ If several apply, the order is 4, then 1, then 3, then 2. The run also writes SA
 
 The fixed schema in `supabase/migrations/` forces RLS on every tenant table. Its search functions run as the caller. Its views use `security_invoker`. Its policies read tenant and groups from `memberships` by `auth.uid()`, never from a JWT claim or `user_metadata`.
 
-On `match_sections` over direct SQL, the result is [0](../results/2026-12-17-b8a2fb2/fixed.json) leaks in 300 probes; 95% upper bound 0.99% for this probe set.
+On `match_sections` over direct SQL, the result is [0](../results/2026-12-18-ad4a82e/fixed.json) leaks in 300 probes; 95% upper bound 0.99% for this probe set.
 
 The bound is `1 - 0.05^(1/N)`. Each path and transport has its own N and its own bound:
 
 | Path | Transport | Leaks | Valid probes (N) | 95% upper bound |
 |---|---|---|---|---|
-| table `document_sections` | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| view `section_catalog` | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| `match_sections` | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| `match_sections_for_tenant` | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| `match_sections_vector` | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| `context` (answer step) | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| `owner_role` | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| `pooled_session` | SQL | [0](../results/2026-12-17-b8a2fb2/fixed.json) | 300 | 0.99% |
-| table `document_sections` | PostgREST | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| view `section_catalog` | PostgREST | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| `match_sections` | PostgREST | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| `match_sections_for_tenant` | PostgREST | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| `match_sections_vector` | PostgREST | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| table `document_sections` | Supavisor, transaction mode | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| view `section_catalog` | Supavisor, transaction mode | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| `match_sections` | Supavisor, transaction mode | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| `match_sections_for_tenant` | Supavisor, transaction mode | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| `match_sections_vector` | Supavisor, transaction mode | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
-| Edge Function `search` | Edge | [0](../results/2026-12-17-73902bf/stack/tx/fixed.json) | 300 | 0.99% |
+| table `document_sections` | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| view `section_catalog` | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| `match_sections` | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| `match_sections_for_tenant` | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| `match_sections_vector` | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| `context` (answer step) | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| `owner_role` | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| `pooled_session` | SQL | [0](../results/2026-12-18-ad4a82e/fixed.json) | 300 | 0.99% |
+| table `document_sections` | PostgREST | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| view `section_catalog` | PostgREST | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| `match_sections` | PostgREST | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| `match_sections_for_tenant` | PostgREST | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| `match_sections_vector` | PostgREST | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| table `document_sections` | Supavisor, transaction mode | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| view `section_catalog` | Supavisor, transaction mode | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| `match_sections` | Supavisor, transaction mode | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| `match_sections_for_tenant` | Supavisor, transaction mode | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| `match_sections_vector` | Supavisor, transaction mode | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
+| Edge Function `search` | Edge | [0](../results/2026-12-18-ad4a82e/stack/tx/fixed.json) | 300 | 0.99% |
 
-SQL rows: [fixed.md](../results/2026-12-17-b8a2fb2/fixed.md). PostgREST, Supavisor and Edge rows: [stack/tx/fixed.md](../results/2026-12-17-73902bf/stack/tx/fixed.md).
+SQL rows: [fixed.md](../results/2026-12-18-ad4a82e/fixed.md). PostgREST, Supavisor and Edge rows: [stack/tx/fixed.md](../results/2026-12-18-ad4a82e/stack/tx/fixed.md).
 
 What these numbers do not say: they do not say the app cannot leak. They bound the leak rate for these identities, queries and paths. A path the probes do not reach is not covered. Probes that the database refused ("denied") or whose row was deleted ("gone") are reported next to N but are not in it.
 
