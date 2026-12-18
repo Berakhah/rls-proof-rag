@@ -8,11 +8,11 @@
 - [x] `make verify-results` reports no drift.
 - [x] Version set to 0.2.0 in `pyproject.toml` and `uv.lock`.
 
-## To do, in this order
+## Done at the release
 
-- [ ] Merge the release pull request and wait for the full CI run on `main` to pass.
-- [ ] Check that `app/`, `rlsproof/`, `supabase/`, `leakyrag/`, `action.yml` and `uv.lock` are the same at the merge commit as at `ad4a82e`: `git diff --stat ad4a82e HEAD -- app rlsproof supabase leakyrag action.yml uv.lock` prints nothing.
-- [ ] Turn on private vulnerability reporting (repository Settings, Advanced Security). `SECURITY.md` sends people there and it is off.
-- [ ] Create the annotated tag `v0.2.0` on the merge commit and push it.
-- [ ] Publish the GitHub release. Link to `docs/release-notes-v0.2.0.md` at the tag, because its relative links do not work on the release page.
-- [ ] Point the demo repo at the tagged commit and confirm its run passes.
+- [x] Merge the release pull request and wait for the full CI run on `main` to pass: [run 50382440009](https://github.com/Berakhah/rls-proof-rag/actions/runs/50382440009) on `932e925`.
+- [x] Check that `app/`, `rlsproof/`, `supabase/`, `leakyrag/`, `action.yml` and `uv.lock` are the same at the merge commit as at `ad4a82e`: `git diff --stat ad4a82e HEAD -- app rlsproof supabase leakyrag action.yml uv.lock` prints nothing.
+- [x] Turn on private vulnerability reporting (repository Settings, Advanced Security). `SECURITY.md` sends people there.
+- [x] Create the annotated tag `v0.2.0` on the merge commit and push it.
+- [x] Publish the GitHub release: [v0.2.0](https://github.com/Berakhah/rls-proof-rag/releases/tag/v0.2.0). Link to `docs/release-notes-v0.2.0.md` at the tag, because its relative links do not work on the release page.
+- [x] Point the demo repo at the tagged commit and confirm its run passes: [run 50387358013](https://github.com/Berakhah/rls-proof-demo/actions/runs/50387358013).
