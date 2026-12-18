@@ -7,4 +7,4 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: Berakhah/rls-proof-rag@40c05dda05b94cc8be715bed5bbbec47ec3b9349
+      - uses: Berakhah/rls-proof-rag@932e9252fc5da0788a570c21f1c5efc798a51aa8 # v0.2.0
