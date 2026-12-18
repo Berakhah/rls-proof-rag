@@ -1,8 +1,6 @@
 # CLAUDE.md — RLS-Proof RAG
 
 Read this file before every task. It overrides habits and defaults.
-Master plan: https://claude.ai/artifact/UDRJ1bnjwjEXctitvLU1Dy
-Evidence ledger: https://claude.ai/artifact/HNtQ4jbsNFyqY4H8pH8J9s
 Repo plan (phases, tasks, exits): `docs/superpowers/plans/2026-12-14-rls-proof-rag-plan.md`
 Design decisions (layout move, flaw IDs, skill matrix): `docs/superpowers/specs/2026-12-14-rls-proof-rag-roadmap-design.md`
 
@@ -231,8 +229,7 @@ findings with `superpowers:receiving-code-review`: verify each one, don't just a
 | Parallel independent work (e.g. several flaws) | `superpowers:dispatching-parallel-agents` | per row | per row | per row |
 | README, docs, write-up | `superpowers:brainstorming` (audience first) | `ecc:article-writing`, `simple-english:simple-english`, `dataviz` (charts), `ecc:update-docs` | `ecc:doc-updater`; check every number links to `results/` | `make verify-results` |
 | Finish a branch / PR | `superpowers:finishing-a-development-branch` | `ecc:git-workflow` | `ecc:pr-test-analyzer` | CI green |
-| Public release, pilots | `superpowers:verification-before-completion` | `ecc:security-review` | `ecc:opensource-sanitizer` (secrets, PII) | sanitizer PASS |
-| Upwork offer, portfolio item | `superpowers:brainstorming` | `upwork-small-jobs:upwork-small-jobs` | user reviews | every claim links to `results/` |
+| Public release | `superpowers:verification-before-completion` | `ecc:security-review` | `ecc:opensource-sanitizer` (secrets, PII) | sanitizer PASS |
 
 Rules: never skip the reviewer on a security row. Never let a reviewer agent's finding through
 without verifying it yourself. If a skill named here is no longer installed, say so and use
