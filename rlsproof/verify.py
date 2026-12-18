@@ -62,10 +62,12 @@ def _keyed(name: str, rows: list[dict[str, Any]], key: Any, rep: Report) -> dict
 def check_recall(folder: Path, rep: Report) -> None:
     """recall.csv against summarize(recall.jsonl). rows and index_used are run metadata, read from the csv."""
     csv_path = folder / "recall.csv"
+    raw = folder / "recall.jsonl"
     if not csv_path.exists():
+        if raw.exists():
+            rep.not_checkable.append(f"{_rel(raw)}: no recall.csv")
         return
     name = _rel(csv_path)
-    raw = folder / "recall.jsonl"
     if not raw.exists():
         rep.not_checkable.append(f"{name}: no recall.jsonl")
         return
@@ -180,11 +182,18 @@ def _compare_rows(name: str, committed: list[dict[str, str]], fresh: list[dict[s
                 rep.drift.append(f"{name}: {'/'.join(k)} {col} {val!r} != recomputed {new!r}")
 
 
+def _skip_agreement(folder: Path, why: str, rep: Report) -> None:
+    """tolerance.csv, gate.csv and compare.txt are all recomputed from the build folders."""
+    for name in ("tolerance.csv", "gate.csv", "compare.txt"):
+        if (folder / name).exists():
+            rep.not_checkable.append(f"{_rel(folder / name)}: {why}")
+
+
 def check_tolerance(tol_path: Path, rep: Report, root: Path = ROOT) -> None:
     builds = _build_dirs(tol_path, root)
     missing = [b for b in builds if not (b / "recall.csv").exists()]
     if missing or not builds:
-        rep.not_checkable.append(f"{_rel(tol_path)}: build folders missing: {[_rel(b) for b in missing] or 'none found'}")
+        _skip_agreement(tol_path.parent, f"build folders missing: {[_rel(b) for b in missing] or 'none found'}", rep)
         return
     runs = [read_csv(b / "recall.csv") for b in builds]
     with tol_path.open(newline="", encoding="utf-8") as fh:
@@ -215,11 +224,13 @@ def _check_compare(tol_path: Path, builds: int, rep: Report, root: Path) -> None
     rep.checked.append(_rel(out))
 
 
-LINK = re.compile(r"\]\(([^)\s]*results/[^)\s]*)\)")
+# [a](url), [a](<url>), either with a "title", and the definition line of a reference link: [a]: url
+LINK = re.compile(r"(?:\]\(|^ {0,3}\[[^\]]+\]:)[ \t]*(?:<([^>\n]*results/[^>\n]*)>|([^)\s<]*results/[^)\s]*))", re.MULTILINE)
 
 
 def check_links(doc: Path, rep: Report) -> None:
-    for target in LINK.findall(doc.read_text(encoding="utf-8")):
+    for angle, plain in LINK.findall(doc.read_text(encoding="utf-8")):
+        target = angle or plain
         if "://" in target:
             continue
         if not (doc.parent / target.split("#", 1)[0]).resolve().exists():
@@ -286,7 +297,7 @@ RECALL_SRC = "results/2026-12-18-48250cb-recall/solo/recall.csv"
 COVERAGE_SRC = "results/2026-12-16-e9fd7ff/baselines/grid.csv"
 
 
-def render_charts(root: Path) -> dict[Path, str]:
+def render_charts(root: Path, cited: set[str] | None = None) -> dict[Path, str]:
     from rlsproof.charts import coverage_chart, recall_chart
     missing = [s for s in (RECALL_SRC, COVERAGE_SRC) if not (root / s).exists()]
     if missing:
@@ -296,6 +307,8 @@ def render_charts(root: Path) -> dict[Path, str]:
     cells = [c for c in read_csv(root / RECALL_SRC) if c["tenant"] != "all"]
     with (root / COVERAGE_SRC).open(newline="", encoding="utf-8") as fh:
         grid = list(csv.DictReader(fh))
+    if cited is not None:
+        cited |= {RECALL_SRC, COVERAGE_SRC}
     charts = root / "docs" / "charts"
     return {charts / "recall-full-rate.svg": recall_chart(cells, RECALL_SRC),
             charts / "baseline-coverage.svg": coverage_chart(grid, COVERAGE_SRC)}
@@ -306,7 +319,7 @@ def render_all(root: Path, write: bool, cited: set[str] | None = None) -> dict[P
     for src in sorted((root / "docs").glob("*.src.md")):
         target = src.with_name(src.name.removesuffix(".src.md") + ".md")
         out[target] = render_text(src.read_text(encoding="utf-8"), target, root, cited)
-    out.update(render_charts(root))
+    out.update(render_charts(root, cited))
     if write:
         for path, text in out.items():
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -315,7 +328,7 @@ def render_all(root: Path, write: bool, cited: set[str] | None = None) -> dict[P
 
 
 def check_docs(root: Path, rep: Report) -> set[str]:
-    """Rendered docs and charts against the committed files; returns the results paths placeholders cite."""
+    """Rendered docs and charts against the committed files; returns the results paths they cite."""
     cited: set[str] = set()
     rendered = render_all(root, write=False, cited=cited)
     for path, text in rendered.items():
@@ -330,7 +343,8 @@ def check_docs(root: Path, rep: Report) -> set[str]:
 
 
 def _docs(root: Path) -> list[Path]:
-    docs = [root / "README.md", root / "SECURITY.md"]
+    docs = [root / "README.md", root / "SECURITY.md", root / "CLAUDE.md"]
+    docs += sorted((root / "leakyrag").rglob("*.md"))
     docs += [p for p in sorted((root / "docs").rglob("*.md"))
              if "superpowers" not in p.relative_to(root).parts and not p.name.endswith(".src.md")]
     return [d for d in docs if d.exists()]
@@ -338,7 +352,7 @@ def _docs(root: Path) -> list[Path]:
 
 def _is_report(j: Path) -> bool:
     data = json.loads(j.read_text(encoding="utf-8"))
-    return isinstance(data, dict) and "variant" in data and "leak_bound" in data
+    return isinstance(data, dict) and ("variant" in data or "leak_bound" in data)
 
 
 def check_all(root: Path = ROOT) -> Report:
@@ -351,6 +365,8 @@ def check_all(root: Path = ROOT) -> Report:
                 check_bound(j, rep)
         if (folder / "tolerance.csv").exists():
             check_tolerance(folder / "tolerance.csv", rep, root)
+        else:
+            _skip_agreement(folder, "no tolerance.csv", rep)
     check_links(results / "legacy-v0.1" / "README.md", rep)
     for d in _docs(root):
         check_links(d, rep)
