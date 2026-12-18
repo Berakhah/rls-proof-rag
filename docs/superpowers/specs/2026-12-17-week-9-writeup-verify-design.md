@@ -8,12 +8,12 @@ Audit rows: `make verify-results` (stub, W9) and E5 "Results regenerate within s
 ## Decisions (agreed in brainstorming)
 
 - D1. Scope: `make verify-results`, `docs/limits.md`, `docs/writeup.md`, charts in the write-up, and the
-  recall agreement redesign. Out of scope: demo video and Upwork demand test (moved to week 10).
+  recall agreement redesign. Out of scope: demo video (moved to week 10).
 - D2. Numbers in `docs/writeup.md` and `docs/limits.md` are **rendered from source**. Each is written as
   `docs/<name>.src.md` with placeholders that name a results file, a row and a column. A renderer fills in
   the value and its link. No result is typed by hand (CLAUDE.md rule 2).
-- D3. The write-up's first audience is **engineers who ship Supabase + pgvector RAG apps**. It also serves
-  as the portfolio piece; it is not rewritten for non-specialists.
+- D3. The write-up's first audience is **engineers who ship Supabase + pgvector RAG apps**. It is not
+  rewritten for non-specialists.
 - D4. Charts are plain SVG strings written by the same module. No plotting dependency.
 - D5. Agreement: a run is the mean of B = 5 HNSW builds. The rule and the tolerance are frozen and committed
   before the two fresh runs. If the fresh pair disagrees, the exit stays NOT MET; the rule is not changed

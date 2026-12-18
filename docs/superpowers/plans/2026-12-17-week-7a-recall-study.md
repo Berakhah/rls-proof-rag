@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Worktree: `d:/Project/Portifolio Projects/Upwork_Projects/rls-proof-rag-wk7a`, branch `feat/week-7a-recall`. Run every command from there. The branch starts at `dfb0b86`, the verified week 6 tip; rebase onto `main` after week 6 (`feat/week-6-discover-probes`) is merged.
+- Worktree: `../rls-proof-rag-wk7a`, branch `feat/week-7a-recall`. Run every command from there. The branch starts at `dfb0b86`, the verified week 6 tip; rebase onto `main` after week 6 (`feat/week-6-discover-probes`) is merged.
 - `RAG_DSN="host=localhost port=5432 user=postgres password=postgres dbname=postgres"` (Windows has no usable default). Docker Desktop running and `make db` up before any DB test.
 - Only one session may run DB commands at a time: they share the scratch databases.
 - pytest always uses the hashing embedder (`tests/conftest.py` sets `RAG_EMBEDDER=hashing`). Only `make recall` uses the real model.

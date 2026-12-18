@@ -1,8 +1,7 @@
 # RLS-Proof RAG: roadmap, skill matrix and layout migration (design)
 
 Date: 2026-12-14. Status: approved in chat on 2026-12-14.
-Inputs: [master plan](https://claude.ai/artifact/UDRJ1bnjwjEXctitvLU1Dy),
-[evidence ledger](https://claude.ai/artifact/HNtQ4jbsNFyqY4H8pH8J9s), the repo at commit `69b92e4`.
+Inputs: master plan and evidence ledger (planning notes kept outside this repo), the repo at commit `69b92e4`.
 
 ## 1. Problem
 

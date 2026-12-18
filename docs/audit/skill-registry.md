@@ -50,7 +50,6 @@ Legend: **Exists** = invocable in this session. **misfit** = exists, but does no
 | `dataviz` | Y | built-in skill: use before creating any chart | write-up charts | wk 9 | — |
 | `ecc:update-docs` | Y (command) | "Update documentation for recent changes" | docs | each phase | `ecc:doc-updater` agent |
 | `ecc:git-workflow` | Y | "branching strategies, commit conventions, merge vs rebase" | branches/PRs | 4 | — |
-| `upwork-small-jobs:upwork-small-jobs` | Y | "Find small … Upwork jobs … draft short proposals" (synced plugin) | offers, demand test | wk 9–10 | — |
 
 ## 3. Reviewer agents named in CLAUDE.md §11
 
