@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="590" height="350" viewBox="0 0 590 350" role="img" font-family="system-ui, sans-serif" font-size="12" fill="#191919">
+<title>Full recall@10 per tenant and setting</title>
+<desc>Share of queries per cell whose true top 10 were all returned (bars), with Wilson 95% intervals (whiskers). The dashed line is the CI gate floor 0.9.</desc>
+<!-- source: results/2026-12-17-69b2468/recall.csv -->
+<rect width="590" height="350" fill="#ffffff"/>
+<text x="194" y="31" text-anchor="end">large / ef200</text>
+<rect class="bar" x="200" y="20" width="334.8" height="14" fill="#257de0"/>
+<line class="ci" x1="518.9" x2="544.8" y1="27.0" y2="27.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="51" text-anchor="end">large / ef40</text>
+<rect class="bar" x="200" y="40" width="174.6" height="14" fill="#257de0"/>
+<line class="ci" x1="350.0" x2="399.4" y1="47.0" y2="47.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="71" text-anchor="end">large / iterative</text>
+<rect class="bar" x="200" y="60" width="322.2" height="14" fill="#257de0"/>
+<line class="ci" x1="504.1" x2="534.9" y1="67.0" y2="67.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="91" text-anchor="end">large / partial_literal</text>
+<rect class="bar" x="200" y="80" width="354.6" height="14" fill="#257de0"/>
+<line class="ci" x1="544.5" x2="558.2" y1="87.0" y2="87.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="111" text-anchor="end">large / partial_rls</text>
+<rect class="bar" x="200" y="100" width="174.6" height="14" fill="#257de0"/>
+<line class="ci" x1="350.0" x2="399.4" y1="107.0" y2="107.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="131" text-anchor="end">small / ef200</text>
+<rect class="bar" x="200" y="120" width="21.6" height="14" fill="#257de0"/>
+<line class="ci" x1="212.5" x2="236.7" y1="127.0" y2="127.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="151" text-anchor="end">small / ef40</text>
+<rect class="bar" x="200" y="140" width="0.0" height="14" fill="#257de0"/>
+<line class="ci" x1="200.0" x2="206.8" y1="147.0" y2="147.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="171" text-anchor="end">small / iterative</text>
+<rect class="bar" x="200" y="160" width="322.2" height="14" fill="#257de0"/>
+<line class="ci" x1="504.1" x2="534.9" y1="167.0" y2="167.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="191" text-anchor="end">small / partial_literal</text>
+<rect class="bar" x="200" y="180" width="360.0" height="14" fill="#257de0"/>
+<line class="ci" x1="553.2" x2="560.0" y1="187.0" y2="187.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="211" text-anchor="end">small / partial_rls</text>
+<rect class="bar" x="200" y="200" width="0.0" height="14" fill="#257de0"/>
+<line class="ci" x1="200.0" x2="206.8" y1="207.0" y2="207.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="231" text-anchor="end">tiny / ef200</text>
+<rect class="bar" x="200" y="220" width="0.0" height="14" fill="#257de0"/>
+<line class="ci" x1="200.0" x2="206.8" y1="227.0" y2="227.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="251" text-anchor="end">tiny / ef40</text>
+<rect class="bar" x="200" y="240" width="0.0" height="14" fill="#257de0"/>
+<line class="ci" x1="200.0" x2="206.8" y1="247.0" y2="247.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="271" text-anchor="end">tiny / iterative</text>
+<rect class="bar" x="200" y="260" width="237.6" height="14" fill="#257de0"/>
+<line class="ci" x1="413.1" x2="460.0" y1="267.0" y2="267.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="291" text-anchor="end">tiny / partial_literal</text>
+<rect class="bar" x="200" y="280" width="360.0" height="14" fill="#257de0"/>
+<line class="ci" x1="553.2" x2="560.0" y1="287.0" y2="287.0" stroke="#666666" stroke-width="2"/>
+<text x="194" y="311" text-anchor="end">tiny / partial_rls</text>
+<rect class="bar" x="200" y="300" width="0.0" height="14" fill="#257de0"/>
+<line class="ci" x1="200.0" x2="206.8" y1="307.0" y2="307.0" stroke="#666666" stroke-width="2"/>
+<line x1="200" x2="200" y1="14" y2="326" stroke="#c2c2c2"/>
+<line class="gate" x1="524.0" x2="524.0" y1="14" y2="326" stroke="#dc3c3d" stroke-dasharray="4 3"/>
+<text x="524.0" y="340" text-anchor="middle">gate 0.90</text>
+<text x="200" y="340" fill="#666666">0</text>
+<text x="560" y="340" text-anchor="end" fill="#666666">1</text>
+</svg>

@@ -1,2 +1,5 @@
 uv.lock text eol=lf
 *.pdf binary
+docs/writeup.md text eol=lf
+docs/limits.md text eol=lf
+docs/charts/*.svg text eol=lf

@@ -1,8 +1,10 @@
 # RLS-Proof RAG
 
-**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 300 probes that Postgres answered for each of 8 paths on direct SQL, and for each of 5 retrieval paths on PostgREST, Supavisor transaction mode and Supavisor session mode; 95% upper bound 0.99% per path and transport for this probe set ([SQL report](results/2026-12-16-a6031fc/fixed.md), [PostgREST and Supavisor transaction](results/2026-12-16-a6031fc/stack/tx/fixed.md), [Supavisor session](results/2026-12-16-a6031fc/stack/session/fixed.md)). `context` is a model of the answer step.**
+**A multi-tenant RAG app on Postgres + pgvector, and a CI harness that checks from database state whether retrieval returns a chunk the caller may not read. On the fixed schema (`supabase/migrations/`): 0 leaks in 300 probes that Postgres answered for each of 8 paths on direct SQL, and for each of 5 retrieval paths on PostgREST, Supavisor transaction mode and Supavisor session mode; 95% upper bound 0.99% per path and transport for this probe set ([SQL report](results/2026-12-17-b8a2fb2/fixed.md), [PostgREST and Supavisor transaction](results/2026-12-17-73902bf/stack/tx/fixed.md), [Supavisor session](results/2026-12-17-73902bf/stack/session/fixed.md)).**
 
 Supabase recommends row level security (RLS) for permission-aware RAG. OWASP lists cross-tenant leakage in shared vector stores as LLM08:2025. But RLS on a RAG app can fail quietly: a `SECURITY DEFINER` search function, a view without `security_invoker`, a policy that trusts `user_metadata`, claims that stick to a pooled connection. Tools that test through the chatbot only see what the model chooses to repeat. This one checks the rows.
+
+Write-up: [where Supabase + pgvector RAG apps leak, and how to check yours](docs/writeup.md). Limits: [docs/limits.md](docs/limits.md).
 
 ```
 $ uv run python -m leakyrag.demo --flaw F01
@@ -48,7 +50,7 @@ Numbers are leaked chunks. Full report: `results/legacy-v0.1/leaky.md`.
 
 **Week 5 baseline comparison: 7 of 13 database-layer flaws were missed** ([decision](docs/decision-wk5.md), [grid](results/2026-12-16-e9fd7ff/baselines/grid.csv), [coverage](results/2026-12-16-e9fd7ff/baselines/coverage.csv)). Splinter, rlsgrid and SupaShield were run against the fixed schema, 15 flaw forms and 13 twins on a local scratch Supabase stack. Six flaws were caught by a mapped finding; seven were missed. Six of those seven were not tested by at least one tool because its probes could not run against this schema; only F03 was classified as tested and missed, and it has no mapped check for its mechanism. The preregistered kill point therefore says to continue building the verifier, not that these tools fail on every compatible schema.
 
-**Fixed schema: 0 findings, 0 static findings, 0 invalid probes** ([report](results/2026-12-16-a6031fc/fixed.md)). Leak bound, one per path and transport, counting only valid probes that Postgres answered (denied and gone probes are listed apart and are not in N). Direct SQL: 0 leaks in 300 probes for each of the 8 paths (table, view, three RPCs, `context`, `owner_role`, `pooled_session`), 95% upper bound 0.99% each ([table](results/2026-12-16-a6031fc/fixed.md)). PostgREST: 0 leaks in 300 probes for each of 5 paths, 0.99% each; Supavisor transaction mode: same, 0.99% each ([table](results/2026-12-16-a6031fc/stack/tx/fixed.md)); Supavisor session mode: same, 0.99% each ([table](results/2026-12-16-a6031fc/stack/session/fixed.md)). The exact bound is `1 - 0.05^(1/N)`. The `context` path is a model of the app's answer step, written in `rlsproof/`; it is judged by canary sections only, so its N and bound describe that model, not `app/answer.py` itself. The fixed app has no `match_sections_filtered`, so `rpc:public.match_sections_filtered` is not probed there. Splinter at its pinned commit on the fixed schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-c164719/splinter-fixed.csv), a run at commit c164719). This is a bound on these probes against this schema, not proof that the app can't leak.
+**Fixed schema: 0 findings, 0 static findings, 0 invalid probes** ([report](results/2026-12-17-b8a2fb2/fixed.md)). Leak bound, one per path and transport, counting only valid probes that Postgres answered (denied and gone probes are listed apart and are not in N). Direct SQL: 0 leaks in 300 probes for each of the 8 paths (table, view, three RPCs, `context`, `owner_role`, `pooled_session`), 95% upper bound 0.99% each ([table](results/2026-12-17-b8a2fb2/fixed.md)). PostgREST: 0 leaks in 300 probes for each of 5 paths, 0.99% each; Supavisor transaction mode: same, 0.99% each ([table](results/2026-12-17-73902bf/stack/tx/fixed.md)); Supavisor session mode: same, 0.99% each ([table](results/2026-12-17-73902bf/stack/session/fixed.md)). The exact bound is `1 - 0.05^(1/N)`. The `context` path runs the app's real answer step (`retrieve` in `app/retrieve.py`, then `context` in `app/answer.py`) and judges the context it builds. The `server` identity's context probe checks `match_sections` row IDs only ([limits](docs/limits.md)). The fixed app has no `match_sections_filtered`, so `rpc:public.match_sections_filtered` is not probed there. Splinter at its pinned commit on the fixed schema raises none of `auth_rls_initplan`, `extension_in_public` or `unindexed_foreign_keys` ([raw rows](results/2026-12-15-c164719/splinter-fixed.csv), a run at commit c164719). This is a bound on these probes against this schema, not proof that the app can't leak.
 
 **Recall under RLS: on older pgvector, small tenants get starved.** pgvector filters after the HNSW scan, and RLS is a filter. 20,000 rows, 40 queries per tenant, recall@10 against an exact scan run as the same user (95% Wilson intervals). The answer depends heavily on the pgvector version, so the benchmark runs on two:
 
@@ -120,7 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: Berakhah/rls-proof-rag@1278219bd0ec8ede6da80c7b5c61e6dab6536b3a
+      - uses: Berakhah/rls-proof-rag@39068950b4edcb44ddaa015cfde5bb9c5b57346c
 ```
 
 The action starts a throwaway Postgres on the runner, applies your `supabase/migrations/`, and probes
@@ -132,23 +134,23 @@ A demo run: [docs/action-demo.md](docs/action-demo.md).
 
 ## Limits (read these)
 
-- **Mostly plain Postgres with a Supabase shim.** `db/00_supabase_shim.sql` reproduces the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The paths are tested by calling SQL the way PostgREST would. The fixed schema is also tested with pgTAP on the Supabase CLI stack (`make pgtap`). On a real Supabase stack (`make leakyrag-stack`), the five retrieval paths are probed over PostgREST ([report](results/2026-12-16-a6031fc/stack/tx/fixed.md)), Supavisor transaction mode ([same report](results/2026-12-16-a6031fc/stack/tx/fixed.md)) and Supavisor session mode ([report](results/2026-12-16-a6031fc/stack/session/fixed.md)), and F04 and F05 run there too ([stack.md](results/2026-12-16-a6031fc/stack/stack.md)). The synthetic paths (`context`, `owner_role`, `pooled_session`) are probed over direct SQL only, and F03, F05 and F11 list `sql` as their only transport in `leakyrag/manifest.json`. Supavisor transaction mode ran with `default_pool_size` 0 (one server connection) and session mode with `default_pool_size` 2 ([env.json](results/2026-12-16-a6031fc/stack/env.json)); larger pools were not tested.
-- **Two embedders.** The app embeds with fastembed 0.10.0 `BAAI/bge-small-en-v1.5` (384 dims; file sha256 pinned in `app/embed.py`, cached in `.cache/fastembed`). The verifier and pytest use a 384-dim hashing embedder, so they are deterministic and need no model download (`embedder` in [env.json](results/2026-12-15-c164719/env.json)). The security oracle doesn't depend on embedding quality; the canary tokens make sure a visible chunk is found.
-- **Answers are extractive by default** (they quote the best sentences and cite them). Set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any OpenAI-compatible server) to generate answers with an LLM. Retrieval and the security checks don't change.
-- **Scope:** Postgres/pgvector retrieval paths only. No prompt injection and no other vector databases. The only Edge Function probed is F04's.
-- The demo API picks the user from an `X-Demo-User` header. A real deployment verifies a Supabase JWT.
-- Supabase's own Security Advisor may flag some of the static issues (S01–S03). Not compared yet.
-- **The Action needs the schema contract.** Your migrations must define `tenants`, `memberships`, `documents` and `document_sections` with `embedding vector(384)`, and `match_sections(vector, text, integer)` (CLAUDE.md §6). Otherwise it exits 4 and names every missing object. It also exits 4 if `match_sections` or `document_sections` is not reachable by the API roles. They run on plain Postgres plus `db/00_supabase_shim.sql`, so objects the shim does not fake (for example `storage`, or `auth` tables beyond `auth.users`) also make it exit 4.
-- **The Action's probes use the hashing embedder**, so they say nothing about recall with a real model. Recall is `make recall`.
-- **pgTAP replay covers table, view and RPC paths over SQL only.** Pooler, answer-context, owner-role, Edge Function and `server`-identity leaks are listed in the report under "No pgTAP replay". A replay that hits a refused read prints `rlsproof: read refused (...)` and counts as clean, the same as the verifier's "denied" outcome.
-- **SARIF locations come from a text search** of your migrations for the last `create [or replace] function|view|table` line. An object defined across several lines points at the first migration, line 1, with `located: false`.
-- **The Action connects only to the Postgres it starts on the runner** (127.0.0.1). It never connects to your project.
-- **A pull request author can game it.** The probes use fixed identities whose ids are public in `leakyrag/manifest.json`, and they cover only the paths discovery finds. A hostile migration can behave well only for those identities, or add a path in a schema the verifier does not scan. The action catches honest regressions. It is not a gate against a malicious contributor. Require human review (for example CODEOWNERS) of migration changes.
+- **Mostly plain Postgres with a Supabase shim.** The real Supabase stack (PostgREST, Supavisor, Edge Function) runs only in `make leakyrag-stack`; some paths are probed over direct SQL only.
+- **A "0 leaks" result is a bound for one probe set**, with its own N per path. It is not proof.
+- **Recall:** one corpus and model; the recall gate fails on the shipped setting and `make recall` exits 2; latency is client wall time.
+- **Two embedders.** The app uses fastembed. The verifier, pytest and the Action use a hashing embedder, so they say nothing about real-model recall.
+- **The demo API picks the user from an `X-Demo-User` header.** A real deployment verifies a Supabase JWT ([details](docs/limits.md)).
+- **Answers are extractive by default**; an LLM is optional and does not change retrieval or the checks ([details](docs/limits.md)).
+- **Scope:** Postgres/pgvector retrieval paths only. No prompt injection, no other vector databases, one Edge Function (F04's).
+- **The Action needs the schema contract** ([docs/limits.md](docs/limits.md), "The Action") and exits 4 without it.
+- **pgTAP replay and SARIF are partial:** replay covers table, view and RPC paths over SQL only; SARIF locations come from a text search of your migrations.
+- **A pull request author can game it.** The probe identities are public, so a hostile migration can pass. Require human review (for example CODEOWNERS) of migration changes.
 - **Your migrations run as the Postgres superuser** inside the throwaway container on the runner. On GitHub-hosted runners that container is discarded. On self-hosted runners, use ephemeral runners, block container access to cloud metadata, and do not run the action on pull requests from forks.
 - **Set `timeout-minutes` on the job.** A composite action cannot set its own, and a slow migration can hold the runner.
 - **Use `persist-credentials: false` on `actions/checkout`.** The action does not need the token.
 - **The report artifact names your schema objects.** On a public repository anyone can download it.
-- **One use per job.** Use `artifact-name` to give each use its own name. The SARIF category is fixed at `rls-proof`, so a second use in the same job fails the SARIF upload.
+- **One use per job.** Use `artifact-name` to give each use its own name; the SARIF category is fixed.
+
+Details and sources: [docs/limits.md](docs/limits.md)
 
 ## Related work
 

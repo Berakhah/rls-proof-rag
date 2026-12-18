@@ -76,18 +76,45 @@ The calibration runs are separate from the two runs that are compared.
 
 **Tolerance range.** "Agree" is not tight. In the K = 10 [tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv) the smallest tolerance is the floor, 0.0005 (cells whose 10 builds were identical, such as small/partial_literal). The smallest above the floor is 0.0024 (tiny/ef40). The largest is 0.0509 (large/ef40 and large/partial_rls), about 5 points of recall.
 
-**History, and the exit is not met.** The rule changed twice after seeing data.
+**History.** The week 7a single-build agreement (items 1 to 4) was not met. The week 9 pre-registered 5-build agreement (items 5 and 6) is met. The rule changed three times after seeing data; the week 9 rule is the fourth rule overall and the first one tested on data collected after its pre-registration. It followed the runC/runD failure but was committed before any runE or runF build existed.
 
 1. The first rule (spec D2) used the bootstrap half-width. Two rebuilds at c6c68e6 differed by up to about 2 points (large/iterative 0.987 vs 0.968; [recall.csv](../results/2026-12-17-c6c68e6/recall.csv), [rerun/recall.csv](../results/2026-12-17-c6c68e6/rerun/recall.csv)). After seeing this, the rule became D9: 4 × SD over calibration builds, and the gate verdict must match.
 2. Attempt 1 (K = 5) failed in small/iterative, as above.
 3. Attempt 2 (K = 10): every cell's recall agreed, but the gate verdict for large differed (run A fail, run B pass), so the pair failed D9. After seeing this, D10 removed the gate-match clause. So the attempt 2 "agree" is post hoc.
 4. A pre-registered confirmation then froze the rule as D9 + D10, with the attempt 2 tolerances, and made two new runs ([runC](../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [runD](../results/2026-12-17-893a4ea-confirm/runD/recall.csv)). `compare` exited 1: large/partial_literal gave 0.9830 vs 0.9495, a difference of 0.0335 against a tolerance of 0.0291 ([tolerance.csv](../results/2026-12-17-69b2468/calibration/tolerance.csv)). The other 15 of the 16 cells agreed.
 
-So the week 7a exit, "two `make recall` runs agree within the stated tolerance", is not met. One HNSW build's recall varies more than the calibration builds predict. A later week will redesign agreement so that each run compares a mean over several builds.
+5. Week 9 redesign, pre-registered in commit 33c50d4; the wording was settled in 1148d67, which was pushed before any runE or runF build was made. All runE and runF builds ran at 1148d67 (`git_sha` in each build's `env.json`). A run is now the mean of B = 5 builds, with a tolerance pooled over 23 single builds (rule below). No fresh build existed when the rule was written.
+
+6. Week 9 result: MET. runE and runF are each 5 fresh `make recall` builds ([runE](../results/2026-12-18-438d515-agree/runE), [runF](../results/2026-12-18-438d515-agree/runF)), all at 1148d67 with a clean tree and the same corpus and vectors as the pool. `compare --builds 5` against the pre-registered [tolerance.csv](../results/2026-12-18-438d515-agree/tolerance.csv) printed `agree` ([compare.txt](../results/2026-12-18-438d515-agree/compare.txt)) and exited 0 (the exit code is stated here; compare.txt holds stdout only). Each of the 10 builds exited 2 because the recall gate fails on the shipped setting; that is expected, not a build failure. Gate pass counts over the 5 builds of each run, reported and not part of agreement: large 1 of 5 in both runs, small 1 of 5 in both, tiny 0 of 5 in both ([compare.txt](../results/2026-12-18-438d515-agree/compare.txt)). The recall gate still fails on the shipped setting, so `make recall` still exits 2.
+
+The week 7a exit, "two `make recall` runs agree within the stated tolerance", was not met with single builds: one HNSW build's recall varies more than the calibration builds predict. It is met under the week 9 rule, where each run is a mean over 5 builds. This is one pair of runs, not a proof that the means are stable.
 
 **Gate as a pass count.** An HNSW build is random, so the gate verdict can change from one build to the next. In the second attempt the large tenant passed the 0.90 floor in 4 of 12 builds (the 10 calibration builds plus the 2 fresh ones), the small tenant in 1 of 12, and the tiny tenant in 0 of 12 ([calibration/gate.csv](../results/2026-12-17-69b2468/calibration/gate.csv), [run A](../results/2026-12-17-69b2468/recall.csv), [run B](../results/2026-12-17-69b2468/rerun/recall.csv)). So `calibrate` also writes `gate.csv` next to the tolerance file, with the columns `tenant,builds,passes`. `compare` prints, for each tenant, the gate result of run A and run B and the pass count. A tenant is marked `unstable` when A and B differ, or when some but not all of the calibration builds pass. The pass count `compare` prints ("calibration builds passing") covers only the 10 calibration builds: large 3/10, small 1/10, tiny 0/10 in `gate.csv`. The totals of 4, 1 and 0 of 12 above add the 2 fresh builds, runs A and B. A gate difference alone does not make `compare` exit 1.
 
-To check:
+**Week 9 rule, pre-registered (B = 5).** This rule was written and committed before any fresh build for it was made. The week 7a exit is judged by it, and by nothing written after.
+
+- A run is the mean of B = 5 builds. Each cell's value is the mean of its 5 build means of recall@10.
+- The tolerance for a cell is `max(4 x SD / sqrt(5), 1 / (10 x queries))`. SD is the sample SD of the single-build mean recall@10 over the pooled builds below.
+- Why sqrt(B): the difference of two single builds has SD `SD x sqrt(2)`. The difference of two 5-build means has SD `SD x sqrt(2/B)`. So dividing the single-build tolerance (4 x SD) by sqrt(5) keeps the same margin, about 2.8 sigma of that difference, with the floor unchanged.
+- Pool: 23 single builds, listed in [builds.txt](../results/2026-12-18-438d515-agree/builds.txt). They are the 10 calibration builds at 69b2468 ([run1 to run10](../results/2026-12-17-69b2468/calibration)), runs A and B at 69b2468 ([A](../results/2026-12-17-69b2468/recall.csv), [B](../results/2026-12-17-69b2468/rerun/recall.csv)), the 5 calibration builds of attempt 1 ([run1 to run5](../results/2026-12-17-69b2468-attempt1/calibration)), the two attempt 1 runs ([1](../results/2026-12-17-69b2468-attempt1/recall.csv), [2](../results/2026-12-17-69b2468-attempt1/rerun/recall.csv)), the confirmation runs C and D ([C](../results/2026-12-17-893a4ea-confirm/runC/recall.csv), [D](../results/2026-12-17-893a4ea-confirm/runD/recall.csv)) and the two c6c68e6 runs ([1](../results/2026-12-17-c6c68e6/recall.csv), [2](../results/2026-12-17-c6c68e6/rerun/recall.csv)). All 23 have the same corpus (sha256 prefix 6ac4267e), the same vectors (4c435bcc), pgvector 1.0.0, the same Postgres image and 200 queries per tenant. No commit changed `rlsproof/recall.py`, `rlsproof/recall_corpus.py` or `rlsproof/stats.py` since c6c68e6. No build is left out.
+- Why the pool includes runD: its large/partial_literal value ([0.9495](../results/2026-12-17-893a4ea-confirm/runD/recall.csv)) is part of the heavy tail of one HNSW build. Dropping it would shrink the tolerance by hiding the tail. It is counted.
+- Tolerances: [tolerance.csv](../results/2026-12-18-438d515-agree/tolerance.csv), 16 cells, `runs` = 23, `builds` = 5. They range from the floor 0.0005 (small/partial_literal and tiny/partial_literal, SD 0) to 0.0218 (large/iterative). For example large/partial_literal is 0.0199 and small/iterative 0.0134.
+- Gate pass counts over the same pool ([gate.csv](../results/2026-12-18-438d515-agree/gate.csv)): large 4 of 23, small 2 of 23, tiny 0 of 23. They are reported, not part of agreement.
+- The two fresh runs are `runE` and `runF`, each 5 builds (`build1` to `build5`), in `results/2026-12-18-438d515-agree/runE` and `results/2026-12-18-438d515-agree/runF`. Their only difference is the HNSW build.
+- Commitment: "If runE and runF disagree, the week 7a exit stays NOT MET. The rule is not changed again."
+
+To check the Week 9 rule:
+
+```
+# reproduce the pre-registered tolerance (scratch path, never the committed files)
+uv run python -m rlsproof.recall_agree calibrate --builds 5 --out /tmp/tol-check.csv <the 23 folders in builds.txt>
+# make recall exits 2 when the recall gate fails (expected on the shipped setting): run the builds with ';' not '&&'
+make recall OUT=results/2026-12-18-438d515-agree/runE/build1   # build1 to build5, then runF the same way
+uv run python -m rlsproof.recall_agree compare --builds 5 --tolerance results/2026-12-18-438d515-agree/tolerance.csv \
+    results/2026-12-18-438d515-agree/runE results/2026-12-18-438d515-agree/runF
+```
+
+To check the earlier K = 10 rule (single builds):
 
 ```
 make recall OUT=results/<date>-<sha>/calibration/run1   # run1 to run10
