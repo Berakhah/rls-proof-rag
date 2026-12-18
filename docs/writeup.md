@@ -172,12 +172,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: Berakhah/rls-proof-rag@39068950b4edcb44ddaa015cfde5bb9c5b57346c
+      - uses: Berakhah/rls-proof-rag@40c05dda05b94cc8be715bed5bbbec47ec3b9349
 ```
 
 The Action starts a throwaway Postgres on the runner and applies your migrations. It seeds canaries, discovers the retrieval paths and probes each one as every identity. It never connects to your Supabase project. Your schema must follow a small contract: the four tables, `document_sections.embedding` as `vector(384)`, and `match_sections(vector, text, integer)`. `match_sections` and `document_sections` must also be reachable by the API roles. Otherwise the Action exits 4 and names what is missing.
 
-On the demo repo, `match_sections` had [0](../results/2026-12-17-3906895-demo/migrations.json) leaks in 300 probes; 95% upper bound 0.99% for this probe set. The other paths are in [migrations.md](../results/2026-12-17-3906895-demo/migrations.md). The run details are in [docs/action-demo.md](action-demo.md).
+On the demo repo, `match_sections` had [0](../results/2026-12-18-40c05dd-demo/migrations.json) leaks in 300 probes; 95% upper bound 0.99% for this probe set. The other paths are in [migrations.md](../results/2026-12-18-40c05dd-demo/migrations.md). The run details are in [docs/action-demo.md](action-demo.md).
 
 A leak fails the job. It also puts a SARIF result in code scanning. On pull requests from forks the SARIF upload is skipped, because GitHub does not let them write code scanning results; the job summary says so. For a table, view or RPC leak it writes a pgTAP test that replays it.
 
