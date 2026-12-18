@@ -2,7 +2,7 @@
 -- The runner connects as postgres, which has BYPASSRLS, so every check switches role first.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(44);
 
 -- Call only after `reset role`.
 create function pg_temp.act_as(p_role text, p_user uuid default null) returns void language sql as $$
@@ -123,9 +123,11 @@ reset role;
 select ok((select 'hnsw.iterative_scan=relaxed_order' = any(proconfig) from pg_proc
            where oid = 'public.match_sections(extensions.vector, text, int)'::regprocedure),
           'match_sections runs with relaxed_order iterative scans');
-select ok((select not exists (select 1 from unnest(coalesce(proconfig, '{}')) c where c like 'hnsw.%') from pg_proc
+select ok((select 'hnsw.iterative_scan=relaxed_order' = any(proconfig) from pg_proc
            where oid = 'public.match_sections_vector(extensions.vector, int)'::regprocedure),
-          'match_sections_vector sets no hnsw option');
+          'match_sections_vector runs with relaxed_order iterative scans');
+select is((select reloptions from pg_class where oid = 'public.document_sections_embedding_hnsw'::regclass),
+          array['ef_construction=200'], 'the embedding index is built with ef_construction 200');
 select is_empty($$select r, c.relname from unnest(array['anon', 'authenticated', 'service_role']) r, pg_class c
                   where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
                     and (has_sequence_privilege(r, c.oid, 'usage') or has_sequence_privilege(r, c.oid, 'select')

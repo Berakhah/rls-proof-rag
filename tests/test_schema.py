@@ -77,7 +77,12 @@ def test_search_runs_with_relaxed_iterative_scan(fixed_db):
         "select proname::text, coalesce(proconfig, '{}') from pg_proc "
         "where pronamespace = 'public'::regnamespace and proname like 'match_sections%'").fetchall())
     assert "hnsw.iterative_scan=relaxed_order" in conf["match_sections"]
-    assert not any(c.startswith("hnsw.") for c in conf["match_sections_vector"])  # recall study sets its own
+    assert "hnsw.iterative_scan=relaxed_order" in conf["match_sections_vector"]
+
+
+def test_embedding_index_is_built_with_a_larger_candidate_list(fixed_db):
+    assert scalar(fixed_db, "select reloptions from pg_class where relname = 'document_sections_embedding_hnsw'"
+                  ) == ["ef_construction=200"]
 
 
 def test_no_definer_functions_in_public(fixed_db):

@@ -1,8 +1,11 @@
 """match_sections must rank exactly as reciprocal rank fusion over exact search would."""
+import numpy as np
 import pytest
 
 from app.db import as_caller, connect, create_database
 from app.embed import hash_embed, to_pgvector
+from rlsproof import recall as R
+from rlsproof.recall_corpus import build_corpus
 from rlsproof.seed import claims_for, seed
 
 EXACT = """
@@ -40,3 +43,32 @@ def test_match_sections_ranks_like_exact_search(seeded, user, question):
             score[r[0]] = score.get(r[0], 0.0) + 1.0 / (60 + i)
     want = [i for i, _ in sorted(score.items(), key=lambda kv: (-kv[1], kv[0]))][:k]
     assert got and got == want
+
+
+@pytest.mark.parametrize("sql", ["select id from match_sections(%s::vector, 'zzzz', 40)",   # no text match
+                                 "select id from match_sections_vector(%s::vector, 40)"])
+def test_vector_results_come_back_in_distance_order(filtered, sql):
+    """relaxed_order emits rows slightly out of order. Postgres must not trust that order when it re-sorts:
+    an incremental sort only fully sorts the first 32 rows, so this asks for more than that."""
+    conn, queries = filtered
+    for v in queries:
+        with as_caller(conn, R._claims(12)) as c:
+            c.execute("set local enable_seqscan = off")      # small table: keep the planner on the HNSW index
+            c.execute("set local enable_bitmapscan = off")
+            c.execute("set local jit = off")                 # the two settings above inflate the cost past the JIT limit
+            got = [r[0] for r in c.execute(sql, (v,))]
+            dist = dict(c.execute("select id, embedding <=> %s::vector from document_sections where id = any(%s)",
+                                  (v, got)).fetchall())
+        assert len(got) == 40
+        assert got == sorted(got, key=lambda i: (dist[i], i))
+
+
+@pytest.fixture(scope="module")
+def filtered():
+    """2,000 random vectors; tenant 12 holds 25% of them, so one search takes several scan batches."""
+    rng = np.random.default_rng(1)
+    vecs = rng.normal(size=(2030, 384))
+    vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
+    R.build("rlsp_order_test", build_corpus(1, 2000, 5), vecs[:2000], 1)
+    with connect("rlsp_order_test") as conn:
+        yield conn, [to_pgvector(v) for v in vecs[2000:]]

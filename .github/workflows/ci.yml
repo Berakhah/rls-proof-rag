@@ -133,18 +133,10 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: bash
         # make maps every recipe failure to 2, so call the module (same args as `make recall`)
-        # to keep the gate's 2 apart from leak 1, invalid 3 and crash 4.
+        # to keep the recall gate's 2 apart from leak 1, invalid 3 and crash 4. Any of them fails the job.
         run: |
           make bench
-          set +e
           uv run python -m rlsproof.run --variant fixed --probes-per-path 300 --recall
-          rc=$?
-          set -e
-          if [ "$rc" -eq 2 ]; then
-            echo "::warning::recall gate fails on the shipped setting (known, see docs/methodology.md)"
-          elif [ "$rc" -ne 0 ]; then
-            exit "$rc"
-          fi
       - name: Job summary
         if: always()
         run: cat results/*-"$(git rev-parse --short HEAD)"/*.md >> "$GITHUB_STEP_SUMMARY"

@@ -12,12 +12,12 @@ def _c(tenant, setting, mean, full_lo=0.95, queries=200):
             "full_lo": full_lo, "gated": "yes" if setting == R.GATED else "no"}
 
 
-RUN = [_c("tiny", "ef40", 0.60), _c("tiny", "iterative", 0.97)]
-TOL = {("tiny", "ef40"): (0.125, 200, 5, 1), ("tiny", "iterative"): (0.125, 200, 5, 1)}
+RUN = [_c("tiny", "ef40", 0.60), _c("tiny", "shipped", 0.97)]
+TOL = {("tiny", "ef40"): (0.125, 200, 5, 1), ("tiny", "shipped"): (0.125, 200, 5, 1)}
 
 
 def test_agree_within_tolerance():
-    assert A.compare(RUN, [_c("tiny", "ef40", 0.64), _c("tiny", "iterative", 0.975)], TOL) == []
+    assert A.compare(RUN, [_c("tiny", "ef40", 0.64), _c("tiny", "shipped", 0.975)], TOL) == []
 
 
 def test_one_cell_outside_tolerance():
@@ -32,7 +32,7 @@ def test_difference_equal_to_tolerance_agrees():
 
 
 def test_gate_verdict_difference_is_not_a_cell_problem():
-    b = [RUN[0], _c("tiny", "iterative", 0.97, full_lo=0.85)]
+    b = [RUN[0], _c("tiny", "shipped", 0.97, full_lo=0.85)]
     assert A.compare(RUN, b, TOL) == []
 
 
@@ -78,7 +78,7 @@ def test_one_hit_difference_at_the_floor_agrees():
 
 def test_query_count_differs_from_tolerance_file():
     with pytest.raises(ValueError, match="queries"):
-        A.compare(RUN, [RUN[0], _c("tiny", "iterative", 0.97, queries=100)], TOL)
+        A.compare(RUN, [RUN[0], _c("tiny", "shipped", 0.97, queries=100)], TOL)
 
 
 def test_calibrate_rejects_no_cells():
@@ -119,7 +119,7 @@ def test_calibrate_rejects_bad_runs():
     with pytest.raises(ValueError, match="at least 3"):
         A.calibrate([one, one])
     with pytest.raises(ValueError, match="cell set"):
-        A.calibrate([one, one, [_c("tiny", "iterative", 0.9)]])
+        A.calibrate([one, one, [_c("tiny", "shipped", 0.9)]])
     with pytest.raises(ValueError, match="queries"):
         A.calibrate([one, one, [_c("tiny", "ef40", 0.9, queries=100)]])
 
@@ -220,7 +220,7 @@ def test_calibrate_main(tmp_path, capsys):
 
 def test_gate_mismatch_alone_is_exit_0_and_prints_gate(tmp_path, capsys):
     a = _write(tmp_path, "a", RUN)
-    b = _write(tmp_path, "b", [RUN[0], _c("tiny", "iterative", 0.97, full_lo=0.85)])
+    b = _write(tmp_path, "b", [RUN[0], _c("tiny", "shipped", 0.97, full_lo=0.85)])
     assert _main("compare", "--tolerance", _tol_file(tmp_path), a, b) == 0
     out = capsys.readouterr().out
     assert "gate tiny" in out and "unstable" in out
@@ -276,7 +276,7 @@ def test_bad_gate_csv_is_exit_4(tmp_path, text):
 
 def test_cell_problem_with_gate_output_is_exit_1(tmp_path, capsys):
     a, tol = _write(tmp_path, "a", RUN), _tol_file(tmp_path)
-    b = _write(tmp_path, "b", [_c("tiny", "ef40", 0.75), _c("tiny", "iterative", 0.97, full_lo=0.85)])
+    b = _write(tmp_path, "b", [_c("tiny", "ef40", 0.75), _c("tiny", "shipped", 0.97, full_lo=0.85)])
     assert _main("compare", "--tolerance", tol, a, b) == 1
     out = capsys.readouterr().out
     assert "gate tiny" in out and "unstable" in out and "tiny/ef40" in out
@@ -318,13 +318,13 @@ def _write_run(root, name, n, mean=0.9):
         d = root / name / f"build{i}"
         d.mkdir(parents=True)
         R.write_csv(d / "recall.csv", [{**dict.fromkeys(R.CSV_FIELDS, 0.0), "tenant": "tiny", "rows": 1,
-                    "setting": "iterative", "queries": 200, "mean_recall": mean, "full_lo": 0.95,
+                    "setting": "shipped", "queries": 200, "mean_recall": mean, "full_lo": 0.95,
                     "index_used": "", "gated": "yes"}])
 
 
 def _tol5(tmp_path):
     tol = tmp_path / "tolerance.csv"
-    A.write_tolerance(tol, [{"tenant": "tiny", "setting": "iterative", "runs": 20, "queries": 200,
+    A.write_tolerance(tol, [{"tenant": "tiny", "setting": "shipped", "runs": 20, "queries": 200,
                              "mean_of_means": 0.9, "sd": 0.01, "tolerance": 0.02, "builds": 5}])
     return tol
 
@@ -440,10 +440,10 @@ def test_builds_gate_tenants_differ_is_exit_4(tmp_path):
             d = tmp_path / name / f"build{i}"
             d.mkdir(parents=True)
             R.write_csv(d / "recall.csv", [{**dict.fromkeys(R.CSV_FIELDS, 0.0), "tenant": tenant, "rows": 1,
-                        "setting": "iterative", "queries": 200, "mean_recall": 0.9, "full_lo": 0.95,
+                        "setting": "shipped", "queries": 200, "mean_recall": 0.9, "full_lo": 0.95,
                         "index_used": "", "gated": "yes"}])
     tol = tmp_path / "tolerance.csv"
-    A.write_tolerance(tol, [{"tenant": t, "setting": "iterative", "runs": 4, "queries": 200,
+    A.write_tolerance(tol, [{"tenant": t, "setting": "shipped", "runs": 4, "queries": 200,
                              "mean_of_means": 0.9, "sd": 0.0, "tolerance": 0.02, "builds": 2}
                             for t in ("small", "tiny")])
     assert _main("compare", "--builds", "2", "--tolerance", str(tol), str(tmp_path / "A"), str(tmp_path / "B")) == 4

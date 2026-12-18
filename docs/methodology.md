@@ -8,25 +8,26 @@ Question: when a tenant's user searches through the fixed app, how many of the t
 
 For each query and each tenant:
 
-1. Run `match_sections_vector` as that tenant's own user. The function is SECURITY INVOKER, so RLS applies. This is the HNSW result.
+1. Run the search as that tenant's own user, so RLS applies. The `shipped` cell calls `match_sections_vector` (SECURITY INVOKER); the other cells run the plain query. This is the HNSW result.
 2. Run the same search as the same user with an exact sequential scan (index and bitmap scans off). RLS shapes this result too. This is the truth.
 3. Recall@10 is the share of the truth rows found in the HNSW result. A query has full recall when every truth row is found.
 
-Each tenant is measured in five cells. A setting is applied with `set local` inside the transaction.
+Each tenant is measured in six cells (five before 2026-12-18). A setting is applied with `set local` inside the transaction.
 
 | Cell | What is set |
 |---|---|
 | `ef40` | `hnsw.ef_search = 40` (pgvector's default) and `hnsw.iterative_scan = off` |
 | `ef200` | `hnsw.ef_search = 200` and `hnsw.iterative_scan = off` |
-| `iterative` | `hnsw.iterative_scan = relaxed_order`. `match_sections` ships this setting. It is the gated cell. |
-| `partial_rls` | A partial HNSW index exists for the tenant. The query is the same as above, with RLS alone, and `hnsw.iterative_scan = off`. |
+| `iterative` | `hnsw.iterative_scan = relaxed_order`, with nothing else. It was the gated cell before 2026-12-18. |
+| `shipped` | Nothing. `match_sections_vector` runs as it ships: `relaxed_order`, 4x candidates and a full sort by distance. It is the gated cell. |
+| `partial_rls` | A partial HNSW index exists for the tenant. The plain query runs with RLS alone, and `hnsw.iterative_scan = off`. |
 | `partial_literal` | Same index. The query reads `document_sections` directly with `tenant_id = <tenant>` added, still as the tenant's user, with `hnsw.iterative_scan = off`. |
 
-The partial indexes are built after the first three cells run, so they cannot change those plans. For both partial cells, one `EXPLAIN` per tenant records whether the partial index appears in the plan (`index_used`).
+The partial indexes are built after the cells above them run, so they cannot change those plans. For both partial cells, one `EXPLAIN` per tenant records whether the partial index appears in the plan (`index_used`).
 
 An unfiltered reference cell (tenant `all`) runs HNSW on all rows as the superuser with server defaults (the server's default `hnsw.iterative_scan` is recorded in the run's meta as `pgvector_default_iterative_scan`), against the exact scan. It shows what the index does without a filter. `iterative` sets `relaxed_order`. pgvector 1.0 defaults to `strict_order`, which no cell measures on its own. The partial indexes are built serially (`max_parallel_maintenance_workers = 0`, transaction-local), because a parallel build needs more than the container's 64 MB `/dev/shm`.
 
-Two more measurements are saved. `EXPLAIN (ANALYZE, BUFFERS)` of one `iterative` query per tenant goes to `explain/<tenant>.txt`; it shows the cost of the `memberships` policy per row. The short-result rate counts queries where `match_sections_for_tenant` returned fewer rows than the exact top 10, because it filters by tenant after fusion.
+Two more measurements are saved. `EXPLAIN (ANALYZE, BUFFERS)` of one shipped query per tenant goes to `explain/<tenant>.txt`; it shows the cost of the `memberships` policy per row. The short-result rate counts queries where `match_sections_for_tenant` returned fewer rows than the exact top 10, because it filters by tenant after fusion.
 
 ## 2. Data
 
@@ -49,9 +50,15 @@ Latency is the client's wall time for the statement against a local container. I
 
 ## 4. Gate
 
-The gate covers the `iterative` setting only, for all three tenants. If any tenant's lower Wilson bound for full recall is below 0.90, `rlsproof.run` exits 2.
+The gate covers the `shipped` cell only, for all three tenants. If any tenant's lower Wilson bound for full recall is below 0.90, `rlsproof.run` exits 2.
 
 The other cells are findings, not gate inputs. The default `ef40` cell can fail for the tiny tenant without failing CI.
+
+**Change on 2026-12-18.** Until then the gated cell was `iterative`, and it failed. The fix (`supabase/migrations/20261218000000_recall.sql`) rebuilds the index with `ef_construction = 200`, gives `match_sections_vector` the 4x candidates that `match_sections` already used, and makes both functions fully re-sort by distance. The gated cell is now `shipped`: `match_sections_vector` called as it is. The fix and the gated cell were chosen after seeing 3 exploratory builds and 1 trial build, so those 4 builds are not evidence.
+
+**Confirmation rule, written before any confirming build.** Make 10 fresh `make recall` builds at one commit with a clean tree. The gate is fixed only if all three tenants pass in all 10 builds. All 10 are committed and reported whatever the result, and no build is replaced. A build that crashes before it writes `recall.csv` is run again and the crash is reported. The builds run five at a time on separate containers, so their latencies are not comparable with earlier runs. Latency comes from one more build that runs alone; its recall is reported but does not count towards the rule.
+
+**Result: met.** The rule was committed in 48250cb and pushed before the first build; all builds ran at that commit with a clean tree, and none crashed. Every tenant passed in 10 of 10 builds ([gate.csv](../results/2026-12-18-48250cb-recall/gate.csv)). The build that ran alone passed too ([recall.csv](../results/2026-12-18-48250cb-recall/solo/recall.csv)). CI now fails when the gate fails.
 
 When several conditions hold, the highest in this order wins: crash 4 > leak 1 > invalid probes 3 > recall 2 > clean 0. Usage errors exit 4.
 
