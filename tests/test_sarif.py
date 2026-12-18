@@ -25,7 +25,7 @@ LEAK = {"id": "F-RPC-BYPASS", "title": "The retrieval RPC returns chunks the cal
 
 def test_locate_takes_the_last_definition():
     f, line, found = sarif.locate("rpc:public.match_sections", SOURCES)
-    assert found and f.name == "20261218000000_recall.sql" and line == 16
+    assert found and f.name == "20261218100000_result_cap.sql" and line == 7
 
 
 @pytest.mark.parametrize("path", ["rpc:public.nope", "context", "owner_role", "edge:search"])
@@ -40,8 +40,8 @@ def test_leak_is_one_valid_result_per_path():
     assert res["ruleId"] == "F-RPC-BYPASS" and res["level"] == "error"
     assert "3, 7" in res["message"]["text"] and "cross_tenant" in res["message"]["text"]
     loc = res["locations"][0]["physicalLocation"]
-    assert loc["artifactLocation"]["uri"] == "supabase/migrations/20261218000000_recall.sql"
-    assert loc["region"]["startLine"] == 16 and res["properties"]["located"] is True
+    assert loc["artifactLocation"]["uri"] == "supabase/migrations/20261218100000_result_cap.sql"
+    assert loc["region"]["startLine"] == 7 and res["properties"]["located"] is True
     assert doc["runs"][0]["invocations"][0]["exitCode"] == 1
 
 

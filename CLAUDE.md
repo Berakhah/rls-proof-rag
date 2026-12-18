@@ -114,7 +114,7 @@ Not-yet-built targets exit 2 with "not built yet". Never mark a task done withou
 |---|---|---|---|
 | RAG app | `app/` (api, answer, corpus, db, e2e, embed, ingest, retrieve, sample_corpus/; no `demo`) | `app/` (ingest, embed, retrieve, answer, api) | Phase 0 rename; week 2 rebuild |
 | Verifier | `rlsproof/` (discover, identities, probes, results, recall, recall_corpus, recall_agree, run, seed, static_checks, stats, transports, contract, replay, sarif, verify, charts) | `rlsproof/` (discover, identities, canaries, probes/, oracle, recall, stats, report/) | Phase 0 rename; weeks 3–8 |
-| Fixed schema | `supabase/{config.jsonc,migrations/,tests/,functions/search/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`, `20261218000000_recall.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
+| Fixed schema | `supabase/{config.jsonc,migrations/,tests/,functions/search/}` (migrations: `20261215000000_foundation.sql`, `20261216000000_rag_app.sql`, `20261218000000_recall.sql`, `20261218100000_result_cap.sql`); the verifier adds `db/00_supabase_shim.sql` and `db/01_verifier_owner.sql` | `supabase/migrations/`, `supabase/tests/` (pgTAP), `seed.sql`, `config.jsonc` | week 1 |
 | Flaws | `leakyrag/flaws/` (16 flaws: 18 flaw forms, 16 twins), `manifest.json`, `selftest.py`, `stack.py`, `demo.py`; F11's `flaw.py`; F04's twin is `supabase/functions/search` | `leakyrag/flaws/FNN_name/{flaw.sql,twin.sql,README.md}`, `manifest.json`, `selftest.py` | week 3 |
 | Baselines | `baselines/` (`run.py`, `run_splinter.py`, `run_rlsgrid.py`, `run_supashield.py`, `grid.py`, `common.py`, `pins.json`, `mapping.json`, `rlsgrid.toml`, `policy.yaml`, `overlay.sql`, `requirements-rlsgrid.txt`, `node/`); decision in `docs/decision-wk5.md` | `baselines/` (one pinned runner per tool) | week 5 |
 | Results | `results/<date>-<sha>/{env.json, <variant>.md, <variant>.json}` (`env.json` now also holds `schema_version`, `git_dirty`, `lockfile_sha256`, `postgres_image` and `runs`); v0.1 frozen in `results/legacy-v0.1/` | `results/<date>-<sha>/{env.json, grid.csv, probes.jsonl, recall.csv, report.md}`; v0.1 frozen in `results/legacy-v0.1/` | Phase 0 |
@@ -141,7 +141,7 @@ its document, for every role.
 
 Retrieval contract: `match_sections(query_embedding vector(384), query_text text, match_count int default 5)`,
 SECURITY INVOKER, hybrid HNSW + full-text with reciprocal rank fusion, declared with
-`SET hnsw.iterative_scan = relaxed_order`. Returns chunk IDs, scores, content. `relaxed_order` rows arrive slightly out of
+`SET hnsw.iterative_scan = relaxed_order`. Returns chunk IDs, scores, content, at most 200 rows (`match_sections_for_tenant`: 50; null gets the cap). `relaxed_order` rows arrive slightly out of
 order and the planner does not know it: re-sort with `order by dist + 0`, never `order by dist` (docs/repro.md).
 
 ## 7. LeakyRAG flaws
