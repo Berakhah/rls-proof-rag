@@ -1,6 +1,6 @@
 [project]
 name = "rls-proof-rag"
-version = "0.1.0"
+version = "0.2.0"
 description = "Evidence on where Supabase + pgvector RAG apps leak across permission boundaries"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"

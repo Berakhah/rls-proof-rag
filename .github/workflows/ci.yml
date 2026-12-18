@@ -90,6 +90,11 @@ jobs:
         run: |
           SHA="$(git rev-parse --short HEAD)"
           cat results/*-"$SHA"/stack*/stack.md results/*-"$SHA"/stack*/*/fixed.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rls-proof-stack-reports
+          path: results/
 
   rls-proof:
     needs: lint
