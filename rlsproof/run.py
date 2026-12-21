@@ -229,6 +229,14 @@ def _pct(x: float) -> str:
     return f"{100 * x:.2f}%"
 
 
+def bound_columns(v: dict[str, Any]) -> dict[str, str]:
+    """The leak table's columns after path and transport. Also used by make verify-results."""
+    return {"state": v["state"], "sent": "0 sent" if v["sent"] == 0 else str(v["sent"]), "N": str(v["n"]),
+            "clean": str(v["clean"]), "leaks": str(v["leak"]), "denied": str(v["denied"]),
+            "invalid": str(v["invalid"]), "gone": str(v["gone"]),
+            "95% upper bound": "n/a" if v["upper_95"] is None else _pct(v["upper_95"])}
+
+
 def _cell(c: dict[str, Any]) -> str:
     if c["skipped"]:
         return "n/a"
@@ -303,9 +311,7 @@ def render(r: dict[str, Any]) -> str:
               "|---|---|---|---|---|---|---|---|---|---|---|"]
         for key, v in b["per_cell"].items():
             p, t = key.rsplit("@", 1)
-            up = "n/a" if v["upper_95"] is None else _pct(v["upper_95"])
-            sent = "0 sent" if v["sent"] == 0 else v["sent"]
-            L.append(f"| {p} | {t} | {v['state']} | {sent} | {v['n']} | {v['clean']} | {v['leak']} | {v['denied']} | {v['invalid']} | {v['gone']} | {up} |")
+            L.append(f"| {p} | {t} | " + " | ".join(bound_columns(v).values()) + " |")
         L += ["", f"Valid probes in N: {sum(v['n'] for v in b['per_cell'].values())}"]
         if b["short"]:
             L += ["", f"Short of N (exit 3): {', '.join(b['short'])}"]

@@ -186,7 +186,7 @@ A leak fails the job. It also puts a SARIF result in code scanning. On pull requ
 Read [docs/limits.md](limits.md) before you rely on any number here. The main ones:
 
 - **"0 leaks" is a bound for one probe set.** It covers the 6 identities, the seeded queries and the paths the verifier discovers. A hostile migration can behave well for these fixed identities only. Keep human review on migration changes.
-- **Most probes run on plain Postgres with a Supabase shim.** The shim fakes the roles and `auth.uid()`. PostgREST, Supavisor and the Edge Function run only in the scratch Supabase stack. F05 was tested through Supavisor with one server connection only ([stack.md](../results/2026-12-16-a6031fc/stack/stack.md)).
+- **Most probes run on plain Postgres with a Supabase shim.** The shim fakes the roles and `auth.uid()`. PostgREST, Supavisor and the Edge Function run only in the scratch Supabase stack. F05 was tested through Supavisor with one server connection only ([stack.md](../results/2026-12-18-ad4a82e/stack/stack.md)).
 - **The `server` identity's context probe checks row IDs only.** It does not read the assembled context for that identity.
 - **Recall was measured on one corpus and one model.** The gate still fails on the shipped setting. Recall of hybrid search (vector plus full text) is not measured.
 - **The baseline comparison is for this schema.** Most misses were checks that did not run, not checks that cannot work.

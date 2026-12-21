@@ -573,3 +573,195 @@ def test_raw_recall_rows_without_recall_csv_are_not_checkable(tmp_path):
 def test_links_in_claude_md_and_flaw_readmes_are_checked():
     docs = {p.relative_to(V.ROOT).as_posix() for p in V._docs(V.ROOT)}
     assert {"CLAUDE.md", "leakyrag/flaws/F04_edge_service_key/README.md"} <= docs
+
+
+# --- issue #14, second part: more of each table is recomputed ---
+
+@pytest.mark.parametrize("col", ["state", "sent", "clean", "denied", "invalid", "gone"])
+def test_every_column_of_the_leak_table_is_compared(tmp_path, col):
+    j = _bound_folder(tmp_path)
+    md = j.with_suffix(".md")
+    head, rule, row = md.read_text(encoding="utf-8").splitlines()
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    cells[[c.strip() for c in head.strip("|").split("|")].index(col)] = "999"
+    md.write_text("\n".join([head, rule, "| " + " | ".join(cells) + " |"]) + "\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert len(rep.drift) == 1 and f" {col} '999'" in rep.drift[0]
+
+
+def test_n_that_is_not_clean_plus_leak_is_drift(tmp_path):
+    j = _bound_folder(tmp_path)
+    data = json.loads(j.read_text(encoding="utf-8"))
+    data["leak_bound"]["per_cell"]["rpc:public.match_sections@sql"]["clean"] = 299
+    j.write_text(json.dumps(data), encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert any("n 300 != clean 299 + leak 0" in d for d in rep.drift)
+
+
+def test_missing_markdown_table_row_is_drift(tmp_path):
+    j = _bound_folder(tmp_path)
+    md = j.with_suffix(".md")
+    md.write_text("\n".join(md.read_text(encoding="utf-8").splitlines()[:2]) + "\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert any("no table row for rpc:public.match_sections@sql" in d for d in rep.drift)
+
+
+def _per_path_folder(tmp_path: Path) -> Path:
+    from rlsproof.probes import bound
+    cell = {"clean": 230, "leak": 0, "denied": 82, "invalid": 0, "gone": 65, **bound(0, 230)}
+    (tmp_path / "fixed.json").write_text(json.dumps(
+        {"variant": "fixed", "leak_bound": {"probes": 3000, "per_path": {"table": cell}}}), encoding="utf-8")
+    (tmp_path / "fixed.md").write_text(
+        "| path | N | leaks | denied | invalid | gone | 95% upper bound |\n|---|---|---|---|---|---|---|\n"
+        "| table | 230 | 0 | 82 | 0 | 65 | 1.29% |\n", encoding="utf-8")
+    return tmp_path / "fixed.json"
+
+
+def test_older_per_path_report_with_counts_is_checked(tmp_path):
+    j = _per_path_folder(tmp_path)
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert rep.drift == [] and rep.not_checkable == [] and len(rep.checked) == 1
+    md = j.with_suffix(".md")
+    md.write_text(md.read_text(encoding="utf-8").replace("| 82 |", "| 8 |"), encoding="utf-8")
+    rep = V.Report()
+    V.check_bound(j, rep)
+    assert len(rep.drift) == 1 and "table denied '8' != '82'" in rep.drift[0]
+
+
+def _partial_folder(tmp_path: Path, committed: bool, plan: str | None) -> Path:
+    rows = [_q("tiny", "partial_rls", i, 10) for i in range(3)]
+    (tmp_path / "recall.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    (tmp_path / "env.json").write_text(json.dumps(
+        {"recall": {"bootstrap_seed": 2026, "bootstrap_resamples": 200}}), encoding="utf-8")
+    R.write_csv(tmp_path / "recall.csv", R.summarize(rows, {"tiny": 197}, {("tiny", "partial_rls"): committed}, 2026, 200))
+    if plan is not None:
+        (tmp_path / "explain").mkdir()
+        (tmp_path / "explain" / "tiny-partial_rls.txt").write_text(plan, encoding="utf-8")
+    return tmp_path
+
+
+def _recall_report(folder: Path) -> V.Report:
+    rep = V.Report()
+    V.check_recall(folder, rep)
+    return rep
+
+
+def test_index_used_is_recomputed_from_the_saved_plan(tmp_path):
+    f = _partial_folder(tmp_path, committed=True, plan="Index Scan using bench_partial_10 on document_sections\n")
+    rep = _recall_report(f)
+    assert rep.drift == [] and rep.not_checkable == []
+    (f / "explain" / "tiny-partial_rls.txt").write_text("Seq Scan on document_sections\n", encoding="utf-8")
+    assert any("tiny/partial_rls index_used 'yes' != recomputed 'no'" in d for d in _recall_report(f).drift)
+
+
+def test_another_tenants_partial_index_does_not_count(tmp_path):
+    f = _partial_folder(tmp_path, committed=True, plan="Index Scan using bench_partial_11 on document_sections\n")
+    assert any("tiny/partial_rls index_used 'yes' != recomputed 'no'" in d for d in _recall_report(f).drift)
+
+
+def test_index_used_without_a_saved_plan_is_listed(tmp_path):
+    rep = _recall_report(_partial_folder(tmp_path, committed=True, plan=None))
+    assert rep.drift == [] and len(rep.checked) == 1
+    assert any("index_used" in n and "no saved plan" in n for n in rep.not_checkable)
+
+
+def _baselines_folder(tmp_path: Path) -> Path:
+    import shutil
+    out = tmp_path / "baselines"
+    shutil.copytree(V.ROOT / Path(V.COVERAGE_SRC).parent, out)
+    return out
+
+
+def test_baseline_tables_are_recomputed_from_the_raw_findings(tmp_path):
+    rep = V.Report()
+    V.check_baselines(_baselines_folder(tmp_path), rep)
+    assert rep.drift == [] and rep.not_checkable == []
+    assert sorted(Path(c).name for c in rep.checked) == ["coverage.csv", "grid.csv", "summary.txt", "twins.csv"]
+
+
+@pytest.mark.parametrize("name,old,new", [("grid.csv", "F01,F01,supashield,none", "F01,F01,supashield,caught"),
+                                          ("coverage.csv", "fixed,supashield,ok,0,80", "fixed,supashield,ok,0,8"),
+                                          ("summary.txt", "missed 7", "missed 8")])
+def test_edited_baseline_table_is_drift(tmp_path, name, old, new):
+    folder = _baselines_folder(tmp_path)
+    text = (folder / name).read_text(encoding="utf-8")
+    assert old in text
+    (folder / name).write_text(text.replace(old, new), encoding="utf-8")
+    rep = V.Report()
+    V.check_baselines(folder, rep)
+    assert rep.drift and all(name in d for d in rep.drift)
+
+
+def test_baseline_header_moved_into_the_rows_is_drift(tmp_path):
+    folder = _baselines_folder(tmp_path)
+    head, *rows = (folder / "grid.csv").read_text(encoding="utf-8").splitlines()
+    (folder / "grid.csv").write_text("\n".join([*rows, head]) + "\n", encoding="utf-8")
+    rep = V.Report()
+    V.check_baselines(folder, rep)
+    assert any("grid.csv" in d for d in rep.drift)
+
+
+def test_deleted_grid_csv_is_drift(tmp_path):
+    import shutil
+    shutil.copytree(V.ROOT / "results" / "legacy-v0.1", tmp_path / "results" / "legacy-v0.1")
+    folder = _baselines_folder(tmp_path / "results" / "x")
+    (folder / "grid.csv").unlink()
+    assert any(d.endswith("grid.csv missing") for d in V.check_all(tmp_path).drift)
+
+
+def test_baseline_tables_without_all_raw_runs_are_not_checkable(tmp_path):
+    folder = _baselines_folder(tmp_path)
+    (folder / "raw" / "F01.json").unlink()
+    rep = V.Report()
+    V.check_baselines(folder, rep)
+    assert rep.checked == [] and all("F01" in n for n in rep.not_checkable) and len(rep.not_checkable) == 4
+
+
+def test_frozen_v01_files_must_exist_unchanged(tmp_path):
+    import shutil
+    legacy = tmp_path / "legacy-v0.1"
+    shutil.copytree(V.ROOT / "results" / "legacy-v0.1", legacy)
+    rep = V.Report()
+    V.check_legacy(legacy, rep)
+    assert rep.drift == [] and len(rep.checked) == 5
+    (legacy / "leaky.md").unlink()
+    (legacy / "fixed.md").write_text("changed", encoding="utf-8")
+    rep = V.Report()
+    V.check_legacy(legacy, rep)
+    assert sorted(d.split("legacy-v0.1/")[1].split(" ")[0].rstrip(":") for d in rep.drift) == ["fixed.md", "leaky.md"]
+
+
+def test_file_added_to_frozen_v01_is_drift(tmp_path):
+    import shutil
+    legacy = tmp_path / "legacy-v0.1"
+    shutil.copytree(V.ROOT / "results" / "legacy-v0.1", legacy)
+    (legacy / "extra.md").write_text("new", encoding="utf-8")
+    rep = V.Report()
+    V.check_legacy(legacy, rep)
+    assert any("extra.md" in d for d in rep.drift)
+
+
+def test_csv_selector_value_may_contain_spaces(tmp_path):
+    (tmp_path / "t.csv").write_text("tool,check,n\nsplint,auth rls initplan,3\nsplint,auth,4\n", encoding="utf-8")
+    assert V.resolve(tmp_path, "t.csv", "check=auth rls initplan tool=splint", "n") == "3"
+
+
+def test_csv_placeholder_with_an_unknown_column_is_an_error(tmp_path):
+    root = _root(tmp_path)
+    with pytest.raises(ValueError, match="no column 'nope'"):
+        V.resolve(root, "results/r/recall.csv", "tenant=small", "nope")
+
+
+def test_malformed_json_behind_a_placeholder_exits_4(tmp_path, monkeypatch, capsys):
+    root = _bare_root(tmp_path)
+    (root / "results" / "bad.json").write_text("{", encoding="utf-8")
+    (root / "docs").mkdir()
+    (root / "docs" / "w.src.md").write_text("{{results/bad.json | v | | s}}", encoding="utf-8")
+    monkeypatch.setattr(V, "ROOT", root)
+    with pytest.raises(SystemExit) as e:
+        V.main(["render"])
+    assert e.value.code == 4 and "cannot check" in capsys.readouterr().err

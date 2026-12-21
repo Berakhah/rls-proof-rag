@@ -138,6 +138,10 @@ def test_run_on_a_small_bench(tmp_path):
         assert label in r["explain"] and (out / "explain" / f"{label}.txt").exists()
         assert r["for_tenant_short"][label]["queries"] == 5
     assert {c["index_used"] for c in r["cells"] if c["setting"] in R.PARTIAL} <= {"yes", "no"}
+    for c in r["cells"]:
+        if c["setting"] in R.PARTIAL:
+            plan = (out / "explain" / f"{c['tenant']}-{c['setting']}.txt").read_text(encoding="utf-8")
+            assert c["index_used"] == ("yes" if R.partial_index_used(plan, c["tenant"]) else "no")
     assert any(c["tenant"] == "all" and c["setting"] == "unfiltered" for c in r["cells"])
     assert isinstance(r["gate_failures"], list)
     assert R.read_csv(out / "recall.csv") == r["cells"]

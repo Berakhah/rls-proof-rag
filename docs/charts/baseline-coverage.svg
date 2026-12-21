@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="540" height="482" viewBox="0 0 540 482" role="img" font-family="system-ui, sans-serif" font-size="12" fill="#191919">
 <title>Baseline tools per planted flaw</title>
-<desc>One square per flaw form and tool. Blue: the tool caught it. White with outline: the tool ran and found nothing. Light grey: the check does not apply to the tool. Mid grey: the flaw is out of the tool&#x27;s reach.</desc>
+<desc>One square per flaw form and tool. Blue: the tool caught it. White with outline: the tool ran and found nothing. Light grey: the check does not apply to the tool. Hatched: the flaw is out of the tool&#x27;s reach.</desc>
 <!-- source: results/2026-12-16-e9fd7ff/baselines/grid.csv -->
 <rect width="540" height="482" fill="#ffffff"/>
+<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#ffffff"/><rect width="2" height="5" fill="#666666"/></pattern></defs>
 <text x="109.0" y="30" text-anchor="middle">rlsgrid</text>
 <text x="199.0" y="30" text-anchor="middle">splinter</text>
 <text x="289.0" y="30" text-anchor="middle">supashield</text>
@@ -51,15 +52,15 @@
 <rect class="mark" x="190" y="414" width="18" height="18" fill="#ffffff" stroke="#666666"><title>X04 / splinter: none</title></rect>
 <rect class="mark" x="280" y="414" width="18" height="18" fill="#257de0" stroke="#666666"><title>X04 / supashield: caught</title></rect>
 <rect class="mark" x="100" y="414" width="18" height="18" fill="#e7e7e7" stroke="#666666"><title>X04 / rlsgrid: inapplicable</title></rect>
-<rect class="mark" x="190" y="106" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F04 / splinter: out-of-reach</title></rect>
-<rect class="mark" x="280" y="106" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F04 / supashield: out-of-reach</title></rect>
-<rect class="mark" x="100" y="106" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F04 / rlsgrid: out-of-reach</title></rect>
-<rect class="mark" x="190" y="128" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F05 / splinter: out-of-reach</title></rect>
-<rect class="mark" x="280" y="128" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F05 / supashield: out-of-reach</title></rect>
-<rect class="mark" x="100" y="128" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F05 / rlsgrid: out-of-reach</title></rect>
-<rect class="mark" x="190" y="304" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F11 / splinter: out-of-reach</title></rect>
-<rect class="mark" x="280" y="304" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F11 / supashield: out-of-reach</title></rect>
-<rect class="mark" x="100" y="304" width="18" height="18" fill="#9c9c9c" stroke="#666666"><title>F11 / rlsgrid: out-of-reach</title></rect>
+<rect class="mark" x="190" y="106" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F04 / splinter: out-of-reach</title></rect>
+<rect class="mark" x="280" y="106" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F04 / supashield: out-of-reach</title></rect>
+<rect class="mark" x="100" y="106" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F04 / rlsgrid: out-of-reach</title></rect>
+<rect class="mark" x="190" y="128" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F05 / splinter: out-of-reach</title></rect>
+<rect class="mark" x="280" y="128" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F05 / supashield: out-of-reach</title></rect>
+<rect class="mark" x="100" y="128" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F05 / rlsgrid: out-of-reach</title></rect>
+<rect class="mark" x="190" y="304" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F11 / splinter: out-of-reach</title></rect>
+<rect class="mark" x="280" y="304" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F11 / supashield: out-of-reach</title></rect>
+<rect class="mark" x="100" y="304" width="18" height="18" fill="url(#hatch)" stroke="#666666"><title>F11 / rlsgrid: out-of-reach</title></rect>
 <text x="92" y="54" text-anchor="end">F01</text>
 <text x="92" y="76" text-anchor="end">F02</text>
 <text x="92" y="98" text-anchor="end">F03</text>
@@ -84,6 +85,6 @@
 <text x="158" y="463">none</text>
 <rect class="key" x="270" y="452" width="12" height="12" fill="#e7e7e7" stroke="#666666"/>
 <text x="288" y="463">inapplicable</text>
-<rect class="key" x="400" y="452" width="12" height="12" fill="#9c9c9c" stroke="#666666"/>
+<rect class="key" x="400" y="452" width="12" height="12" fill="url(#hatch)" stroke="#666666"/>
 <text x="418" y="463">out-of-reach</text>
 </svg>

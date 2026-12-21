@@ -88,6 +88,12 @@ def summarize(rows: list[dict[str, Any]], tenant_rows: dict[str, int],
     return cells
 
 
+def partial_index_used(plan: str, tenant: str) -> bool:
+    """Whether the plan uses this tenant's own partial index (tenant is the label, e.g. "tiny")."""
+    tid = next(t for t, (label, _) in BENCH_TENANTS.items() if label == tenant)
+    return re.search(rf"\bbench_partial_{tid}\b", plan) is not None
+
+
 def recall_gate(cells: list[dict[str, Any]]) -> list[str]:
     """Tenants whose shipped-setting cell has a lower Wilson bound for full recall below 0.90."""
     gated = [c for c in cells if c["gated"] == "yes"]
@@ -273,7 +279,8 @@ def run(out_dir: Path, dbname: str = "rlsp_bench", n_rows: int = 40_000, n_queri
                                             ("partial_literal", _literal_sql(t), _literal_sql(t))):
                 add(label, setting, _cell(conn, t, sql, one, PARTIAL_SETTINGS, passes), truth[t])
                 plan = "\n".join(_one(conn, t, "explain " + explained, one[0], PARTIAL_SETTINGS)[0])
-                index_used[(label, setting)] = f"bench_partial_{t}" in plan
+                (out_dir / "explain" / f"{label}-{setting}.txt").write_text(plan + "\n", encoding="utf-8")
+                index_used[(label, setting)] = partial_index_used(plan, label)
 
     cells = summarize(rows, tenant_rows, index_used, SEEDS["bootstrap"], RESAMPLES)
     with (out_dir / "recall.jsonl").open("w", encoding="utf-8") as f:

@@ -12,7 +12,9 @@ BAR, MUTED, GATE = "#257de0", "#666666", "#dc3c3d"
 GRID, AXIS, INK = "#e7e7e7", "#c2c2c2", "#191919"
 # One entry per grid.csv cell value. "none" stays unfilled; the others differ in fill and stay readable
 # in the legend and per-mark <title>.
-CELL_FILL = {"caught": BAR, "none": "#ffffff", "inapplicable": GRID, "out-of-reach": "#9c9c9c"}
+CELL_FILL = {"caught": BAR, "none": "#ffffff", "inapplicable": GRID, "out-of-reach": "url(#hatch)"}
+HATCH = ('<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+         f'<rect width="5" height="5" fill="#ffffff"/><rect width="2" height="5" fill="{MUTED}"/></pattern></defs>')
 
 
 def _svg(w: int, h: int, title: str, desc: str, source: str, body: list[str]) -> str:
@@ -41,7 +43,9 @@ def recall_chart(cells: list[dict[str, Any]], source: str) -> str:
             (f'<rect class="bar" x="{left}" y="{y}" width="{_x(c["full_rate"], left, width) - left:.1f}" '
             f'height="{bar_h}" fill="{BAR}"/>'),
             (f'<line class="ci" x1="{_x(c["full_lo"], left, width):.1f}" x2="{_x(c["full_hi"], left, width):.1f}" '
-            f'y1="{mid}" y2="{mid}" stroke="{MUTED}" stroke-width="2"/>')]
+            f'y1="{mid}" y2="{mid}" stroke="{INK}" stroke-width="2"/>')]
+        body += [(f'<line class="cap" x1="{_x(c[end], left, width):.1f}" x2="{_x(c[end], left, width):.1f}" '
+                  f'y1="{mid - 4}" y2="{mid + 4}" stroke="{INK}" stroke-width="2"/>') for end in ("full_lo", "full_hi")]
     gx = _x(GATE_FLOOR, left, width)
     body += [f'<line x1="{left}" x2="{left}" y1="{top - 6}" y2="{h - 24}" stroke="{AXIS}"/>',
              (f'<line class="gate" x1="{gx:.1f}" x2="{gx:.1f}" y1="{top - 6}" y2="{h - 24}" stroke="{GATE}" '
@@ -59,7 +63,8 @@ def coverage_chart(rows: list[dict[str, str]], source: str) -> str:
     forms = sorted({r["form"] for r in rows})
     tools = sorted({r["tool"] for r in rows})
     left, top, size, step = 100, 40, 18, 90
-    body = [f'<text x="{left + j * step + size / 2}" y="{top - 10}" text-anchor="middle">{escape(t)}</text>'
+    body = [HATCH]
+    body += [f'<text x="{left + j * step + size / 2}" y="{top - 10}" text-anchor="middle">{escape(t)}</text>'
             for j, t in enumerate(tools)]
     for r in rows:
         i, j = forms.index(r["form"]), tools.index(r["tool"])
@@ -76,5 +81,5 @@ def coverage_chart(rows: list[dict[str, str]], source: str) -> str:
     w = max(left + len(tools) * step, 10 + len(CELL_FILL) * 130) + 10
     return _svg(w, ly + 30, "Baseline tools per planted flaw",
                 "One square per flaw form and tool. Blue: the tool caught it. White with outline: the tool ran "
-                "and found nothing. Light grey: the check does not apply to the tool. Mid grey: the flaw is "
+                "and found nothing. Light grey: the check does not apply to the tool. Hatched: the flaw is "
                 "out of the tool's reach.", source, body)
