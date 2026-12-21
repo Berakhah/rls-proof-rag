@@ -66,7 +66,8 @@ def write_csv(path: Path, header: list[str], rows: list[tuple[object, ...]]) -> 
         w.writerows(rows)
 
 
-def report(out: Path, runs: dict[str, dict[str, ToolResult]]) -> int:
+def tables(runs: dict[str, dict[str, ToolResult]]) -> tuple[dict[str, tuple[list[str], list[tuple[object, ...]]]], str, bool]:
+    """The CSV tables (header, rows), the verdict and whether it is blocked. Also used by make verify-results."""
     mapping = json.loads((HERE / "mapping.json").read_text(encoding="utf-8"))
     base = runs["fixed"]
     cells: dict[tuple[str, str, str], str] = {}
@@ -79,18 +80,26 @@ def report(out: Path, runs: dict[str, dict[str, ToolResult]]) -> int:
                                                         runs[form.id][tool], twin[tool])
     rows: list[tuple[object, ...]] = [(*k, v) for k, v in cells.items()]
     rows += [(f["id"], f["id"], tool, "out-of-reach") for f in M.flaws() if f["layer"] != "db" for tool in TOOLS]
-    write_csv(out / "grid.csv", ["flaw", "form", "tool", "cell"], rows)
-    write_csv(out / "twins.csv", ["twin", "tool", "check_id", "object"],
-              [(name, *f.key) for name, results in runs.items() if name.endswith("-twin")
-               for tool in TOOLS for f in grid.new_findings(results[tool], base[tool])])
-    write_csv(out / "coverage.csv", ["run", "tool", "status", "probed", "skipped"],
-              [(n, t, r.status, r.probed, r.skipped) for n, rs in runs.items() for t, r in rs.items()])
+    csvs: dict[str, tuple[list[str], list[tuple[object, ...]]]] = {
+        "grid.csv": (["flaw", "form", "tool", "cell"], rows),
+        "twins.csv": (["twin", "tool", "check_id", "object"],
+                      [(name, *f.key) for name, results in runs.items() if name.endswith("-twin")
+                       for tool in TOOLS for f in grid.new_findings(results[tool], base[tool])]),
+        "coverage.csv": (["run", "tool", "status", "probed", "skipped"],
+                         [(n, t, r.status, r.probed, r.skipped) for n, rs in runs.items() for t, r in rs.items()])}
     misses, blocked = grid.missed(cells)
     total = len({k[0] for k in cells})
     verdict = "BLOCKED: error cells, no kill-point call" if blocked else f"missed {len(misses)} of {total}: {misses}"
     if not blocked:
         unt = grid.untested(cells, mapping)
         verdict += f"\n  tested and missed: {[m for m in misses if m not in unt]}\n  not tested by some tool: {unt}"
+    return csvs, verdict, blocked
+
+
+def report(out: Path, runs: dict[str, dict[str, ToolResult]]) -> int:
+    csvs, verdict, blocked = tables(runs)
+    for name, (header, rows) in csvs.items():
+        write_csv(out / name, header, rows)
     (out / "summary.txt").write_text(verdict + "\n", encoding="utf-8")
     print(f"{verdict}\nwrote {out / 'grid.csv'}")
     return EXIT_INVALID if blocked else EXIT_CLEAN

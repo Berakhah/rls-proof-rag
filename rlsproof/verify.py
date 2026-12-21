@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -21,8 +22,8 @@ from typing import Any
 
 from rlsproof import recall_agree
 from rlsproof.probes import bound
-from rlsproof.recall import read_csv, summarize
-from rlsproof.run import _pct
+from rlsproof.recall import PARTIAL, partial_index_used, read_csv, summarize
+from rlsproof.run import bound_columns
 
 ROOT = Path(__file__).resolve().parent.parent
 TOL = 1e-12   # same functions, same seed: anything above float noise is drift
@@ -60,7 +61,9 @@ def _keyed(name: str, rows: list[dict[str, Any]], key: Any, rep: Report) -> dict
 
 
 def check_recall(folder: Path, rep: Report) -> None:
-    """recall.csv against summarize(recall.jsonl). rows and index_used are run metadata, read from the csv."""
+    """recall.csv against summarize(recall.jsonl). rows is run metadata, read from the csv.
+
+    index_used comes from the saved plans; runs before 2026-12-19 did not save them."""
     csv_path = folder / "recall.csv"
     raw = folder / "recall.jsonl"
     if not csv_path.exists():
@@ -83,6 +86,15 @@ def check_recall(folder: Path, rep: Report) -> None:
     committed = _keyed(name, cells, lambda c: (c["tenant"], c["setting"]), rep)
     tenant_rows = {t: int(c["rows"]) for (t, _), c in committed.items()}
     index_used = {k: c["index_used"] == "yes" for k, c in committed.items()}
+    unsaved = []
+    for t, s in sorted(k for k in committed if k[1] in PARTIAL):
+        plan = folder / "explain" / f"{t}-{s}.txt"
+        if plan.exists():
+            index_used[(t, s)] = partial_index_used(plan.read_text(encoding="utf-8"), t)
+        else:
+            unsaved.append(f"{t}/{s}")
+    if unsaved:
+        rep.not_checkable.append(f"{name}: index_used has no saved plan for {', '.join(unsaved)}")
     fresh = {(c["tenant"], c["setting"]): c for c in
              summarize(rows, tenant_rows, index_used, int(env["bootstrap_seed"]), int(env["bootstrap_resamples"]),
                        gated=env.get("gated_setting", "iterative"))}   # runs before 2026-12-18 gated iterative
@@ -116,6 +128,10 @@ def check_bound(json_path: Path, rep: Report) -> None:
     report = json.loads(json_path.read_text(encoding="utf-8"))
     bound_info = report.get("leak_bound") or {}
     per_cell = bound_info.get("per_cell")
+    older = bound_info.get("per_path") or {}
+    per_path = per_cell is None and bool(older) and all("n" in v for v in older.values())
+    if per_path:     # 2026-12-15 to 16: one cell per path, no transport, state or sent
+        per_cell = older
     if per_cell is None:
         why = " (older format: leak_bound.per_path)" if "per_path" in bound_info else ""
         rep.not_checkable.append(f"{name}: no leak_bound.per_cell{why}")
@@ -124,15 +140,19 @@ def check_bound(json_path: Path, rep: Report) -> None:
         rep.not_checkable.append(f"{name}: leak_bound.per_cell is empty")
         return
     md_path = json_path.with_suffix(".md")
+
+    def split(key: str) -> tuple[str, str | None]:
+        path, _, transport = key.rpartition("@")
+        return (key, None) if per_path else (path, transport)
+
     if md_path.exists():
         rows = _keyed(md_name, _md_table(md_path.read_text(encoding="utf-8"), "95% upper bound"),
                       lambda r: (r.get("path"), r.get("transport")), rep)
-        for path, transport in sorted(rows.keys() - {tuple(k.rsplit("@", 1)) for k in per_cell}, key=str):
+        for path, transport in sorted(rows.keys() - {split(k) for k in per_cell}, key=str):
             rep.drift.append(f"{md_name}: table row {path}@{transport} not in leak_bound.per_cell")
     else:
         rep.drift.append(f"{md_name} missing")
     for key, v in per_cell.items():
-        path, transport = key.rsplit("@", 1)
         n, leak = v["n"], v["leak"]
         if n != v["clean"] + leak:
             rep.drift.append(f"{name}: {key} n {n} != clean {v['clean']} + leak {leak}")
@@ -141,12 +161,14 @@ def check_bound(json_path: Path, rep: Report) -> None:
             rep.drift.append(f"{name}: {key} upper_95 {v['upper_95']!r} != recomputed {want!r}")
         if not md_path.exists():
             continue
-        row = rows.get((path, transport))
+        row = rows.get(split(key))
         if row is None:
             rep.drift.append(f"{md_name}: no table row for {key}")
             continue
-        shown = "n/a" if want is None else _pct(want)
-        for col, val in (("N", str(n)), ("leaks", str(leak)), ("95% upper bound", shown)):
+        shown = bound_columns({"state": None, "sent": None, **v, "upper_95": want})
+        for col, val in shown.items():
+            if per_path and col in ("state", "sent", "clean"):
+                continue     # not columns of the older table
             if row.get(col) != val:
                 rep.drift.append(f"{md_name}: {key} {col} {row.get(col)!r} != {val!r}")
     rep.checked.append(name)
@@ -224,6 +246,61 @@ def _check_compare(tol_path: Path, builds: int, rep: Report, root: Path) -> None
     rep.checked.append(_rel(out))
 
 
+def check_baselines(folder: Path, rep: Report) -> None:
+    """grid, twins, coverage and the verdict against the raw findings, with today's manifest and mapping."""
+    from baselines.common import Finding, ToolResult
+    from baselines.run import tables
+    from leakyrag import manifest
+    names = ("grid.csv", "twins.csv", "coverage.csv", "summary.txt")
+    expected = ["fixed", *(k for k, f in manifest.forms().items() if f.sql is not None)]
+    missing = [n for n in expected if not (folder / "raw" / f"{n}.json").exists()]
+    if missing:
+        rep.not_checkable += [f"{_rel(folder / n)}: raw runs missing: {', '.join(missing)}"
+                              for n in names if (folder / n).exists()]
+        return
+    runs = {}
+    for run in expected:
+        raw = json.loads((folder / "raw" / f"{run}.json").read_text(encoding="utf-8"))
+        runs[run] = {t: ToolResult(**{**r, "findings": [Finding(**f) for f in r["findings"]]}) for t, r in raw.items()}
+    csvs, verdict, _ = tables(runs)
+    want = {n: (header, sorted([str(x) for x in r] for r in rows)) for n, (header, rows) in csvs.items()}
+    for n in names:
+        path = folder / n
+        if not path.exists():
+            rep.drift.append(f"{_rel(path)} missing")
+            continue
+        if n == "summary.txt":
+            same = path.read_text(encoding="utf-8") == verdict + "\n"
+        else:
+            with path.open(newline="", encoding="utf-8") as fh:
+                head, *body = csv.reader(fh)
+                same = (head, sorted(body)) == want[n]     # header in place; row order is not part of the table
+        if not same:
+            rep.drift.append(f"{_rel(path)}: differs from the tables recomputed from raw/")
+        rep.checked.append(_rel(path))
+
+
+# sha256 with LF line endings. The folder is frozen, so any change is drift.
+LEGACY = {"README.md": "e54750ab384eb95709c1e358c63c5022ef1cc0ca80057cf88079423aa783b6bf",
+          "fixed.json": "1bbcdd3d472439586923fa1972912138dc1069910a617648287c327bfaee90cc",
+          "fixed.md": "d1a37eed19f0a31d7ca516c4875d22c6e820667867ab582a6a3942d603d460b1",
+          "leaky.json": "8b876f646d300937ee364d5fadbeda60c50ab6b2eed23522d1f22857549ac42c",
+          "leaky.md": "c5224b74c814d9abf7f3b50b8a2248a3c92a71973c468919bdb226b0ff6f5c0a"}
+
+
+def check_legacy(folder: Path, rep: Report) -> None:
+    for extra in sorted({p.name for p in folder.iterdir()} - LEGACY.keys() if folder.is_dir() else ()):
+        rep.drift.append(f"{_rel(folder / extra)}: file added to the frozen v0.1 folder")
+    for name, sha in LEGACY.items():
+        path = folder / name
+        if not path.exists():
+            rep.drift.append(f"{_rel(path)} missing")
+            continue
+        if hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != sha:
+            rep.drift.append(f"{_rel(path)}: frozen v0.1 file has changed")
+        rep.checked.append(_rel(path))
+
+
 # [a](url), [a](<url>), either with a "title", and the definition line of a reference link: [a]: url
 LINK = re.compile(r"(?:\]\(|^ {0,3}\[[^\]]+\]:)[ \t]*(?:<([^>\n]*results/[^>\n]*)>|([^)\s<]*results/[^)\s]*))", re.MULTILINE)
 
@@ -244,7 +321,7 @@ PLACEHOLDER = re.compile(r"\{\{(.+?)\}\}")
 def resolve(root: Path, path: str, selector: str, column: str) -> Any:
     src = root / path
     if src.suffix == ".csv":
-        want = dict(part.split("=", 1) for part in selector.split())
+        want = dict(part.split("=", 1) for part in re.split(r"\s+(?=\w+=)", selector) if part)   # values may hold spaces
         with src.open(newline="", encoding="utf-8") as fh:
             rows = [r for r in csv.DictReader(fh) if all(r.get(k) == v for k, v in want.items())]
         if len(rows) != 1:
@@ -367,6 +444,9 @@ def check_all(root: Path = ROOT) -> Report:
             check_tolerance(folder / "tolerance.csv", rep, root)
         else:
             _skip_agreement(folder, "no tolerance.csv", rep)
+        if any((folder / n).exists() for n in ("grid.csv", "twins.csv", "coverage.csv", "summary.txt")):
+            check_baselines(folder, rep)
+    check_legacy(results / "legacy-v0.1", rep)
     check_links(results / "legacy-v0.1" / "README.md", rep)
     for d in _docs(root):
         check_links(d, rep)
