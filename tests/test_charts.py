@@ -48,3 +48,16 @@ def test_unknown_cell_state_raises():
     import pytest
     with pytest.raises(KeyError):
         C.coverage_chart([{"form": "F01", "tool": "x", "cell": "error"}], "s")
+
+
+def test_whiskers_have_end_caps_and_use_the_text_ink():
+    root = ET.fromstring(C.recall_chart([_cell("tiny", "iterative", 0.7, 0.63, 0.76)], "s"))
+    assert root.find(f".//{NS}line[@class='ci']").get("stroke") == C.INK
+    caps = root.findall(f".//{NS}line[@class='cap']")
+    assert len(caps) == 2 and all(c.get("x1") == c.get("x2") and c.get("y1") != c.get("y2") for c in caps)
+
+
+def test_out_of_reach_is_hatched_not_another_grey():
+    root = ET.fromstring(C.coverage_chart([{"form": "F04", "tool": "x", "cell": "out-of-reach"}], "s"))
+    assert root.find(f".//{NS}rect[@class='mark']").get("fill") == "url(#hatch)"
+    assert root.find(f".//{NS}pattern[@id='hatch']") is not None

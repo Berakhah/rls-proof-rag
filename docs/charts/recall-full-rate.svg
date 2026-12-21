@@ -5,58 +5,94 @@
 <rect width="590" height="410" fill="#ffffff"/>
 <text x="194" y="31" text-anchor="end">large / ef200</text>
 <rect class="bar" x="200" y="20" width="360.0" height="14" fill="#257de0"/>
-<line class="ci" x1="553.2" x2="560.0" y1="27.0" y2="27.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="553.2" x2="560.0" y1="27.0" y2="27.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="553.2" x2="553.2" y1="23.0" y2="31.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="560.0" x2="560.0" y1="23.0" y2="31.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="51" text-anchor="end">large / ef40</text>
 <rect class="bar" x="200" y="40" width="192.6" height="14" fill="#257de0"/>
-<line class="ci" x1="367.7" x2="417.0" y1="47.0" y2="47.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="367.7" x2="417.0" y1="47.0" y2="47.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="367.7" x2="367.7" y1="43.0" y2="51.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="417.0" x2="417.0" y1="43.0" y2="51.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="71" text-anchor="end">large / iterative</text>
 <rect class="bar" x="200" y="60" width="358.2" height="14" fill="#257de0"/>
-<line class="ci" x1="550.0" x2="559.7" y1="67.0" y2="67.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="550.0" x2="559.7" y1="67.0" y2="67.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="550.0" x2="550.0" y1="63.0" y2="71.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="559.7" x2="559.7" y1="63.0" y2="71.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="91" text-anchor="end">large / partial_literal</text>
 <rect class="bar" x="200" y="80" width="352.8" height="14" fill="#257de0"/>
-<line class="ci" x1="541.9" x2="557.2" y1="87.0" y2="87.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="541.9" x2="557.2" y1="87.0" y2="87.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="541.9" x2="541.9" y1="83.0" y2="91.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="557.2" x2="557.2" y1="83.0" y2="91.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="111" text-anchor="end">large / partial_rls</text>
 <rect class="bar" x="200" y="100" width="192.6" height="14" fill="#257de0"/>
-<line class="ci" x1="367.7" x2="417.0" y1="107.0" y2="107.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="367.7" x2="417.0" y1="107.0" y2="107.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="367.7" x2="367.7" y1="103.0" y2="111.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="417.0" x2="417.0" y1="103.0" y2="111.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="131" text-anchor="end">large / shipped</text>
 <rect class="bar" x="200" y="120" width="360.0" height="14" fill="#257de0"/>
-<line class="ci" x1="553.2" x2="560.0" y1="127.0" y2="127.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="553.2" x2="560.0" y1="127.0" y2="127.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="553.2" x2="553.2" y1="123.0" y2="131.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="560.0" x2="560.0" y1="123.0" y2="131.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="151" text-anchor="end">small / ef200</text>
 <rect class="bar" x="200" y="140" width="25.2" height="14" fill="#257de0"/>
-<line class="ci" x1="215.2" x2="241.1" y1="147.0" y2="147.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="215.2" x2="241.1" y1="147.0" y2="147.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="215.2" x2="215.2" y1="143.0" y2="151.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="241.1" x2="241.1" y1="143.0" y2="151.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="171" text-anchor="end">small / ef40</text>
 <rect class="bar" x="200" y="160" width="0.0" height="14" fill="#257de0"/>
-<line class="ci" x1="200.0" x2="206.8" y1="167.0" y2="167.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="200.0" x2="206.8" y1="167.0" y2="167.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="200.0" x2="200.0" y1="163.0" y2="171.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="206.8" x2="206.8" y1="163.0" y2="171.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="191" text-anchor="end">small / iterative</text>
 <rect class="bar" x="200" y="180" width="354.6" height="14" fill="#257de0"/>
-<line class="ci" x1="544.5" x2="558.2" y1="187.0" y2="187.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="544.5" x2="558.2" y1="187.0" y2="187.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="544.5" x2="544.5" y1="183.0" y2="191.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="558.2" x2="558.2" y1="183.0" y2="191.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="211" text-anchor="end">small / partial_literal</text>
 <rect class="bar" x="200" y="200" width="360.0" height="14" fill="#257de0"/>
-<line class="ci" x1="553.2" x2="560.0" y1="207.0" y2="207.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="553.2" x2="560.0" y1="207.0" y2="207.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="553.2" x2="553.2" y1="203.0" y2="211.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="560.0" x2="560.0" y1="203.0" y2="211.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="231" text-anchor="end">small / partial_rls</text>
 <rect class="bar" x="200" y="220" width="0.0" height="14" fill="#257de0"/>
-<line class="ci" x1="200.0" x2="206.8" y1="227.0" y2="227.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="200.0" x2="206.8" y1="227.0" y2="227.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="200.0" x2="200.0" y1="223.0" y2="231.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="206.8" x2="206.8" y1="223.0" y2="231.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="251" text-anchor="end">small / shipped</text>
 <rect class="bar" x="200" y="240" width="360.0" height="14" fill="#257de0"/>
-<line class="ci" x1="553.2" x2="560.0" y1="247.0" y2="247.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="553.2" x2="560.0" y1="247.0" y2="247.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="553.2" x2="553.2" y1="243.0" y2="251.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="560.0" x2="560.0" y1="243.0" y2="251.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="271" text-anchor="end">tiny / ef200</text>
 <rect class="bar" x="200" y="260" width="0.0" height="14" fill="#257de0"/>
-<line class="ci" x1="200.0" x2="206.8" y1="267.0" y2="267.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="200.0" x2="206.8" y1="267.0" y2="267.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="200.0" x2="200.0" y1="263.0" y2="271.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="206.8" x2="206.8" y1="263.0" y2="271.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="291" text-anchor="end">tiny / ef40</text>
 <rect class="bar" x="200" y="280" width="0.0" height="14" fill="#257de0"/>
-<line class="ci" x1="200.0" x2="206.8" y1="287.0" y2="287.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="200.0" x2="206.8" y1="287.0" y2="287.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="200.0" x2="200.0" y1="283.0" y2="291.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="206.8" x2="206.8" y1="283.0" y2="291.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="311" text-anchor="end">tiny / iterative</text>
 <rect class="bar" x="200" y="300" width="329.4" height="14" fill="#257de0"/>
-<line class="ci" x1="512.5" x2="540.7" y1="307.0" y2="307.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="512.5" x2="540.7" y1="307.0" y2="307.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="512.5" x2="512.5" y1="303.0" y2="311.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="540.7" x2="540.7" y1="303.0" y2="311.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="331" text-anchor="end">tiny / partial_literal</text>
 <rect class="bar" x="200" y="320" width="360.0" height="14" fill="#257de0"/>
-<line class="ci" x1="553.2" x2="560.0" y1="327.0" y2="327.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="553.2" x2="560.0" y1="327.0" y2="327.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="553.2" x2="553.2" y1="323.0" y2="331.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="560.0" x2="560.0" y1="323.0" y2="331.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="351" text-anchor="end">tiny / partial_rls</text>
 <rect class="bar" x="200" y="340" width="0.0" height="14" fill="#257de0"/>
-<line class="ci" x1="200.0" x2="206.8" y1="347.0" y2="347.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="200.0" x2="206.8" y1="347.0" y2="347.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="200.0" x2="200.0" y1="343.0" y2="351.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="206.8" x2="206.8" y1="343.0" y2="351.0" stroke="#191919" stroke-width="2"/>
 <text x="194" y="371" text-anchor="end">tiny / shipped</text>
 <rect class="bar" x="200" y="360" width="360.0" height="14" fill="#257de0"/>
-<line class="ci" x1="553.2" x2="560.0" y1="367.0" y2="367.0" stroke="#666666" stroke-width="2"/>
+<line class="ci" x1="553.2" x2="560.0" y1="367.0" y2="367.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="553.2" x2="553.2" y1="363.0" y2="371.0" stroke="#191919" stroke-width="2"/>
+<line class="cap" x1="560.0" x2="560.0" y1="363.0" y2="371.0" stroke="#191919" stroke-width="2"/>
 <line x1="200" x2="200" y1="14" y2="386" stroke="#c2c2c2"/>
 <line class="gate" x1="524.0" x2="524.0" y1="14" y2="386" stroke="#dc3c3d" stroke-dasharray="4 3"/>
 <text x="524.0" y="400" text-anchor="middle">gate 0.90</text>
