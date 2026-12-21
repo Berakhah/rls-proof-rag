@@ -15,12 +15,12 @@ A "0 leaks" result is a bound for one probe set. It is not proof that no leak ex
 
 - **Mostly plain Postgres with a Supabase shim.** `db/00_supabase_shim.sql` fakes the roles (`anon`, `authenticated`, `service_role`) and `auth.uid()` / `auth.jwt()` the way PostgREST sets them. The verifier calls SQL the way PostgREST would. It is not PostgREST itself.
 - **The fixed schema is also tested with pgTAP** on the Supabase CLI stack (`make pgtap`).
-- **A real Supabase stack runs only in `make leakyrag-stack`.** There, the five retrieval paths are probed over PostgREST and Supavisor, and F04 and F05 run too. Pooler setup: transaction mode, default_pool_size 0; session mode, default_pool_size 2 (both from [env.json](../results/2026-12-16-a6031fc/stack/env.json)). Larger pools were not tested.
+- **A real Supabase stack runs only in `make leakyrag-stack`.** There, the five retrieval paths are probed over PostgREST and Supavisor, and F04 and F05 run too. Pooler setup: transaction mode, default_pool_size 0; session mode, default_pool_size 2 (both from [env.json](../results/2026-12-18-ad4a82e/stack/env.json)). Larger pools were not tested.
 - **Some paths run over direct SQL only.** These are `context`, `owner_role` and `pooled_session`. F03, F05 and F11 list `sql` as their only transport in `leakyrag/manifest.json`.
 - **The `server` identity's context probe checks `match_sections` row IDs only.** It does not read the assembled LLM context for that identity. See its row in [fixed.md](../results/2026-12-18-ad4a82e/fixed.md).
-- **pgvector version** in the stack run: [0.8.2](../results/2026-12-16-a6031fc/stack/env.json). The plain-Postgres probes and all recall builds ran on pgvector [1.0.0](../results/2026-12-18-ad4a82e/env.json). Behavior of iterative scans depends on it.
+- **pgvector version** in the stack run: [0.8.2](../results/2026-12-18-ad4a82e/stack/env.json). The plain-Postgres probes and all recall builds ran on pgvector [1.0.0](../results/2026-12-18-ad4a82e/env.json). Behavior of iterative scans depends on it.
 - **The demo API picks the user from an `X-Demo-User` header.** A real deployment verifies a Supabase JWT.
-- **F05 was tested through Supavisor only with one server connection** (`default_pool_size` 0). Larger pools were not tested. See [stack.md](../results/2026-12-16-a6031fc/stack/stack.md).
+- **F05 was tested through Supavisor only with one server connection** (`default_pool_size` 0). Larger pools were not tested. See [stack.md](../results/2026-12-18-ad4a82e/stack/stack.md).
 - **Together, the three baselines (Splinter, SupaShield, rlsgrid) did not catch some of the 13 database-layer flaws.** A flaw counts as missed when no tool flags it for its mechanism. Most misses are "not tested": a check for that behavior did not run. That is not the same as "cannot detect". rlsgrid was "inapplicable" on this schema, which is not a miss. The counts and the kind of each miss are in `docs/decision-wk5.md` and [coverage.csv](../results/2026-12-16-e9fd7ff/baselines/coverage.csv); this page does not repeat them.
 
 ## Recall
